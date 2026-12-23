@@ -15,7 +15,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
-        value: "20"
+        value: "22"
       # 存檔走 PostgreSQL：重啟/重新部署不清檔。連線字串由 Render 自動注入，不用手填。
       - key: DATABASE_URL
         fromDatabase:
