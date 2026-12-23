@@ -189,7 +189,9 @@ const MAINQUESTS=[["初入試煉平原","擊敗任意怪物 5 隻",5,"kills"],["
 const GUARDIANS=[["小火龍","🦎",3],["水精靈","🧚",3],["風妖精","🦋",6],["石巨人","🗿",6],["暗影貓","🐈‍⬛",12],["蒼穹龍","🐲",25]];
 const ACHIEVEMENTS=[["k100","百人斬"],["k500","千錘百鍊"],["lv20","嶄露頭角"],["siege1","攻城先鋒"],["card6","收藏家"],["wb1","屠龍者"],["cloud50","雲端漫步者"],["onsen3","溫泉達人"],["arena10","競技新星"],["arenaGold","黃金鬥士"]];
 $("server").value=localStorage.getItem("aetheria-server")||
-  (location.protocol.startsWith("http")?location.origin:"http://localhost:8080");
+  // 前台在 GitHub Pages 時 origin 不是後台，預設連 Render；其他情況（Render/本機）用同源
+  (location.hostname.endsWith(".github.io")?"https://aetheria-pact.onrender.com"
+    :location.protocol.startsWith("http")?location.origin:"http://localhost:8080");
 $("user").value=localStorage.getItem("aetheria-user")||"";
 $("cname").value=localStorage.getItem("aetheria-cname")||"";
 $("zone").innerHTML=ZONES.map((z,i)=>`<option value="${i}">${z.name}（${z.lv}）</option>`).join("");
@@ -282,10 +284,16 @@ $("btn-connect").onclick=async()=>{
   }catch(e){ log("❌ "+e.message); }
 };
 function connectWs(){
-  ws=new WebSocket(base.replace(/^http/,"ws")+"/ws?token="+token);
+  ws=new WebSocket(base.replace(/^http/,"ws")+"/ws?proto=2&token="+token); // proto=2：同步瘦身（AOI/慢變欄位有變才送）
   ws.onmessage=e=>{ const m=JSON.parse(e.data);
-    if(m.type==="state"){players=m.players;monsters=m.monsters;scope=m.scope;zoneIdx=m.zone;
-      siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;lifeNodes=m.lifeNodes||[];eventInfo=m.event||eventInfo;
+    if(m.type==="state"){players=m.players;
+      // proto2 AOI 遠距怪只有 id/x/y：沿用上一份完整資料補齊（目標資訊窗不閃 undefined）
+      {const prev=new Map(monsters.map(x=>[x.id,x]));
+       monsters=m.monsters.map(x=>x.name?x:{...prev.get(x.id),...x});}
+      scope=m.scope;zoneIdx=m.zone;
+      siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;
+      if(m.lifeNodes)lifeNodes=m.lifeNodes; // proto2 慢變欄位有變才送，未送時保留上一份
+      eventInfo=m.event||eventInfo;
       arenaInfo=m.arena||null;arenaQueueInfo=m.arenaQueue||null;updateLifeFab();updateArenaHud();
       AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"||scope==="arena"?"siege":scope==="dungeon"?"dungeon":null,
         !!(wbInfo.active&&monsters.some(x=>x.worldBoss)),dungeonInfo?dungeonInfo.kind:null));

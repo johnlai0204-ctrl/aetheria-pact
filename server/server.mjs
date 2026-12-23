@@ -890,12 +890,48 @@ export const titleUnlocked = (ch,id) => { const t=TITLES.find(x=>x.id===id);
 export const titleNameOf = ch => titleUnlocked(ch,ch.title)
   ? TITLES.find(x=>x.id===ch.title).name : "";
 export const paletteColorOf = ch => PALETTES.find(p=>p.id===ch.palette)?.color || null;
+// 同步瘦身：AOI 半徑外的野外怪物只送小地圖圓點需要的 id/x/y（BOSS 例外，永遠完整送）。
+// 1150 > 自動索敵上限 900 且涵蓋可視範圍，自動狩獵/點選不受影響。
+export const SYNC_AOI_R = 1150;
+// 怪物同步 payload：false/0/null 的預設欄位一律省略（舊前端以 truthiness 判斷，相容）。
+// far=true 時只回小地圖圓點欄位（僅 proto>=2 的前端會收到，見 tick 狀態同步）。
+export function monsterPayload(m, now, far = false, dynamicOnly = false){
+  const x = Math.round(m.x), y = Math.round(m.y);
+  if (far) return { id:m.id, x, y };
+  // dynamicOnly：靜態欄位（name/level/icon/max/temper/region/boss 旗標）已送過，
+  // 只送會變的欄位，前端以 id 合併上一份（proto>=2 專用）。
+  const o = dynamicOnly
+    ? { id:m.id, state:m.state || "patrol", face:m.face || 1,
+        x, y, hp:Math.max(0, Math.floor(m.hp)) }
+    : { id:m.id, name:m.name, level:m.level, icon:m.icon,
+        temper:m.temper || "aggro", state:m.state || "patrol", face:m.face || 1,
+        x, y, hp:Math.max(0, Math.floor(m.hp)), max:m.max };
+  if (!dynamicOnly && m.boss) o.boss = true;
+  if (!dynamicOnly && m.worldBoss) o.worldBoss = true;
+  if (!dynamicOnly && m.tower) o.tower = true;
+  if (!dynamicOnly && m.region) o.region = m.region;
+  if (m.moving) o.moving = true;
+  if (m.alertUntil && m.alertUntil > now) o.alert = true;
+  if (m.flashUntil) o.flashUntil = m.flashUntil;
+  if (m.stunUntil) o.stunUntil = m.stunUntil;
+  if (m.atkAt && now - m.atkAt < 1000) o.atkAt = m.atkAt; // 前端只用 260ms 內的揮擊動畫
+  return o;
+}
 const pubChar = ch => ({ id:ch.id, name:ch.name, cls:ch.cls, level:ch.level, hp:Math.floor(ch.hp),
   maxHp:maxHp(ch), mp:Math.floor(ch.mp), maxMp:maxMp(ch), exp:ch.exp, expNeed:expNeed(ch.level),
   gold:ch.gold, diamond:ch.diamond, seal:ch.seal, potions:ch.potions, scrolls:ch.scrolls,
   x:Math.round(ch.x), y:Math.round(ch.y), zone:ch.zone, weaponPlus:ch.weaponPlus,
   weaponRar:ch.equipped.weapon?.rar || null, guildId:ch.guildId,
   guildName:guildOf(ch)?.name || null, atk:atkOf(ch), def:defOf(ch),
+  title:titleNameOf(ch), palette:ch.palette, paletteColor:paletteColorOf(ch),
+  pet:(()=>{ const p=activePetOf(ch); return p ? { kind:p.kind, name:p.name, lv:p.lv } : null; })() });
+// 同步瘦身：其他玩家只送畫面需要的欄位（貨幣/經驗/藥水/攻防不外送，也少一點資訊洩漏）。
+// 自己仍送完整 pubChar（HUD 用）；僅 proto>=2 前端啟用，舊前端維持全量。
+const pubCharOther = ch => ({ id:ch.id, name:ch.name, cls:ch.cls, level:ch.level,
+  hp:Math.floor(ch.hp), maxHp:maxHp(ch),
+  x:Math.round(ch.x), y:Math.round(ch.y), zone:ch.zone, weaponPlus:ch.weaponPlus,
+  weaponRar:ch.equipped.weapon?.rar || null,
+  guildName:guildOf(ch)?.name || null,
   title:titleNameOf(ch), palette:ch.palette, paletteColor:paletteColorOf(ch),
   pet:(()=>{ const p=activePetOf(ch); return p ? { kind:p.kind, name:p.name, lv:p.lv } : null; })() });
 function ensureDaily(ch){
@@ -1952,26 +1988,36 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
     }
   }
   // 狀態同步（只送同場玩家與怪物）
+  // 同步瘦身：proto>=2 前端啟用 AOI 遠距圓點、其他玩家精簡欄位、慢變欄位「有變才送」；
+  // 舊前端（GitHub Pages 更新較慢時）維持全量欄位，僅省略 false/0 預設值（相容）。
   for (const client of clients){
     const s = scopeOf(client);
     const here = [...clients].filter(c => scopeKey(c) === scopeKey(client));
     const arenaM2 = s==="arena" ? arenaMatchOf(client) : null;
-    sendTo(client, { type:"state", scope:s, zone:client.char.zone,
+    const slim = (client.proto || 1) >= 2;
+    const field = s.startsWith("zone:");
+    const payload = { type:"state", scope:s, zone:client.char.zone,
       zoneName: s==="dungeon" ? (DUNGEONS[dungeonOf(client)?.kind]?.name || "副本")
         : s==="siege" ? "城邦攻城戰" : s==="arena" ? "🏟️ 競技場" : ZONES[client.char.zone].name,
       players: arenaM2 ? arenaM2.fighters.map(arenaPubFighter)
-        : here.map(c => pubChar(c.char)),
+        : here.map(c => (slim && c !== client) ? pubCharOther(c.char) : pubChar(c.char)),
       arena: arenaSummary(arenaM2),
       arenaQueue: arenaQueue.some(q=>q.username===client.username)
         ? { size:arenaQueue.length,
             waitSec:Math.floor((now-arenaQueue.find(q=>q.username===client.username).joinedAt)/1000) }
         : null,
-      monsters: monstersOf(client).map(m => ({ id:m.id, name:m.name, level:m.level, icon:m.icon,
-        boss:!!m.boss, worldBoss:!!m.worldBoss, tower:!!m.tower, region:m.region||null,
-        temper:m.temper||"aggro", state:m.state||"patrol", face:m.face||1, moving:!!m.moving,
-        alert:!!(m.alertUntil && m.alertUntil>now),
-        x:Math.round(m.x), y:Math.round(m.y), hp:Math.max(0,Math.floor(m.hp)), max:m.max,
-        flashUntil:m.flashUntil||0, stunUntil:m.stunUntil||0, atkAt:m.atkAt||0 })),
+      monsters: monstersOf(client).map(m => {
+        const far = slim && field && !m.boss && !m.worldBoss &&
+          Math.hypot(m.x - client.char.x, m.y - client.char.y) > SYNC_AOI_R;
+        if (!slim || far) return monsterPayload(m, now, far);
+        // 靜態欄位只送一次：以簽名判斷重生/換圖後同 id 是否已換物種，換了就重送完整版
+        client.monStatic = client.monStatic || new Map();
+        const sig = [m.name, m.level, m.max, m.icon, m.temper || "", m.region || "",
+          m.boss ? 1 : 0, m.worldBoss ? 1 : 0, m.tower ? 1 : 0].join("|");
+        const seen = client.monStatic.get(m.id) === sig;
+        if (!seen) client.monStatic.set(m.id, sig);
+        return monsterPayload(m, now, false, seen);
+      }),
       siege: siege ? { phase:siege.phase, crown:siege.crown,
         holdLeft: siege.phase==="hold" ? Math.max(0,Math.ceil((siege.holdUntil-now)/1000)) : 0,
         left: Math.max(0,Math.ceil((siege.endsAt-now)/1000)), castleOwner:state.castle.ownerName } : null,
@@ -1982,12 +2028,26 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
         members:dungeonOf(client) ? dungeonPresent(dungeonOf(client)).map(c=>c.char.name) : [] } : null,
       worldBoss: { active:!!worldBoss, nextAt:state.worldBossNextAt },
       event: eventSummary(),
-      lifeNodes: s.startsWith("zone:") ? lifeNodesPayload(client.char.zone) : [],
-      region: s.startsWith("zone:") ? regionAt(client.char.x, client.char.y) : null,
+      lifeNodes: field ? lifeNodesPayload(client.char.zone) : [],
+      region: field ? regionAt(client.char.x, client.char.y) : null,
       world: { w:WORLD.W, h:WORLD.H },
       party: (()=>{ const pid=partyOf.get(client.username); const p=pid&&parties.get(pid);
         return p ? { leader:p.leader, members:p.members.map(u=>state.characters[u]?.name||u) } : null; })(),
-    });
+    };
+    if (slim){
+      // 慢變欄位有變才送，前端保留上一份（event 倒數靠 serverNow+收到時間推算，不受影響）。
+      // world/party/region 前端未讀取，proto2 直接不送。
+      delete payload.world; delete payload.party; delete payload.region;
+      client.slowCache = client.slowCache || {};
+      for (const k of ["lifeNodes", "event", "worldBoss"]){
+        const v = payload[k];
+        const sig = k === "event"
+          ? JSON.stringify({ ...v, serverNow:0 }) : JSON.stringify(v);
+        if (client.slowCache[k] === sig) delete payload[k];
+        else client.slowCache[k] = sig;
+      }
+    }
+    sendTo(client, payload);
   }
 }, 100);
 tickTimer.unref?.();
@@ -3411,7 +3471,8 @@ export function createServer(){
       ? migrateChar(state.characters[username]) : null;
     if (url.pathname !== "/ws" || !ch) return socket.destroy();
     wsAccept(req, socket);
-    const client = { socket, username, char:ch, move:{dx:0,dy:0}, scope:null, msgAt:[], chatAt:0 };
+    const client = { socket, username, char:ch, move:{dx:0,dy:0}, scope:null, msgAt:[], chatAt:0,
+      proto: Math.min(2, Math.max(1, +url.searchParams.get("proto") || 1)), slowCache:{} };
     clients.add(client);
     sendTo(client, { type:"welcome", you:pubChar(ch), zone:ZONES[ch.zone].name, version:VERSION });
     broadcast({ type:"event", kind:"join", text:`👋 ${ch.name} 進入世界` });

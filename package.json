@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server/server.mjs",
     "server": "node server/server.mjs",
-    "test": "node --test tests/smoke.test.mjs tests/backend.test.mjs tests/multiplayer.test.mjs tests/storage.test.mjs tests/retention.test.mjs tests/crafting.test.mjs tests/iso.test.mjs tests/cloud.test.mjs tests/admin.test.mjs tests/life.test.mjs tests/home.test.mjs tests/layout.test.mjs tests/world.test.mjs tests/ecology.test.mjs tests/ui.test.mjs tests/event.test.mjs tests/arena.test.mjs tests/lighting.test.mjs tests/weather.test.mjs tests/detail.test.mjs"
+    "test": "node --test tests/smoke.test.mjs tests/backend.test.mjs tests/multiplayer.test.mjs tests/storage.test.mjs tests/retention.test.mjs tests/crafting.test.mjs tests/iso.test.mjs tests/cloud.test.mjs tests/admin.test.mjs tests/life.test.mjs tests/home.test.mjs tests/layout.test.mjs tests/world.test.mjs tests/ecology.test.mjs tests/ui.test.mjs tests/event.test.mjs tests/arena.test.mjs tests/lighting.test.mjs tests/weather.test.mjs tests/detail.test.mjs tests/sync.test.mjs"
   },
   "engines": {
     "node": ">=20"

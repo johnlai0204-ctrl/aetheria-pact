@@ -154,7 +154,9 @@ test("state sync carries temper/state; monsters wander over time", async () => {
   const st = msgs.filter(x=>x.type==="state").pop();
   assert.ok(st && st.monsters.length >= 24);
   assert.ok(st.monsters.every(m=>["aggro","passive","coward"].includes(m.temper)));
-  assert.ok(st.monsters.every(m=>typeof m.state === "string" && "face" in m && "moving" in m));
+  // 同步瘦身：moving=false 時省略欄位（前端以 truthiness 判斷）
+  assert.ok(st.monsters.every(m=>typeof m.state === "string" && "face" in m &&
+    (m.moving === undefined || m.moving === true)));
   const tempers = new Set(st.monsters.filter(m=>!m.boss).map(m=>m.temper));
   assert.ok(tempers.size >= 2, [...tempers].join(","));
   ws.close();
