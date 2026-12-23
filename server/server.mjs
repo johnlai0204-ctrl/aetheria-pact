@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v5.2（裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v5.3（每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "5.2";
+export const VERSION = "5.3";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -2332,7 +2332,10 @@ function retentionPayload(ch){
     nextExp: tier < PASS_TIERS.length ? PASS_TIERS[tier].exp : null, premium:!!ch.passPremium };
   const dailyReady = DAILY.filter(d => ch[d.key] >= d.need && !ch.dailyClaimed.includes(d.id)).length;
   const claimable = dailyReady + weekly.filter(w=>w.ready).length + pass.tiers.filter(t=>t.ready).length;
-  return { weekly, pass, claimable };
+  const nextMile = [3,7,14,30].find(n=>n>ch.signinStreak) || null;
+  return { weekly, pass, claimable,
+    signin:{ streak:ch.signinStreak, doneToday:ch.signinDate===todayStr(), nextMilestone:nextMile },
+    dailyAllClear: ch.dailyClaimed.includes("allclear") };
 }
 function gardenPayload(ch){
   const now = Date.now();
@@ -2879,7 +2882,13 @@ export function createServer(){
       const ready = DAILY.filter(d => ch[d.key] >= d.need && !ch.dailyClaimed.includes(d.id));
       if (!ready.length) return json(res, 400, { error:"目前沒有可領取的每日獎勵" });
       for (const d of ready){ ch.dailyClaimed.push(d.id); grantReward(ch, d.reward); grantPassExp(ch, 20); }
-      save(); return ok({ claimed:ready.map(d=>d.id), text:`📅 每日獎勵已發放（${ready.length} 項，通行證 +${ready.length*20} 經驗）` });
+      let chestText = "";
+      if (DAILY.every(d=>ch.dailyClaimed.includes(d.id)) && !ch.dailyClaimed.includes("allclear")){
+        ch.dailyClaimed.push("allclear");
+        grantReward(ch, { diamond:5, seal:5, potions:5 });
+        chestText = " 🎁 每日全清寶箱：+5 鑽石、+5 封印石、+5 藥水！";
+      }
+      save(); return ok({ claimed:ready.map(d=>d.id), text:`📅 每日獎勵已發放（${ready.length} 項，通行證 +${ready.length*20} 經驗）${chestText}` });
     }
     if (url.pathname === "/api/weekly/claim" && req.method === "POST"){
       if (need()) return;
@@ -2907,8 +2916,15 @@ export function createServer(){
       ch.signinStreak = ch.signinDate === yesterday ? ch.signinStreak+1 : 1;
       ch.signinDate = t;
       const gold = 200*ch.signinStreak, dia = ch.signinStreak%7===0 ? 10 : 1;
-      grantReward(ch, { gold, diamond:dia }); save();
-      return ok({ text:`📅 簽到成功！連續 ${ch.signinStreak} 天，+${gold} 金、+${dia} 鑽石` });
+      grantReward(ch, { gold, diamond:dia });
+      const MILESTONES = { 3:{diamond:5}, 7:{diamond:20,scrolls:5}, 14:{diamond:40,seal:10}, 30:{diamond:100,seal:20} };
+      let mileText = "";
+      if (MILESTONES[ch.signinStreak]){
+        grantReward(ch, MILESTONES[ch.signinStreak]);
+        mileText = ` 🏆 連續 ${ch.signinStreak} 天里程碑大獎已發放！`;
+      }
+      save();
+      return ok({ text:`📅 簽到成功！連續 ${ch.signinStreak} 天，+${gold} 金、+${dia} 鑽石${mileText}` });
     }
     // ----- 收藏 -----
     if (url.pathname === "/api/collection/draw" && req.method === "POST"){
