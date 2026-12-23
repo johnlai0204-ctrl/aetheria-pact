@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v3.2（天氣＋晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v3.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -78,6 +78,16 @@ let S, monsters = [], keys = {}, last = performance.now(), saveTimer = 0;
 let floaters = [], particles = [], selectedInv = -1, joyVec = {dx:0,dy:0};
 let allies = [], siege = null, dungeonRun = null, arenaRun = null, marketListings = [];
 let slashes = [], heroFace = 1, heroAtkAt = 0, shakeUntil = 0;
+/* v3.3 精緻化演出狀態（純前端）：技能姿勢/受擊表情/連擊/死亡消散/掉落光柱/BOSS 登場 */
+let heroSkillIdx = -1, heroSkillAt = 0, heroHurtAt = 0, heroLastMoveAt = Date.now();
+let heroPrevPos = null, heroMotion = {moving:false,speed:0};
+let comboState = {count:0,lastAt:0,shownAt:0};
+let deathFx = [], lootFx = [], bossBanner = null;
+const bossSeen = new WeakSet(), bossEntranceAt = new WeakMap();
+function registerComboHit(){ const now=Date.now();
+  comboState.count = now-comboState.lastAt<=2600 ? comboState.count+1 : 1;
+  comboState.lastAt=now; comboState.shownAt=now; return comboState.count; }
+function slowMoIfEnabled(ms){ if(!window.AetheriaUI||AetheriaUI.settings.slowMo!==false)Feel.slowMo(ms); }
 const Iso=Art.Iso; let cam=null, lastRegionId="", regionToast=null; // v2.6 大世界鏡頭跟隨
 const AFFIXES=[["atk","攻擊"],["def","防禦"],["crit","暴擊率"],["hp","生命"]];
 const affixText=it=>it&&it.affix?`｜詞綴 ${AFFIXES.find(a=>a[0]===it.affix.type)[1]} +${it.affix.val}${it.affix.type==="crit"?"%":""}`:"";
@@ -606,7 +616,9 @@ const def = () => Math.floor((CLASSES[S.cls].def + Math.floor(S.level*0.8) + gea
   (S.buffKind==="def" && Date.now()<S.buffUntil ? 1.5 : 1) * petMul("def"));
 function log(msg){ const li=document.createElement("li"); li.textContent=msg; const ul=$("log");
   ul.prepend(li); while(ul.children.length>40) ul.lastChild.remove(); }
-function floater(x,y,text,color="#fff",size=16){ floaters.push({x,y,text,color,size,t:Date.now()}); }
+function floater(x,y,text,color="#fff",size=16,opts={}){
+  floaters.push({x,y,text,color,size,t:Date.now(),crit:!!opts.crit});
+  if(floaters.length>48)floaters.splice(0,floaters.length-48); }
 function burst(x,y,color,n=14){ const fx=window.AetheriaUI?AetheriaUI.settings.effects:"high";
   if(n>=22)Art.addLight({x,y:y+120,groundY:y+150,color,radius:90+n*2.2,
     strength:0.42,life:620,quality:fx}); // 煙火/稀有掉落照亮地面
@@ -701,7 +713,10 @@ function rollLoot(m){
   log(`🎁 掉落【${item.rarName}】${item.icon}${item.name}（${SLOTNAME[item.slot]}，約 ${item.price} 金）`);
   burst(m.x,m.y,item.rar==="red"?"#f87171":item.rar==="purple"?"#c084fc":"#ffd970",item.rar==="white"?8:22);
   AU.SFX.loot(item.rar);
-  if(item.rar==="purple"||item.rar==="red") floater(m.x,m.y-60,"🌟 稀有掉落！","#facc15",22);
+  if(item.rar==="purple"||item.rar==="red"){
+    lootFx.push({x:m.x,y:m.y,rar:item.rar,t:Date.now()});
+    if(lootFx.length>12)lootFx.splice(0,lootFx.length-12);
+    floater(m.x,m.y-60,"🌟 稀有掉落！","#facc15",22); }
 }
 function gainExp(n){
   const fb=foodBuffOf();
@@ -716,7 +731,9 @@ function gainExp(n){
     if(S.level===20) log("👑 君主 20 級可創立血盟（多人版功能）。"); }
 }
 function kill(m){
-  AU.SFX.monsterDeath(); Feel.slowMo(m.boss?380:200);
+  AU.SFX.monsterDeath(); slowMoIfEnabled(m.boss?380:200);
+  deathFx.push({x:m.x,y:m.y,t:Date.now(),name:m.name,boss:!!m.boss});
+  if(deathFx.length>24)deathFx.splice(0,deathFx.length-24);
   if(m.tower){ monsters = monsters.filter(x=>x!==m); if(S.target===m)S.target=null;
     siege.phase = "crown"; siege.crown = {x:m.x, y:m.y+50};
     burst(m.x,m.y,"#facc15",60); SFX.rare();
@@ -758,7 +775,8 @@ function damage(m, mult=1, label="攻擊", stun=false){
   const dmg = Math.max(1, Math.floor(atk()*mult*(0.85+Math.random()*0.3)*(crit?1.6:1)));
   m.hp -= dmg; m.flashUntil = Date.now()+140; monThreat(m,dmg);
   if(stun){ m.stunUntil = Date.now()+2000; floater(m.x,m.y-58,"💫 暈眩","#93c5fd",15); }
-  floater(m.x,m.y-34,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?24:16);
+  registerComboHit();
+  floater(m.x,m.y-34,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?24:16,{crit});
   if(crit){ SFX.crit(); Feel.hitStop(70); shakeUntil=Date.now()+260;
     Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,strength:0.66,
       life:300,quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"}); }
@@ -777,18 +795,19 @@ function cast(idx){
   const [name,kind,mult,cost,cd] = sk;
   if(S.skillCd[idx]>0){ log(`⏳ ${name} 冷卻中 ${S.skillCd[idx].toFixed(0)} 秒`); return; }
   if(S.mp<cost){ log(`🔵 MP 不足，${name} 需 ${cost}`); return; }
-  if(kind==="buff"){ S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
+  const markSkill=()=>{heroSkillIdx=idx;heroSkillAt=Date.now();heroAtkAt=Date.now();};
+  if(kind==="buff"){ markSkill(); S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
     skillLight(S.x,S.y,S.cls,idx);
     if(S.cls==="ranger"){ S.buffKind="speed"; S.buffUntil=Date.now()+6000; }
     else { S.buffKind="def"; S.buffUntil=Date.now()+8000; }
     floater(S.x,S.y-50,"✨ "+name,"#93c5fd",18); log(`✨ 施放 ${name}`); return; }
-  if(kind==="heal"){ S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
+  if(kind==="heal"){ markSkill(); S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
     Art.addLight({x:S.x,y:S.y,color:"rgba(165,240,180,1)",radius:150,strength:0.5,
       life:700,pillar:true,quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"});
     const heal=Math.floor(maxHp()*0.35); S.hp=Math.min(maxHp(),S.hp+heal);
     floater(S.x,S.y-50,"+"+heal,"#4ade80",20); log(`💛 ${name} 回復 ${heal} HP`); return; }
   const m = S.target || nearest(); if(!m){ log("沒有目標"); return; }
-  S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
+  markSkill(); S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
   skillLight(kind==="aoe"?S.x:m.x,kind==="aoe"?S.y:m.y,S.cls,idx);
   if(kind==="aoe"){ log(`💥 ${name}！範圍攻擊`);
     Feel.telegraph(S.x,S.y,idx===3?200:150,420,S.cls==="warlock"?"#c084fc":"#f87171");
@@ -824,6 +843,7 @@ function syncAllies(){
     return {id, ...c, x:S.x-60+i*60, y:S.y+50, hp:max, max, cd:0, healCd:0}; });
 }
 function allyDamage(a,m){
+  a.atkAt=Date.now(); a.face=m.x>=a.x?1:-1;
   const dmg=Math.max(1,Math.floor(atk()*a.atkMul*(0.85+Math.random()*0.3)));
   m.hp-=dmg; m.flashUntil=Date.now()+120; monThreat(m,dmg);
   floater(m.x,m.y-34,dmg,"#93c5fd",14);
@@ -972,7 +992,9 @@ function updateAllies(dt){
       else if(a.cd<=0){ a.cd=1.0; allyDamage(a,m); }
     }
     if(!goal && Math.hypot(S.x-a.x,S.y-a.y)>90) goal={x:S.x,y:S.y+40};
+    a.moving=!!goal;
     if(goal){ const d=Math.hypot(goal.x-a.x,goal.y-a.y)||1;
+      a.face=goal.x>=a.x?1:-1;
       a.x+=(goal.x-a.x)/d*175*dt; a.y+=(goal.y-a.y)/d*175*dt; }
     a.hp=Math.min(a.max,a.hp+dt*2);
   }
@@ -1145,7 +1167,10 @@ function arenaDeal(attacker,defender,mult,label,kind="single",stun=false){
   defender.flashUntil=Date.now()+140;
   if(stun){defender.stunUntil=Date.now()+1000;
     floater(defender.x,defender.y-58,"💫 暈眩1秒","#93c5fd",15);}
-  floater(defender.x,defender.y-40,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?26:18);
+  if(attacker===arenaRun.me)registerComboHit();
+  if(defender===arenaRun.me)heroHurtAt=Date.now();
+  attacker.atkAt=Date.now();
+  floater(defender.x,defender.y-40,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?26:18,{crit});
   slashes.push({x:defender.x,y:defender.y-24,dir:attacker.face||heroFace,t:Date.now(),
     color:attacker===arenaRun.me?"#fde68a":"#f87171"});
   if(crit)Art.addLight({x:defender.x,y:defender.y,color:"rgba(255,240,190,1)",
@@ -1176,21 +1201,22 @@ function arenaCast(idx){
   const [name,kind,mult,cost,cd]=CLASSES[me.cls].skills[idx];
   if(me.skillCd[idx]>0)return log(`⏳ ${name} 冷卻中 ${me.skillCd[idx].toFixed(0)} 秒（競技場冷卻 +25%）`);
   if(me.mp<cost)return log(`🔵 MP 不足，${name} 需 ${cost}`);
+  const markSkill=()=>{heroSkillIdx=idx;heroSkillAt=Date.now();heroAtkAt=Date.now();};
   const pvpCd=Math.ceil(cd*1.25);
-  if(kind==="buff"){ me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
+  if(kind==="buff"){ markSkill(); me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
     skillLight(me.x,me.y,me.cls,idx);
     if(me.cls==="ranger"){me.buffKind="speed";me.buffUntil=now+5000;}
     else {me.buffKind="def";me.buffUntil=now+6000;}
     S.mp=me.mp; S.skillCd=[...me.skillCd];
     floater(me.x,me.y-50,"✨ "+name,"#93c5fd",18); log(`✨ 施放 ${name}（競技場效果調整）`); return; }
-  if(kind==="heal"){ me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
+  if(kind==="heal"){ markSkill(); me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
     skillLight(me.x,me.y,me.cls,idx,true);
     const heal=Math.floor(me.maxHp*0.20);
     me.hp=Math.min(me.maxHp,me.hp+heal); S.hp=me.hp; S.mp=me.mp; S.skillCd=[...me.skillCd];
     floater(me.x,me.y-50,"+"+heal,"#4ade80",20); log(`💛 ${name} 回復 ${heal} HP（競技場 20%）`); return; }
   const range=kind==="aoe"?230:me.range+60;
   if(Math.hypot(opp.x-me.x,opp.y-me.y)>range)return log("目標太遠");
-  me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
+  markSkill(); me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
   skillLight(kind==="aoe"?me.x:opp.x,kind==="aoe"?me.y:opp.y,me.cls,idx);
   S.mp=me.mp; S.skillCd=[...me.skillCd]; heroFace=opp.x>=me.x?1:-1; me.face=heroFace;
   if(kind==="aoe")Feel.telegraph(me.x,me.y,150,420,me.cls==="warlock"?"#c084fc":"#f87171");
@@ -1454,7 +1480,7 @@ function update(dt){
       m.face=S.x>=m.x?1:-1;
       if(m.cd<=0){ m.cd=1.1; m.atkAt=Date.now();
         const dmg=Math.max(1,Math.floor(m.atk*(0.8+Math.random()*0.4)-def()*0.55));
-        S.hp-=dmg; floater(S.x,S.y-44,"-"+dmg,"#f87171",15);
+        S.hp-=dmg; heroHurtAt=Date.now(); floater(S.x,S.y-44,"-"+dmg,"#f87171",15);
         AU.SFX.hurt(); Feel.hurtFrom(Math.atan2(m.y-S.y,m.x-S.x));
         if(S.hp<=0){ S.hp=maxHp(); m.aggroed=false;
           if(field&&!m.boss)m.state="return";
@@ -1538,6 +1564,10 @@ function draw(){
     if(fishing&&fishing.nodeId===n.id){ctx.font="26px serif";
       ctx.fillText(Date.now()>=fishing.biteAt?"❗":"💧",np.x+22,np.y-30);}}
   const myP=P(S.x,S.y), myDepth=Iso.depth(S.x,S.y);
+  { const dist=heroPrevPos?Math.hypot(S.x-heroPrevPos.x,S.y-heroPrevPos.y):0;
+    heroMotion={moving:dist>0.35,speed:Math.min(1.6,dist/4.2)};
+    if(heroMotion.moving)heroLastMoveAt=now;
+    heroPrevPos={x:S.x,y:S.y}; }
   const ents=[];
   for(const sc of sceneryList){if(Iso.inView(P(sc.x,sc.y),170))ents.push({d:Iso.depth(sc.x,sc.y),sc});}
   for(const m of monsters){if(Iso.inView(P(m.x,m.y),170))ents.push({d:Iso.depth(m.x,m.y),m});}
@@ -1548,7 +1578,9 @@ function draw(){
       const tx=S.x-38,ty=S.y+20,dd=Math.hypot(tx-petFollow.x,ty-petFollow.y);
       if(dd>260){petFollow.x=tx;petFollow.y=ty;}
       else if(dd>4){const sp=Math.min(dd,3.2+dd*0.06);
+        petFollow.speed=Math.min(1.8,sp/3.4); petFollow.moving=true;
         petFollow.x+=(tx-petFollow.x)/dd*sp;petFollow.y+=(ty-petFollow.y)/dd*sp;}
+      else { petFollow.moving=false; petFollow.speed=0; }
       ents.push({d:Iso.depth(petFollow.x,petFollow.y)-0.001,pet}); } }
   ents.push({d:myDepth,me:true});
   ents.sort((p,q)=>p.d-q.d);
@@ -1563,7 +1595,13 @@ function draw(){
       if(m.boss&&!m.tower){ ctx.strokeStyle="rgba(244,201,93,.8)"; ctx.lineWidth=3;
         const rr2=54+5*Math.sin(now/220);
         ctx.beginPath(); ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7); ctx.stroke(); ctx.lineWidth=1; }
-      Art.drawMonster(ctx,m,now,S.x,sp,{quality:fxQ,night:env.darkness>0.55});
+      if(m.boss&&!m.tower&&!bossSeen.has(m)){ bossSeen.add(m);
+        bossEntranceAt.set(m,now); bossBanner={name:m.name,t:now,x:m.x,y:m.y};
+        if(!window.AetheriaUI||AetheriaUI.settings.shake)shakeUntil=now+320;
+        Art.addLight({x:m.x,y:m.y,color:"rgba(255,217,112,1)",radius:240,
+          strength:0.72,life:1100,pillar:true,quality:fxQ}); }
+      Art.drawMonster(ctx,m,now,S.x,sp,{quality:fxQ,night:env.darkness>0.55,
+        entranceAge:m.boss?now-(bossEntranceAt.get(m)||now):9999});
       ctx.font="bold 12px sans-serif";
       ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636"; // 主動怪紅名警告
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
@@ -1583,7 +1621,10 @@ function draw(){
       ctx.ellipse(sp.x,sp.y+2,34,17,0,0,7); ctx.stroke(); ctx.lineWidth=1;
       ctx.fillStyle="#e86a5e"; ctx.font="14px sans-serif"; ctx.fillText("▼",sp.x,sp.y-84);
       Art.drawHero(ctx,sp.x,sp.y,o.cls,Math.sin(now/160+o.x)*2.5,o.face,
-        {weaponRar:o.weaponRar,weaponPlus:o.weaponPlus,quality:fxQ});
+        {weaponRar:o.weaponRar,weaponPlus:o.weaponPlus,quality:fxQ,now,
+         moving:!!o.moving,speed:o.moving?1:0,atkAt:o.atkAt||0,
+         hurtAt:now<o.flashUntil?now-80:0,hpRatio:o.hp/o.maxHp,seed:o.name,
+         wind:env.outdoor?env.intensity*0.7:0});
       const orr=arenaRankOf(o.rating);
       ctx.font="bold 12px sans-serif"; ctx.fillStyle="#d94f4f";
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
@@ -1594,7 +1635,9 @@ function draw(){
       continue; }
     if(e.a){ const a=e.a, sp=P(a.x,a.y);
       Art.drawHero(ctx,sp.x,sp.y,a.role==="healer"?"warlock":a.role==="archer"?"ranger":"knight",
-        Math.sin(now/170+a.x)*2.2,1,{quality:fxQ});
+        Math.sin(now/170+a.x)*2.2,a.face||1,{quality:fxQ,now,moving:!!a.moving,
+         speed:a.moving?0.9:0,atkAt:a.atkAt||0,hpRatio:a.hp/a.max,seed:a.name,
+         wind:env.outdoor?env.intensity*0.7:0});
       ctx.font="bold 12px sans-serif"; ctx.fillStyle="#4e9cc9";
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
       ctx.strokeText(a.name,sp.x,sp.y-66); ctx.fillText(a.name,sp.x,sp.y-66); ctx.lineWidth=1;
@@ -1602,7 +1645,8 @@ function draw(){
       ctx.fillStyle="#7fc86e"; ctx.fillRect(sp.x-24,sp.y+10,48*Math.max(0,a.hp/a.max),5);
       continue; }
     if(e.pet){ const sp=P(petFollow.x,petFollow.y);
-      Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,heroFace,Math.abs(Math.sin(now/180+petFollow.x))*2.2,now,{quality:fxQ});
+      Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,heroFace,Math.abs(Math.sin(now/180+petFollow.x))*2.2,now,
+        {quality:fxQ,moving:!!petFollow.moving,speed:petFollow.speed||0,seed:e.pet.name});
       ctx.font="bold 11px sans-serif"; ctx.fillStyle="#a9744f";
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
       ctx.strokeText(e.pet.name+" Lv."+e.pet.lv,sp.x,sp.y-44);
@@ -1614,7 +1658,9 @@ function draw(){
     ctx.ellipse(myP.x,myP.y+2,30,15,0,0,7); ctx.stroke(); ctx.lineWidth=1;
     Art.drawHero(ctx,myP.x,myP.y,S.cls,Math.sin(now/160)*2.5,heroFace,
       {color:paletteColorOf(),weaponRar:S.equipped.weapon?.rar,weaponPlus:S.weaponPlus,
-       atkAt:heroAtkAt,quality:fxQ});
+       atkAt:heroAtkAt,quality:fxQ,now,moving:heroMotion.moving,speed:heroMotion.speed,
+       skillIdx:heroSkillIdx,skillAt:heroSkillAt,hurtAt:heroHurtAt,
+       hpRatio:S.hp/maxHp(),seed:S.cls,wind:env.outdoor?env.intensity*0.8:0});
     ctx.fillStyle=c.color; ctx.font="bold 13px sans-serif";
     ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
     ctx.strokeText(`${c.name} Lv.${S.level}${S.equipped.weapon?" +"+S.weaponPlus:""}`,myP.x,myP.y-68);
@@ -1636,8 +1682,18 @@ function draw(){
       `👑 守住冠冕 ${Math.max(0,Math.ceil((siege.holdUntil-now)/1000))} 秒`,480,58);
     ctx.font="12px sans-serif"; ctx.fillStyle="#7a6248";
     ctx.fillText(`攻城剩餘 ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`,480,74); }
+  deathFx=deathFx.filter(f=>now-f.t<(f.boss?1250:900));
+  for(const f of deathFx){ const sp=P(f.x,f.y);
+    if(Iso.inView(sp,180))Art.drawDeathDissolve(ctx,sp.x,sp.y,now-f.t,
+      {quality:fxQ,name:f.name,boss:f.boss}); }
+  lootFx=lootFx.filter(f=>now-f.t<2600);
+  for(const f of lootFx){ const sp=P(f.x,f.y);
+    if(Iso.inView(sp,180))Art.drawLootPillar(ctx,sp.x,sp.y,f.rar,now-f.t,fxQ); }
   Art.drawAmbientGlows(ctx,z,mode,cam,now,{quality:fxQ,env,scenery:sceneryList});
   Art.drawDynamicLights(ctx,cam,now,{quality:fxQ});
+  if(bossBanner&&now-bossBanner.t<2400){ const sp=P(bossBanner.x,bossBanner.y);
+    Art.drawBossEntrance(ctx,sp.x,sp.y,bossBanner.name,now-bossBanner.t,{quality:fxQ}); }
+  else bossBanner=null;
   // 斬擊弧光（世界座標投影）
   slashes=slashes.filter(sl=>now-sl.t<240);
   for(const sl of slashes){ const age=(now-sl.t)/240, sp=P(sl.x,sl.y+24);
@@ -1659,11 +1715,14 @@ function draw(){
   Art.drawForeground(ctx,z,mode,cam,now,{quality:fxQ});
   floaters=floaters.filter(f=>now-f.t<950);
   for(const f of floaters){ const age=(now-f.t)/1000, sp=P(f.x,f.y);
-    ctx.globalAlpha=1-age; ctx.font=`bold ${f.size}px sans-serif`;
-    ctx.strokeStyle="rgba(255,250,238,.95)"; ctx.lineWidth=3.4;
+    const scale=Art.critFloaterScale(age,f.crit);
+    ctx.globalAlpha=1-age; ctx.font=`bold ${Math.round(f.size*scale)}px sans-serif`;
+    ctx.strokeStyle="rgba(255,250,238,.95)"; ctx.lineWidth=f.crit?4.6:3.4;
     ctx.strokeText(f.text,sp.x,sp.y-34-age*52); ctx.fillStyle=f.color;
     ctx.fillText(f.text,sp.x,sp.y-34-age*52); }
   ctx.globalAlpha=1; ctx.lineWidth=1;
+  if(now-comboState.lastAt>2600)comboState.count=0;
+  Art.drawCombo(ctx,comboState.count,now-comboState.shownAt,{quality:fxQ});
   $("lowhp").style.opacity = S.hp<maxHp()*0.3 ? String(0.55+0.35*Math.sin(now/180)) : "0";
   const mm=$("minimap").getContext("2d"); // 全圖縮圖：分區/道路/安全區/BOSS/夥伴/自己
   const small=!!(siege||dungeonRun||arenaRun);
@@ -2496,5 +2555,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v3.2（天氣＋晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v3.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

@@ -12,9 +12,9 @@ const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const game = readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/server.mjs", import.meta.url), "utf8");
 
-test("v3.2 version everywhere and ui.js loaded before game logic", () => {
-  assert.match(server, /export const VERSION = "3\.2"/);
-  assert.match(index, /v3\.2/); assert.match(online, /v3\.2/);
+test("v3.3 version everywhere and ui.js loaded before game logic", () => {
+  assert.match(server, /export const VERSION = "3\.3"/);
+  assert.match(index, /v3\.3/); assert.match(online, /v3\.3/);
   assert.ok(index.indexOf("src/ui.js") < index.indexOf("src/game.js"));
   assert.ok(online.indexOf("src/ui.js") < online.indexOf("const $="));
   assert.match(server, /"\/src\/ui\.js":"src\/ui\.js"/); // 伺服器託管 ui.js

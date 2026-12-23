@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v3.2 天氣＋晝夜</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v3.3 角色與怪物精緻化</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.2 天氣＋晝夜（光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.3 角色與怪物精緻化（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -133,7 +133,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v3.2（天氣＋晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v3.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -147,6 +147,15 @@ let moveTarget=null, auto=false, joyVec={dx:0,dy:0}, lockedId=null, selectedInv=
 let floaters=[], particles=[], slashes=[], shakeUntil=0, reconnects=0, wantOnline=false;
 let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:false,nextAt:0};
 let heroFace=1, heroAtkAt=0;
+/* v3.3 精緻化演出狀態（純前端，不改伺服器邏輯/存檔） */
+let heroSkillIdx=-1, heroSkillAt=0, heroHurtAt=0;
+let comboState={count:0,lastAt:0,shownAt:0};
+let deathFx=[], lootFx=[], bossBanner=null;
+const playerAnim=new Map(), bossSeenAt=new Map();
+function registerComboHit(){const now=Date.now();
+  comboState.count=now-comboState.lastAt<=2600?comboState.count+1:1;
+  comboState.lastAt=now;comboState.shownAt=now;return comboState.count;}
+function slowMoIfEnabled(ms){if(UI.settings.slowMo!==false)Feel.slowMo(ms);}
 let lifeNodes=[], fishing=null; // 生活系統：節點（伺服器同步）/ 釣魚小遊戲狀態
 let eventInfo=null; // v2.9 節慶活動狀態（伺服器同步，村莊佈置/倒數）
 let arenaInfo=null, arenaQueueInfo=null; // v3.0 競技場對戰/匹配狀態（伺服器同步）
@@ -193,7 +202,9 @@ const SFX={atk:()=>AU.SFX.attack(me?me.cls:"knight"),skill:()=>{},
   crit:()=>AU.SFX.crit(),loot:()=>AU.SFX.loot("green"),rare:()=>AU.SFX.loot("purple"),
   levelup:()=>AU.SFX.levelup(),potion:()=>AU.SFX.potion(),coin:()=>AU.SFX.coin(),
   equip:()=>AU.SFX.equip(),death:()=>AU.SFX.death(),boss:()=>AU.SFX.boss()};
-function floater(x,y,text,color="#fff",size=16){floaters.push({x,y,text,color,size,t:Date.now()});}
+function floater(x,y,text,color="#fff",size=16,opts={}){
+  floaters.push({x,y,text,color,size,t:Date.now(),crit:!!opts.crit});
+  if(floaters.length>48)floaters.splice(0,floaters.length-48);}
 function burst(x,y,color,n=14){if(n>=22)Art.addLight({x,y:y+120,groundY:y+150,color,
     radius:90+n*2.2,strength:0.42,life:620,quality:UI.settings.effects});
   n=Math.round(n*UI.effectScale());for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*110;
@@ -242,6 +253,7 @@ function attack(){
   heroAtkAt=Date.now(); const my=myPlayer(); if(my)heroFace=m.x>=my.x?1:-1;
   send({type:"attack",targetId:m.id}); }
 function cast(idx){
+  heroSkillIdx=idx; heroSkillAt=Date.now();
   if(scope==="arena"){ const opp=arenaOpponent(); const my=myPlayer();
     heroAtkAt=Date.now(); AU.SFX.skill(me?me.cls:"knight",idx);
     if(my)skillLight(opp&&idx!==1?opp.x:my.x,opp&&idx!==1?opp.y:my.y,me?me.cls:"knight",idx);
@@ -294,19 +306,25 @@ function connectWs(){
 }
 function onEvent(m){
   if(m.kind==="damage"&&m.x!=null){
-    floater(m.x,m.y-34,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?24:16);
+    floater(m.x,m.y-34,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?24:16,{crit:m.crit});
+    if(m.attacker){const a=playerAnim.get(m.attacker)||{};a.atkAt=Date.now();playerAnim.set(m.attacker,a);}
+    if(me&&m.attacker===me.name)registerComboHit();
     slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#fde68a"});
     if(m.crit)Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,
       strength:0.66,life:300,quality:UI.settings.effects});
     if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
       if(m.crit){Feel.hitStop(70);if(UI.settings.shake)shakeUntil=Date.now()+260;}}
   }
-  if(m.kind==="hurt"&&m.x!=null){floater(m.x,m.y-44,"-"+m.dmg,"#f87171",15);AU.SFX.hurt();
+  if(m.kind==="hurt"&&m.x!=null){heroHurtAt=Date.now();floater(m.x,m.y-44,"-"+m.dmg,"#f87171",15);AU.SFX.hurt();
     const near=monsters.length?monsters.reduce((a,b)=>
       Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
     if(near)Feel.hurtFrom(Math.atan2(near.y-m.y,near.x-m.x));}
-  if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);AU.SFX.monsterDeath();Feel.slowMo(220);
+  if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);AU.SFX.monsterDeath();slowMoIfEnabled(220);
+    deathFx.push({x:m.x,y:m.y,t:Date.now(),name:"monster"}); 
+    if(deathFx.length>24)deathFx.splice(0,deathFx.length-24);
     if(m.lootRar==="purple"||m.lootRar==="red"){burst(m.x,m.y,m.lootRar==="red"?"#f87171":"#c084fc",36);
+      lootFx.push({x:m.x,y:m.y,rar:m.lootRar,t:Date.now()});
+      if(lootFx.length>12)lootFx.splice(0,lootFx.length-12);
       AU.SFX.loot(m.lootRar);floater(m.x,m.y-60,"🌟 稀有掉落！","#facc15",22);}
     else if(m.lootRar)AU.SFX.loot(m.lootRar);
     refreshMe();}
@@ -331,7 +349,10 @@ function onEvent(m){
     if(my)floater(my.x,my.y-120,"🎆 倒數 "+m.seconds,"#f4c95d",34);
     AU.SFX.quest(); }
   if(m.kind==="arena-damage"&&m.x!=null){
-    floater(m.x,m.y-40,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?26:18);
+    floater(m.x,m.y-40,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?26:18,{crit:m.crit});
+    if(m.attacker){const a=playerAnim.get(m.attacker)||{};a.atkAt=Date.now();playerAnim.set(m.attacker,a);}
+    if(me&&m.attacker===me.name)registerComboHit();
+    else heroHurtAt=Date.now();
     slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#f87171"});
     if(m.crit)Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,
       strength:0.66,life:300,quality:UI.settings.effects});
@@ -1132,7 +1153,9 @@ setInterval(refreshMe,6000);
         const tx=p.x-38, ty=p.y+20, dd=Math.hypot(tx-pp.x,ty-pp.y);
         if(dd>260){pp.x=tx;pp.y=ty;}
         else if(dd>4){const sp=Math.min(dd,3.2+dd*0.06);
+          pp.speed=Math.min(1.8,sp/3.4);pp.moving=true;
           pp.x+=(tx-pp.x)/dd*sp;pp.y+=(ty-pp.y)/dd*sp;}
+        else {pp.moving=false;pp.speed=0;}
         ents.push({d:Iso.depth(pp.x,pp.y)-0.001,pet:p.pet,pp,owner:p.name}); } }
     ents.sort((a,b)=>a.d-b.d);
     for(const e of ents){
@@ -1147,7 +1170,13 @@ setInterval(refreshMe,6000);
         if(m.boss&&!m.tower){ctx.strokeStyle="rgba(244,201,93,.8)";ctx.lineWidth=3;
           const rr2=54+5*Math.sin(now/220);
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7);ctx.stroke();ctx.lineWidth=1;}
-        Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480,sp,{quality:fxQ,night:env.darkness>0.55});
+        if(m.boss&&!m.tower&&!bossSeenAt.has(m.id)){bossSeenAt.set(m.id,now);
+          bossBanner={name:m.name,t:now,x:m.x,y:m.y};
+          if(UI.settings.shake)shakeUntil=now+320;
+          Art.addLight({x:m.x,y:m.y,color:"rgba(255,217,112,1)",radius:240,
+            strength:0.72,life:1100,pillar:true,quality:fxQ});}
+        Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480,sp,{quality:fxQ,
+          night:env.darkness>0.55,entranceAge:m.boss?now-(bossSeenAt.get(m.id)||now):9999});
         ctx.font="bold 12px sans-serif";
         ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636"; // 主動怪紅名警告
         ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
@@ -1162,7 +1191,8 @@ setInterval(refreshMe,6000);
         hg.addColorStop(0,"#e86a5e");hg.addColorStop(1,"#f49a6e");
         ctx.fillStyle=hg;Art.rr(ctx,sp.x-bw/2,sp.y+10,bw*Math.max(0,m.hp/m.max),6,3);ctx.fill();
       }else if(e.pet){const sp=P(e.pp.x,e.pp.y);
-        Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,1,Math.abs(Math.sin(now/180+e.pp.x))*2.2,now,{quality:fxQ});
+        Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,1,Math.abs(Math.sin(now/180+e.pp.x))*2.2,now,
+          {quality:fxQ,moving:!!e.pp.moving,speed:e.pp.speed||0,seed:e.pet.name});
         ctx.font="bold 11px sans-serif";ctx.fillStyle="#a9744f";
         ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
         ctx.strokeText(e.pet.name+" Lv."+e.pet.lv,sp.x,sp.y-44);
@@ -1171,9 +1201,17 @@ setInterval(refreshMe,6000);
         const mine=me&&p.name===me.name;
         if(mine){ctx.strokeStyle="#f4c95d";ctx.lineWidth=2.6;
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,30,15,0,0,7);ctx.stroke();ctx.lineWidth=1;}
+        const anim=playerAnim.get(p.name)||{};
+        const prev=anim.prevPos, dist=prev?Math.hypot(r.x-prev.x,r.y-prev.y):0;
+        anim.prevPos={x:r.x,y:r.y}; playerAnim.set(p.name,anim);
         Art.drawHero(ctx,sp.x,sp.y,p.cls,Math.sin(now/160+r.x)*2.5,
           mine?heroFace:(p.face||1),{weaponRar:p.weaponRar,weaponPlus:p.weaponPlus,
-           color:p.paletteColor,atkAt:mine?heroAtkAt:0,quality:fxQ});
+           color:p.paletteColor,atkAt:mine?heroAtkAt:(anim.atkAt||0),quality:fxQ,now,
+           moving:!!p.moving||dist>0.35,speed:Math.min(1.6,dist/4.2||(p.moving?1:0)),
+           skillIdx:mine?heroSkillIdx:-1,skillAt:mine?heroSkillAt:0,
+           hurtAt:mine?heroHurtAt:(p.flashUntil&&now<p.flashUntil?now-80:0),
+           hpRatio:p.maxHp?p.hp/p.maxHp:1,seed:p.name,
+           wind:env.outdoor?env.intensity*0.8:0});
         ctx.font="bold 13px sans-serif";ctx.fillStyle=mine?"#d99a2b":"#5b4636";
         ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
         const label=scope==="arena"
@@ -1189,8 +1227,18 @@ setInterval(refreshMe,6000);
       }
     }
     for(const id of [...renderPos.keys()])if(!seen.has(id))renderPos.delete(id);
+    for(const [id,at] of [...bossSeenAt])if(now-at>30000&&!monsters.some(m=>m.id===id))bossSeenAt.delete(id);
+    deathFx=deathFx.filter(f=>now-f.t<900);
+    for(const f of deathFx){const sp=P(f.x,f.y);
+      if(Iso.inView(sp,180))Art.drawDeathDissolve(ctx,sp.x,sp.y,now-f.t,{quality:fxQ,name:f.name});}
+    lootFx=lootFx.filter(f=>now-f.t<2600);
+    for(const f of lootFx){const sp=P(f.x,f.y);
+      if(Iso.inView(sp,180))Art.drawLootPillar(ctx,sp.x,sp.y,f.rar,now-f.t,fxQ);}
     Art.drawAmbientGlows(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,env,scenery:sceneryList});
     Art.drawDynamicLights(ctx,cam,now,{quality:fxQ});
+    if(bossBanner&&now-bossBanner.t<2400){const sp=P(bossBanner.x,bossBanner.y);
+      Art.drawBossEntrance(ctx,sp.x,sp.y,bossBanner.name,now-bossBanner.t,{quality:fxQ});}
+    else bossBanner=null;
     UI.setTarget(scope==="arena"&&arenaOpponent()
       ? {...arenaOpponent(),max:arenaOpponent().maxHp,temper:"aggro",state:"chase",alert:true}
       : monsters.find(m=>m.id===lockedId)||null); // v2.8 DOM 目標資訊窗
@@ -1213,11 +1261,14 @@ setInterval(refreshMe,6000);
     Art.drawForeground(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ});
     floaters=floaters.filter(f=>now-f.t<950);
     for(const f of floaters){const age=(now-f.t)/1000;const sp=P(f.x,f.y);
-      ctx.globalAlpha=1-age;ctx.font=`bold ${f.size}px sans-serif`;
-      ctx.strokeStyle="rgba(255,250,238,.95)";ctx.lineWidth=3.4;
+      const scale=Art.critFloaterScale(age,f.crit);
+      ctx.globalAlpha=1-age;ctx.font=`bold ${Math.round(f.size*scale)}px sans-serif`;
+      ctx.strokeStyle="rgba(255,250,238,.95)";ctx.lineWidth=f.crit?4.6:3.4;
       ctx.strokeText(f.text,sp.x,sp.y-34-age*52);ctx.fillStyle=f.color;
       ctx.fillText(f.text,sp.x,sp.y-34-age*52);}
     ctx.globalAlpha=1;ctx.lineWidth=1;
+    if(now-comboState.lastAt>2600)comboState.count=0;
+    Art.drawCombo(ctx,comboState.count,now-comboState.shownAt,{quality:fxQ});
     Feel.drawHurt(ctx,now);
     ctx.restore();
   }catch(err){

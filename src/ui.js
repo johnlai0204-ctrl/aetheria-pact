@@ -1,4 +1,4 @@
-/* 蒼穹盟約 v3.2 天氣晝夜 HUD＋時鐘設定；v3.1 — 分類小按鈕列＋抽屜面板（單機/多人共用）
+/* 蒼穹盟約 v3.3 角色怪物精緻化設定（擊殺慢動作開關）；v3.2 天氣晝夜 HUD＋時鐘設定；v3.1 — 分類小按鈕列＋抽屜面板（單機/多人共用）
    v2.9.1：功能列表不再常駐擋畫面——右緣小圖示按鈕點開單一分類抽屜，
    可收合/自動淡化；面板懶渲染（只渲染開啟分類）、長列表分段、紅點節流。
    選單資訊架構（功能分組＋桌面側欄分頁＋快捷列＋紅點統一）、
@@ -9,7 +9,7 @@
 (function(){
   "use strict";
   var LS = "aetheria-ui-settings";
-  var defaults = { shake:true, effects:"high", autoRange:560, autoPotion:40, tutorialSeen:false,
+  var defaults = { shake:true, slowMo:true, effects:"high", autoRange:560, autoPotion:40, tutorialSeen:false,
     railCollapsed:false, railFade:true, clockMode:"game" };
   var settings = Object.assign({}, defaults);
   try { Object.assign(settings, JSON.parse(localStorage.getItem(LS) || "{}")); } catch(e){}
@@ -65,6 +65,7 @@
     '<div class="set-row"><span>🔊 音效</span><button type="button" id="set-sfx" data-tip="開關音效">開</button>' +
     '<input type="range" id="set-sfx-vol" min="0" max="100" aria-label="音效音量"></div>' +
     '<div class="set-row"><span>📳 畫面震動</span><button type="button" id="set-shake" data-tip="暴擊時畫面震動">開</button></div>' +
+    '<div class="set-row"><span>🐌 擊殺慢動作</span><button type="button" id="set-slowmo" data-tip="擊殺怪物時短暫慢動作演出">開</button></div>' +
     '<div class="set-row"><span>✨ 特效密度</span><select id="set-effects" aria-label="特效密度">' +
     '<option value="high">高</option><option value="low">低</option><option value="off">關</option></select></div>' +
     '<div class="set-row"><span>🕐 晝夜時鐘</span><select id="set-clock" aria-label="晝夜時鐘">' +
@@ -545,6 +546,10 @@
     }
     $("set-shake").textContent = settings.shake ? "開" : "關";
     $("set-shake").classList.toggle("on", settings.shake);
+    if ($("set-slowmo")){
+      $("set-slowmo").textContent = settings.slowMo === false ? "關" : "開";
+      $("set-slowmo").classList.toggle("on", settings.slowMo !== false);
+    }
     $("set-effects").value = settings.effects;
     if ($("set-clock")) $("set-clock").value = settings.clockMode || "game";
     $("set-auto-range").value = settings.autoRange;
@@ -570,6 +575,8 @@
   }
   $("set-shake").addEventListener("click", function(){
     settings.shake = !settings.shake; save(); syncSettingsUI(); });
+  $("set-slowmo").addEventListener("click", function(){
+    settings.slowMo = settings.slowMo === false; save(); syncSettingsUI(); });
   $("set-effects").addEventListener("change", function(e){
     settings.effects = e.target.value; save(); applyBody(); });
   $("set-clock").addEventListener("change", function(e){

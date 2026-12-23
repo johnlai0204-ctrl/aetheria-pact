@@ -189,7 +189,7 @@ test("integration: both clients wire lighting layers + triggers + particle cap",
     assert.match(src, /function skillLight/);
     assert.match(src, /particles\.length>420/);
     assert.match(src, /skipShadow:true/);
-    assert.match(src, /v3\.2/);
+    assert.match(src, /v3\.3/);
   }
   // 技能/爆擊/升級光柱/傳送/煙火觸發點
   assert.match(game, /skillLight\(S\.x,S\.y,S\.cls,3,true\); \/\/ 升級光柱/);
