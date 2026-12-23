@@ -1,6 +1,6 @@
 # GitHub + Render 架設步驟（多人版 v1.0）
 
-架構：GitHub 放程式碼 → Render 從 GitHub 自動部署 Node 伺服器 → 朋友開 Render 網址就能玩（前端由後端一起託管，不用另外開 GitHub Pages）。
+架構：GitHub 放程式碼 → Render 從 GitHub 自動部署 Node 伺服器 → 朋友開 Render 網址就能玩（前端由後端一起託管，不用另外開 GitHub Pages）。存檔存在 Render 免費 PostgreSQL，重啟/重新部署不清檔。
 
 ## 一、把專案推上 GitHub
 1. GitHub 右上 + → New repository，名稱例如 `aetheria-pact`，Private 或 Public 都可，不要勾 README 初始化。
@@ -13,27 +13,43 @@
    git remote add origin https://github.com/<你的帳號>/aetheria-pact.git
    git push -u origin main
    ```
-   注意：`server/data.json` 已被 .gitignore 排除，不會把本機角色資料推上去（雲端是全新世界，john 要在雲端重新註冊）。
+   注意：`server/data.json` 與 `node_modules/` 已被 .gitignore 排除，不會把本機角色資料推上去。
 
-## 二、Render 建立 Web Service
-方法 A（Blueprint，一鍵）：Render Dashboard → New → Blueprint → 連接 GitHub repo → 它會讀 `render.yaml` 自動建立 → Apply。
-方法 B（手動）：New → Web Service → 連接 repo，設定：
-- Runtime: Node
-- Build Command: `echo ok`（零依賴，不用 install）
-- Start Command: `node server/server.mjs`
-- Instance Type: Free
-- Health Check Path: `/health`
+## 二、Render 建立服務（Blueprint，一鍵）
+Render Dashboard → New → Blueprint → 連接 GitHub repo → 它會讀 `render.yaml`，一次建立：
+- Web Service `aetheria-pact`（免費版）
+- PostgreSQL `aetheria-db`（免費版），連線字串自動注入 `DATABASE_URL`，不用手填
 
-PORT 由 Render 自動注入，程式已支援，不用自己設。
+按 Apply 後等部署完成。PORT 由 Render 自動注入，程式已支援，不用自己設。
+（手動建立 Web Service 也可以：Runtime Node、Build Command `npm install --omit=dev`、Start Command `node server/server.mjs`、Health Check Path `/health`，再自己建 Postgres 並把 Internal Database URL 設到環境變數 `DATABASE_URL`。）
 
 ## 三、驗證
-部署完成後開 `https://<服務名>.onrender.com/health` 看到 `{"ok":true,...}`，再開根目錄就是遊戲登入頁。把網址傳給朋友即可，手機瀏覽器也能玩。
+部署完成後開 `https://<服務名>.onrender.com/health`，看到
+`{"ok":true,"version":"1.0","storage":"postgres",...}` 就代表存檔已走 PostgreSQL。
+再開根目錄就是遊戲登入頁，把網址傳給朋友即可，手機瀏覽器也能玩。
 
-## 四、免費版兩個重要限制
-1. **休眠**：15 分鐘沒人連線會休眠，下一個人打開要等約 30-60 秒喚醒，屬正常。
-2. **存檔會消失**：免費版檔案系統是暫時的，服務重啟/重新部署後 `data.json` 會重置（帳號角色全沒）。適合先公開測試；要長期保存二選一：
-   - 升級 Render 付費版 + Persistent Disk（1GB 夠），掛載路徑例如 `/data`，並在 Environment 加 `DATA_FILE=/data/data.json`。
-   - 或之後把存檔換成 PostgreSQL（專案已有 db/schema.sql），需要時再做。
+## 四、啟用 PostgreSQL 存檔（已上線的舊部署升級）
+如果你的服務是存檔改版之前建的（/health 的 `storage` 是 `"json"`），照這樣升級：
+1. 把新版專案覆蓋本機資料夾（保留你自己的 `server/data.json`），在資料夾執行：
+   ```bash
+   git add .
+   git commit -m "PostgreSQL persistent saves"
+   git push
+   ```
+2. Render Dashboard → 左側 **Blueprints** → 點你的 Blueprint（`aetheria-pact`）→ 頁面會顯示 render.yaml 有變更（新增資料庫 `aetheria-db` 與 `DATABASE_URL`）→ 按 **Sync / Apply** 確認。Render 會建立免費 Postgres、注入連線字串並重新部署 Web Service。
+3. 部署完成後開 `/health`，確認 `"storage":"postgres"`。
+4. 之後服務重啟、休眠喚醒、`git push` 更新遊戲，帳號角色都不會消失。
 
-## 五、之後更新遊戲
-本機改完 `git push`，Render 會自動重新部署（免費版注意：重新部署一樣會清掉存檔）。
+注意：
+- **切換當下雲端是全新世界**：舊的 JSON 存檔本來就在暫時檔案系統裡、無法搬移，所以切換前雲端角色會重置一次。越早切換損失越小，之後就永久保存。
+- Web Service 與資料庫要在**同一個 region** 才能用內部連線（Blueprint 預設建立的就是同 region，不要手動改其中一個的 region）。
+
+## 五、免費版限制（重要）
+1. **Web 休眠**：15 分鐘沒人連線會休眠，下一個人打開要等約 30-60 秒喚醒，屬正常。
+2. **免費 PostgreSQL 只有 90 天**：到期後 Render 會刪除資料庫（存檔全沒）。到期前務必二選一：
+   - 在 Render 把資料庫升級成付費方案（Basic 起，資料保留、無期限）；或
+   - 把存檔遷移到其他免費 Postgres（如 Neon），改 `DATABASE_URL` 即可，程式不用改。
+   建議在行事曆記下資料庫建立日 + 80 天提醒，不要等到期才處理。
+
+## 六、之後更新遊戲
+本機改完 `git add .` → `git commit -m "說明"` → `git push`，Render 自動重新部署，存檔在 PostgreSQL 不受影響。重新部署時伺服器收到 SIGTERM 會先寫入最後一次存檔再關閉。

@@ -1,11 +1,13 @@
-// 蒼穹盟約 — 多人版 v1.0 後端（零依賴 Node.js，伺服器權威）
+// 蒼穹盟約 — 多人版 v1.0 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
+// 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
 import http from "node:http";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createStorage } from "./storage.mjs";
 
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
@@ -59,21 +61,33 @@ export const expNeed = lv => Math.floor(60 * Math.pow(lv, 1.9));
 const uid = () => crypto.randomUUID().slice(0, 8);
 const todayStr = () => new Date().toDateString();
 
-// ---------- 狀態與持久化（開發版 JSON；正式版換 db/schema.sql 的 PostgreSQL）----------
+// ---------- 狀態與持久化（DATABASE_URL 有設用 PostgreSQL，否則本機 JSON）----------
+const storage = createStorage({ dataFile: DATA_FILE });
 let state = { accounts:{}, characters:{}, market:[], marketHistory:[], guilds:{}, ledger:[], audit:[],
   castle:{ ownerGuildId:null, ownerName:"夜幕盟約" }, worldBossNextAt:0 };
-try { state = { ...state, ...JSON.parse(fs.readFileSync(DATA_FILE, "utf8")) }; } catch {}
+{
+  // PostgreSQL 連不上時重試幾次（Render 冷啟動 DB 可能慢一點），仍失敗就退出讓平台重啟，
+  // 絕不默默用空世界開服、之後又把空狀態寫回 DB 蓋掉真存檔。
+  let loaded = null, lastErr = null;
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    try { loaded = await storage.load(); lastErr = null; break; }
+    catch (e) {
+      lastErr = e;
+      console.error(`⚠️ 存檔讀取失敗（第 ${attempt}/6 次）：${e.message}`);
+      if (attempt < 6) await new Promise(r => setTimeout(r, attempt * 3000));
+    }
+  }
+  if (lastErr) {
+    console.error("❌ 無法連接存檔資料庫，伺服器退出（平台會自動重啟重試）");
+    process.exit(1);
+  }
+  if (loaded && typeof loaded === "object") state = { ...state, ...loaded };
+  if (storage.kind === "json") console.log(`💾 存檔模式：本機 JSON 檔（${DATA_FILE}）`);
+}
 state.marketHistory ??= []; state.castle ??= { ownerGuildId:null, ownerName:"夜幕盟約" };
 state.worldBossNextAt ??= 0;
-let saveQueued = false;
-function save(){
-  if (saveQueued) return; saveQueued = true;
-  setTimeout(() => { saveQueued = false;
-    try { const tmp = DATA_FILE + ".tmp";
-      fs.writeFileSync(tmp, JSON.stringify(state)); fs.renameSync(tmp, DATA_FILE);
-    } catch {}
-  }, 250);
-}
+function save(){ storage.scheduleSave(() => state); }
+export const __storage = storage; // 測試/關機 flush 用
 function ledger(charId, currency, delta, reason){
   state.ledger.push({ t:Date.now(), charId, currency, delta, reason });
   if (state.ledger.length > 5000) state.ledger = state.ledger.slice(-5000);
@@ -634,7 +648,7 @@ export function createServer(){
     const ok = (extra={}) => json(res, 200, { ok:true, ...extra, me: ch ? mePayload(ch) : undefined });
 
     if (url.pathname === "/health")
-      return json(res, 200, { ok:true, version:VERSION, ccu:clients.size,
+      return json(res, 200, { ok:true, version:VERSION, storage:storage.kind, ccu:clients.size,
         monsters:fieldMonsters.reduce((a,l)=>a+l.length,0), uptime:Math.floor(process.uptime()) });
 
     if (url.pathname === "/api/register" && req.method === "POST"){
@@ -1107,6 +1121,16 @@ export function createServer(){
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)){
-  createServer().listen(PORT, () =>
-    console.log(`⚔️ 蒼穹盟約多人版 v${VERSION} 後端啟動 http://localhost:${PORT}  (health: /health, ws: /ws)`));
+  const server = createServer();
+  server.listen(PORT, () =>
+    console.log(`⚔️ 蒼穹盟約多人版 v${VERSION} 後端啟動 http://localhost:${PORT}  (health: /health, ws: /ws, storage: ${storage.kind})`));
+  // Render 重新部署/休眠會送 SIGTERM：先 flush 最後一次存檔再退出（最多等 10 秒）。
+  let shuttingDown = false;
+  for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, async () => {
+    if (shuttingDown) return; shuttingDown = true;
+    console.log(`🛑 收到 ${sig}，寫入最後一次存檔後關閉…`);
+    server.close();
+    await Promise.race([storage.close(), new Promise(r => setTimeout(r, 10000))]);
+    process.exit(0);
+  });
 }

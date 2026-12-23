@@ -20,8 +20,9 @@ GitHub Pages 只能託管靜態前端；真 MMORPG 後端（帳號、同步、�
 
 ## 多人版 v1.0（第七批：單機 v0.9 系統同步完成）
 - 規格：[docs/BACKEND_SPEC.md](docs/BACKEND_SPEC.md)；正式版資料表：`db/schema.sql`
-- 啟動：`node server/server.mjs`（零依賴）→ 瀏覽器開 `http://localhost:8080` 登入進入世界（手機優先介面）
+- 啟動：`node server/server.mjs` → 瀏覽器開 `http://localhost:8080` 登入進入世界（手機優先介面）
+- 存檔持久化：有 `DATABASE_URL` 用 PostgreSQL（整份狀態 JSONB 單列，Render Blueprint 自動建立免費 DB 並注入，重啟/更新不清檔；免費 DB 90 天期限見 docs/DEPLOY_RENDER.md），沒有用本機 JSON 檔；`/health` 的 `storage` 欄位顯示目前模式
 - 已同步（伺服器權威）：4 地圖分區、裝備/強化/詞綴洗練/套裝、四職業各 4 技能、商人、主線8段/委託/每日/簽到、怪物卡/守護精靈/成就、副本沉沒神殿、世界BOSS拍賣分紅、血盟捐獻升級、共享攻城與城主稅收、真玩家組隊、交易所搜尋與成交歷史
 - 舊存檔自動 migration 補欄位；更新時請保留你的 `server/data.json`（角色資料在裡面）
 - 部署：Dockerfile / docker-compose（含 PostgreSQL+Redis 預留）/ fly.toml；前端放 GitHub Pages，後端放 Fly.io/Render/Railway/VPS
-- 測試：`npm test`（16 項，含 WebSocket、地圖切換、裝備、技能冷卻、副本、每日防重領、組隊、交易所歷史）
+- 測試：`npm test`（23 項，含 WebSocket、地圖切換、裝備、技能冷卻、副本、每日防重領、組隊、交易所歷史、存檔持久化）

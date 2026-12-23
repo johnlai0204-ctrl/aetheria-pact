@@ -5,9 +5,12 @@
   "scripts": {
     "start": "node server/server.mjs",
     "server": "node server/server.mjs",
-    "test": "node --test tests/smoke.test.mjs tests/backend.test.mjs tests/multiplayer.test.mjs"
+    "test": "node --test tests/smoke.test.mjs tests/backend.test.mjs tests/multiplayer.test.mjs tests/storage.test.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
   }
 }
