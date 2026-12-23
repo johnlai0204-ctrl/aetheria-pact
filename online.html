@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v3.4 體驗包</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v3.5 體驗二包</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.4 體驗包（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.5 體驗二包（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -20,6 +20,14 @@
       <option value="warlock">術士</option><option value="monarch">君主</option></select>
     <button id="btn-connect">登入並進入世界</button>
   </div>
+  <div id="version-banner" hidden>🆕 有新版本可用，重新整理即可更新
+    <button id="btn-version-reload">立即更新</button>
+    <button id="btn-version-dismiss">稍後</button></div>
+  <div id="reconnect-overlay" hidden><div class="wake-box">
+    <div class="wake-spinner" aria-hidden="true">🔌</div>
+    <div id="reconnect-text">連線中斷，重新連線中…</div>
+    <div id="reconnect-sub">你的進度都在伺服器上，不會遺失</div>
+  </div></div>
   <div id="wake-overlay" hidden><div class="wake-box">
     <div class="wake-spinner" aria-hidden="true">⚔️</div>
     <div id="wake-text">連線中…</div>
@@ -139,7 +147,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v3.4（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v3.5（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -276,6 +284,31 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
+const CLIENT_VERSION="3.5";
+// v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
+const _errSent=new Map();
+function reportClientError(kind,message){
+  try{
+    if(!base||!token) return;
+    const key=kind+":"+message, now=Date.now();
+    if(now-(_errSent.get(key)||0)<60000) return;
+    _errSent.set(key,now);
+    fetch(base+"/api/client-error",{method:"POST",keepalive:true,
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+      body:JSON.stringify({kind,message:String(message).slice(0,300),
+        version:CLIENT_VERSION,zone:(typeof ZONES!=="undefined"&&ZONES[zoneIdx])?ZONES[zoneIdx].name:""})})
+      .catch(()=>{});
+  }catch(e){}
+}
+window.addEventListener("error",e=>reportClientError("error",e.message||"unknown error"));
+window.addEventListener("unhandledrejection",e=>reportClientError("rejection",
+  (e.reason&&e.reason.message)||String(e.reason||"unhandled rejection")));
+// v3.5 版本不一致提示：Pages/Render 部署不同步時提醒玩家更新
+function checkVersion(serverVersion){
+  if(serverVersion&&serverVersion!==CLIENT_VERSION) $("version-banner").hidden=false;
+}
+$("btn-version-reload").onclick=()=>location.reload();
+$("btn-version-dismiss").onclick=()=>{ $("version-banner").hidden=true; };
 // v3.4 喚醒畫面：Render 免費版休眠後首次連線要等 30-60 秒，先 ping /health 並顯示進度，
 // 不要讓玩家以為遊戲壞掉。最多等 90 秒，每 2.5 秒重試（單次逾時 8 秒）。
 async function wakeServer(){
@@ -291,7 +324,7 @@ async function wakeServer(){
       try{
         const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),8000);
         const r=await fetch(base+"/health",{signal:ctl.signal}); clearTimeout(to);
-        if(r.ok) return await r.json();
+        if(r.ok){ const h=await r.json(); checkVersion(h.version); return h; }
       }catch(e){ /* 休眠中連不上，繼續等 */ }
       if(Date.now()-t0>90000) throw new Error("伺服器喚醒逾時，請稍後再試");
       await new Promise(r=>setTimeout(r,2500));
@@ -360,16 +393,19 @@ function connectWs(){
     else if(m.type==="chat")log(`💬 ${m.from}：${m.text}`);
     else if(m.type==="event"){log(m.text); onEvent(m);}
     else if(m.type==="welcome"){$("hud").textContent="已連線 · "+m.zone;
-      log("👋 歡迎，"+m.you.name+"（多人版 v"+(m.version||"1.0")+"）");
+      log("👋 歡迎，"+m.you.name+"（多人版 v"+(m.version||"1.0")+"）"); checkVersion(m.version);
       $("loginbar").style.display="none"; $("btn-logout").hidden=false; document.body.classList.add("logged-in"); refreshMe();}
   };
   ws.onclose=()=>{
-    if(wantOnline&&reconnects<8){ reconnects++;
-      $("hud").textContent=`斷線，${reconnects} 秒後重連…`;
-      setTimeout(connectWs,reconnects*1000);
-    }else{ $("hud").textContent="已斷線";$("loginbar").style.display="";$("btn-logout").hidden=true;document.body.classList.remove("logged-in");log("🔌 連線中斷"); }
+    if(wantOnline&&reconnects<20){ reconnects++;
+      const wait=Math.min(reconnects,10);
+      $("hud").textContent=`斷線，${wait} 秒後重連…`;
+      $("reconnect-text").textContent=`連線中斷，${wait} 秒後重新連線（第 ${reconnects} 次）…`;
+      $("reconnect-overlay").hidden=false;
+      setTimeout(connectWs,wait*1000);
+    }else{ $("hud").textContent="已斷線";$("reconnect-overlay").hidden=true;$("loginbar").style.display="";$("btn-logout").hidden=true;document.body.classList.remove("logged-in");log("🔌 連線中斷"); }
   };
-  ws.onopen=()=>{reconnects=0;};
+  ws.onopen=()=>{ if(reconnects>0)log("✅ 重新連線成功"); reconnects=0; $("reconnect-overlay").hidden=true; };
 }
 function onEvent(m){
   if(m.kind==="damage"&&m.x!=null){
@@ -1139,8 +1175,17 @@ setInterval(()=>{
   send({type:"move",dx,dy});
 },100);
 setInterval(refreshMe,6000);
+let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FPS 太低自動降特效
 (function draw(){
   const now=Date.now();
+  if(document.hidden){ requestAnimationFrame(draw); return; } // 背景分頁暫停繪製省電
+  _fpsFrames++;
+  if(now-_fpsAt>=2000){
+    const fps=_fpsFrames*1000/(now-_fpsAt); _fpsFrames=0; _fpsAt=now;
+    const cap=fps<20?"off":fps<32?"low":"high";
+    if(cap!==_autoCap){ _autoCap=cap;
+      if(cap!=="high")log("⚙️ 偵測到畫面較慢，已自動降低特效密度"); }
+  }
   const lerpEnt=(id,x,y)=>{let r=renderPos.get(id);
     if(!r){r={x,y};renderPos.set(id,r);}
     const k=0.28*Feel.timeScale(); r.x+=(x-r.x)*k;r.y+=(y-r.y)*k;return r;};
@@ -1151,7 +1196,7 @@ setInterval(refreshMe,6000);
     cam=Iso.cameraFor(myR?myR.x:Iso.SAFE.x,myR?myR.y:Iso.SAFE.y,cam,{fit:small});
     if(myR)UI.setSelf(myR.x,myR.y,small,ZONES[zoneIdx].name,zoneIdx);
     const P=(x,y)=>Iso.project(x,y,cam);
-    const fxQ=UI.settings.effects; Art.beginLightingFrame(fxQ);
+    const fxQ=(UI.settings.effects==="off"||_autoCap==="off")?"off":(UI.settings.effects==="low"||_autoCap==="low")?"low":"high"; // v3.5 使用者設定與自動降級取較低者 Art.beginLightingFrame(fxQ);
     const env=AetheriaWeather.envAt(now,ZONES[zoneIdx].id,
       scope==="arena"?"arena":scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null,
       {clockMode:UI.settings.clockMode}); // v3.2 天氣＋晝夜（種子一致全服同步）
@@ -1339,6 +1384,7 @@ setInterval(refreshMe,6000);
     Feel.drawHurt(ctx,now);
     ctx.restore();
   }catch(err){
+    reportClientError("draw",(err&&err.message)||String(err)); // v3.5 簡易顯示模式觸發即回報
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
     ctx.font="40px serif";ctx.textAlign="center";
     for(const m of monsters){const sp=Iso.project(m.x,m.y,cam);ctx.fillText(m.icon||"👹",sp.x,sp.y);}

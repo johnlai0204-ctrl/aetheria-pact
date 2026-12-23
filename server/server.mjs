@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v3.4（體驗包：喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v3.5（體驗二包：錯誤回報＋版本提示＋重連＋自適應畫質；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -15,7 +15,7 @@ export { Weather };
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "3.4";
+export const VERSION = "3.5";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -567,7 +567,7 @@ const todayStr = () => new Date().toDateString();
 const storage = createStorage({ dataFile: DATA_FILE });
 let state = { accounts:{}, characters:{}, market:[], marketHistory:[], guilds:{}, ledger:[], audit:[],
   castle:{ ownerGuildId:null, ownerName:"夜幕盟約", lastSiegeAt:0, lastSiegeWinner:"" }, worldBossNextAt:0, worldBossWarnedFor:0,
-  econSnapshots:[],
+  econSnapshots:[], clientErrors:[],
   event:{ id:EVENT_DEF.id, enabled:true, startAt:EVENT_DEF.startAt, endAt:EVENT_DEF.endAt,
     phaseSeen:"", countdownFired:[], newYearGiftFired:false } };
 {
@@ -594,6 +594,7 @@ state.castle.lastSiegeAt ??= 0; state.castle.lastSiegeWinner ??= "";
 state.worldBossNextAt ??= 0; state.worldBossWarnedFor ??= 0;
 state.audit = Array.isArray(state.audit) ? state.audit : [];
 state.econSnapshots = Array.isArray(state.econSnapshots) ? state.econSnapshots : [];
+state.clientErrors = Array.isArray(state.clientErrors) ? state.clientErrors : []; // v3.5 前端錯誤回報（GM 後台可見）
 
 state.ledger = Array.isArray(state.ledger) ? state.ledger : [];
 state.event = state.event && typeof state.event === "object" ? state.event : {};
@@ -2309,6 +2310,24 @@ export function createServer(){
       return json(res, 200, { ok:true, version:VERSION, storage:storage.kind, ccu:clients.size,
         monsters:fieldMonsters.reduce((a,l)=>a+l.length,0), uptime:Math.floor(process.uptime()) });
 
+    if (url.pathname === "/api/client-error" && req.method === "POST"){
+      // v3.5 前端錯誤回報：需登入（防灌水）、同帳號同訊息 60 秒去重、只留最近 100 筆
+      if (!user) return json(res, 401, { error:"請先登入" });
+      const kind = ["draw","error","rejection"].includes(body.kind) ? body.kind : "error";
+      const message = String(body.message || "").slice(0, 300);
+      if (!message) return json(res, 400, { error:"message required" });
+      const now = Date.now();
+      const dup = state.clientErrors.some(e => e.user === user && e.message === message && now - e.at < 60000);
+      if (!dup){
+        state.clientErrors.push({ at:now, user, kind, message,
+          version:String(body.version || "").slice(0, 16),
+          zone:String(body.zone || "").slice(0, 32),
+          ua:String(req.headers["user-agent"] || "").slice(0, 120) });
+        if (state.clientErrors.length > 100) state.clientErrors.splice(0, state.clientErrors.length - 100);
+        save();
+      }
+      return json(res, 200, { ok:true, deduped:dup });
+    }
     if (url.pathname === "/api/register" && req.method === "POST"){
       if (!validName(body.username) || typeof body.password !== "string" || body.password.length < 6)
         return json(res, 400, { error:"帳號 2-16 字、密碼至少 6 字" });
@@ -3328,6 +3347,8 @@ export function createServer(){
           // 今日活躍：今日（台灣時間）有登入紀錄的帳號數（v2.3 前舊帳號下次登入起才有紀錄）
           activeToday:Object.values(state.accounts)
             .filter(a=>a.lastLoginAt && taipeiDateStr(a.lastLoginAt)===today).length,
+          clientErrors24h:state.clientErrors.filter(e=>Date.now()-e.at<86400000).length,
+          clientErrors:state.clientErrors.slice(-10).reverse(),
           econ:econTotals() });
       }
       if (route === "/api/admin/players" && req.method === "GET"){

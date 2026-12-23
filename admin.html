@@ -67,7 +67,7 @@
     <button class="small" id="btn-refresh">🔄 重新整理</button>
     <button class="small" id="btn-logout">登出</button></div>
 
-  <section class="card"><h2>📊 總覽</h2><div class="grid" id="overview"></div></section>
+  <section class="card"><h2>📊 總覽</h2><div class="grid" id="overview"></div><h3>🐛 前端錯誤回報（最近 10 筆）</h3><div class="muted" id="client-errors">—</div></section>
 
   <section class="card"><h2>📢 全服公告</h2>
     <div class="row"><input id="announce-text" placeholder="公告內容（即時推播給線上玩家）" maxlength="200" style="flex:1">
@@ -172,9 +172,13 @@ async function loadAll(){
   $("ver").textContent = "v" + ov.version + "・存檔 " + ov.storage;
   const stats = [["線上人數",ov.ccu],["註冊帳號",ov.accounts],["角色數",ov.characters],
     ["今日活躍",ov.activeToday],["血盟數",ov.guilds],["封鎖帳號",ov.banned],
-    ["運行時間",Math.floor(ov.uptime/3600)+" 小時 "+Math.floor(ov.uptime%3600/60)+" 分"]];
+    ["運行時間",Math.floor(ov.uptime/3600)+" 小時 "+Math.floor(ov.uptime%3600/60)+" 分"],
+    ["前端錯誤(24h)",ov.clientErrors24h ?? 0]];
   $("overview").innerHTML = stats.map(([k,v]) =>
     `<div class="stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  $("client-errors").innerHTML = (ov.clientErrors && ov.clientErrors.length)
+    ? ov.clientErrors.map(e => `<div>${esc(new Date(e.at).toLocaleString("zh-TW"))}・${esc(e.user)}・[${esc(e.kind)}] v${esc(e.version)} ${esc(e.zone)}：${esc(e.message)}</div>`).join("")
+    : "目前沒有前端錯誤回報 🎉";
   await loadEvent(); await loadPlayers(); await loadEcon(); await loadAudit();
 }
 

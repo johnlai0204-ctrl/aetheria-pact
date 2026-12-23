@@ -784,3 +784,17 @@ body.immersive #weather-chip{top:calc(34px + env(safe-area-inset-top));font-size
 @keyframes wake-spin{0%,100%{transform:rotate(-14deg) scale(1)}50%{transform:rotate(14deg) scale(1.12)}}
 #wake-text{font-size:19px;font-weight:800;margin-top:10px}
 #wake-sub{font-size:13px;margin-top:6px;opacity:.85;line-height:1.5}
+
+/* v3.5 版本更新橫幅＋斷線重連提示 */
+#version-banner{position:fixed;z-index:210;left:50%;top:14px;transform:translateX(-50%);
+  display:flex;gap:8px;align-items:center;padding:10px 16px;border-radius:999px;
+  background:rgba(255,253,246,.97);border:2px solid #c9a86a;color:#5b4636;
+  font-size:14px;font-weight:700;box-shadow:0 8px 28px rgba(120,85,40,.28);max-width:94vw;flex-wrap:wrap;justify-content:center}
+#version-banner[hidden]{display:none}
+#version-banner button{border:1.5px solid #c9a86a;background:#fdf6e3;color:#5b4636;
+  border-radius:999px;padding:4px 12px;font-weight:700;cursor:pointer}
+#reconnect-overlay{position:fixed;inset:0;z-index:190;display:flex;align-items:center;justify-content:center;
+  background:rgba(253,246,227,.72);backdrop-filter:blur(2px)}
+#reconnect-overlay[hidden]{display:none}
+#reconnect-text{font-size:18px;font-weight:800;margin-top:10px}
+#reconnect-sub{font-size:13px;margin-top:6px;opacity:.85}
