@@ -1470,6 +1470,7 @@ function monKind(m){
   return "brute";
 }
 function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
+  if(!m.name) m={...m,name:""}; // AOI 遠距圓點無 name，防呆不讓整幀繪製崩掉
   const sx=at?at.x:m.x, sy=at?at.y:m.y;
   const kind=monKind(m), q=normalizeQuality(opts.quality), t=now/1000;
   const seed=hashSeed(m.name+"|"+(m.id||"")+"|"+Math.round(m.x||0));

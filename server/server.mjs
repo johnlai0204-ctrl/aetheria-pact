@@ -891,8 +891,9 @@ export const titleNameOf = ch => titleUnlocked(ch,ch.title)
   ? TITLES.find(x=>x.id===ch.title).name : "";
 export const paletteColorOf = ch => PALETTES.find(p=>p.id===ch.palette)?.color || null;
 // 同步瘦身：AOI 半徑外的野外怪物只送小地圖圓點需要的 id/x/y（BOSS 例外，永遠完整送）。
-// 1150 > 自動索敵上限 900 且涵蓋可視範圍，自動狩獵/點選不受影響。
-export const SYNC_AOI_R = 1150;
+// 半徑必須大於畫面可視世界距離：等角投影 SCALE 0.62、含 170px 邊距時角落約 1303，
+// 太小會讓「只有圓點資料的怪」出現在畫面內被當完整怪繪製。1400 涵蓋可視範圍與索敵上限 900。
+export const SYNC_AOI_R = 1400;
 // 怪物同步 payload：false/0/null 的預設欄位一律省略（舊前端以 truthiness 判斷，相容）。
 // far=true 時只回小地圖圓點欄位（僅 proto>=2 的前端會收到，見 tick 狀態同步）。
 export function monsterPayload(m, now, far = false, dynamicOnly = false){

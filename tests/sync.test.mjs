@@ -50,6 +50,21 @@ test("monsterPayload omits default fields, far keeps only minimap dot", () => {
   assert.equal(boss.moving, true);
   assert.equal(boss.flashUntil, now + 100);
   assert.ok(SYNC_AOI_R > 900, "AOI must exceed max auto-target range");
+  // 畫面可視世界距離（含 170px 邊距）約 1303，AOI 必須更大，
+  // 否則只有圓點資料的遠距怪會進主畫面繪製而崩掉整幀（簡易顯示模式）。
+  assert.ok(SYNC_AOI_R >= 1350, "AOI must exceed visible world radius ~1303");
+});
+
+test("drawMonster survives nameless AOI dot monster", async () => {
+  const { createRequire } = await import("node:module");
+  const Art = createRequire(import.meta.url)("../src/art.js");
+  const grad = { addColorStop() {} };
+  const ctx = new Proxy({ canvas:{ width:960, height:600 } }, {
+    get:(t,k) => k in t ? t[k]
+      : (k === "createLinearGradient" || k === "createRadialGradient") ? () => grad : () => {},
+    set:() => true });
+  assert.doesNotThrow(() =>
+    Art.drawMonster(ctx, { id:"m9", x:100, y:100 }, Date.now(), 480, { x:100, y:100 }, { quality:"high" }));
 });
 
 test("proto2 state is much smaller: AOI dots, slim others, slow fields on change only", async () => {

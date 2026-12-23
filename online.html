@@ -289,7 +289,13 @@ function connectWs(){
     if(m.type==="state"){players=m.players;
       // proto2 AOI 遠距怪只有 id/x/y：沿用上一份完整資料補齊（目標資訊窗不閃 undefined）
       {const prev=new Map(monsters.map(x=>[x.id,x]));
-       monsters=m.monsters.map(x=>x.name?x:{...prev.get(x.id),...x});}
+       monsters=m.monsters.map(x=>{ if(x.name)return x;
+         const p=prev.get(x.id); if(!p)return x; // AOI 遠距圓點：無完整資料，只給小地圖用
+         const merged={...p,...x};
+         // 動態旗標省略=已結束，合併時清掉舊值，避免永久 moving/alert/閃白
+         for(const k of ["moving","alert","flashUntil","stunUntil","atkAt"])
+           if(!(k in x))delete merged[k];
+         return merged; });}
       scope=m.scope;zoneIdx=m.zone;
       siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;
       if(m.lifeNodes)lifeNodes=m.lifeNodes; // proto2 慢變欄位有變才送，未送時保留上一份
@@ -1154,7 +1160,7 @@ setInterval(refreshMe,6000);
     const myP=myR?P(myR.x,myR.y):null, myDepth=myR?Iso.depth(myR.x,myR.y):0;
     const ents=[];
     for(const sc of sceneryList){if(Iso.inView(P(sc.x,sc.y),170))ents.push({d:Iso.depth(sc.x,sc.y),sc});}
-    for(const m of monsters){if(Iso.inView(P(m.x,m.y),170))ents.push({d:Iso.depth(m.x,m.y),m});}
+    for(const m of monsters){if(m.name&&Iso.inView(P(m.x,m.y),170))ents.push({d:Iso.depth(m.x,m.y),m});} // 無 name=AOI 遠距圓點，不進主畫面繪製
     for(const p of players){if(Iso.inView(P(p.x,p.y),170))ents.push({d:Iso.depth(p.x,p.y),p});
       if(p.pet&&scope!=="arena"){ let pp=petPos.get(p.name);
         if(!pp){pp={x:p.x-36,y:p.y+18};petPos.set(p.name,pp);}
