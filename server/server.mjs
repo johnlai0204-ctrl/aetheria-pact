@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v3.3（角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v3.4（體驗包：喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -15,7 +15,7 @@ export { Weather };
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "3.3";
+export const VERSION = "3.4";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -828,7 +828,41 @@ for (const l of state.market) if (l.item && !l.item.kind) migrateItem(l.item);
 
 // ---------- 帳號 ----------
 export const __state = state; // 測試注入用
-const tokens = new Map();
+// v3.4 登入持久化：HMAC 簽章 session token，伺服器重啟/重新部署後仍有效（30 天）。
+// 金鑰優先 SESSION_SECRET；未設定時由 DATABASE_URL 衍生（Render 上跨重啟穩定、
+// 不外露），再退 ADMIN_TOKEN；都沒有才隨機（本機開發，重啟即失效）。
+// 封號/GM 踢下線時 sessionEpoch+1，舊 token 全面撤銷。
+export const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
+const sessionSecret = process.env.SESSION_SECRET
+  || (process.env.DATABASE_URL
+    ? crypto.createHash("sha256").update("aetheria-session:" + process.env.DATABASE_URL).digest("hex")
+    : process.env.ADMIN_TOKEN || crypto.randomBytes(32).toString("hex"));
+const b64url = buf => Buffer.from(buf).toString("base64url");
+export function signSession(username, now = Date.now()){
+  const acc = state.accounts[username] || {};
+  const payload = b64url(JSON.stringify(
+    { u:username, exp:now + SESSION_TTL_MS, ep:acc.sessionEpoch || 0 }));
+  const sig = crypto.createHmac("sha256", sessionSecret).update(payload).digest("base64url");
+  return `v1.${payload}.${sig}`;
+}
+export function verifySession(token, now = Date.now()){
+  if (typeof token !== "string") return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return null;
+  const expect = crypto.createHmac("sha256", sessionSecret).update(parts[1]).digest();
+  let given; try { given = Buffer.from(parts[2], "base64url"); } catch { return null; }
+  if (given.length !== expect.length || !crypto.timingSafeEqual(given, expect)) return null;
+  let data; try { data = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")); }
+  catch { return null; }
+  const acc = state.accounts[data.u];
+  if (!acc || !data.exp || data.exp < now) return null;
+  if ((data.ep || 0) !== (acc.sessionEpoch || 0)) return null; // 已被封號/踢下線撤銷
+  return data.u;
+}
+function revokeSessions(username){
+  const acc = state.accounts[username];
+  if (acc) acc.sessionEpoch = (acc.sessionEpoch || 0) + 1;
+}
 function hashPw(pw, salt = crypto.randomBytes(16).toString("hex")){
   return { salt, hash: crypto.scryptSync(pw, salt, 32).toString("hex") };
 }
@@ -2111,7 +2145,7 @@ const readBody = req => new Promise(resolve => {
   let s = ""; req.on("data", c => { s += c; if (s.length > 16384) req.destroy(); });
   req.on("end", () => { try { resolve(JSON.parse(s || "{}")); } catch { resolve({}); } });
 });
-const authUser = req => tokens.get((req.headers.authorization || "").replace("Bearer ", ""));
+const authUser = req => verifySession((req.headers.authorization || "").replace("Bearer ", ""));
 const validName = s => typeof s === "string" && /^[A-Za-z0-9_\u4e00-\u9fff]{2,16}$/.test(s);
 const clientOf = username => [...clients].find(c => c.username === username);
 const charByName = name => Object.values(state.characters).find(c => c.name === name);
@@ -2279,7 +2313,7 @@ export function createServer(){
       if (!validName(body.username) || typeof body.password !== "string" || body.password.length < 6)
         return json(res, 400, { error:"帳號 2-16 字、密碼至少 6 字" });
       if (state.accounts[body.username]) return json(res, 409, { error:"帳號已存在" });
-      state.accounts[body.username] = { ...hashPw(body.password), banned:false, banReason:"", bannedAt:0, lastLoginAt:0, createdAt:Date.now() }; save();
+      state.accounts[body.username] = { ...hashPw(body.password), banned:false, banReason:"", bannedAt:0, lastLoginAt:0, sessionEpoch:0, createdAt:Date.now() }; save();
       return json(res, 201, { ok:true });
     }
     if (url.pathname === "/api/login" && req.method === "POST"){
@@ -2289,8 +2323,7 @@ export function createServer(){
       if (acc.banned)
         return json(res, 403, { error:"此帳號已被封鎖"+(acc.banReason?`（${acc.banReason}）`:"")+"，如有疑問請聯絡管理員" });
       acc.lastLoginAt = Date.now(); save();
-      const token = crypto.randomBytes(32).toString("hex");
-      tokens.set(token, body.username);
+      const token = signSession(body.username);
       return json(res, 200, { token, hasCharacter: !!state.characters[body.username] });
     }
     if (url.pathname === "/api/character" && req.method === "POST"){
@@ -3358,7 +3391,7 @@ export function createServer(){
         acc.bannedAt = banned ? Date.now() : 0;
         let kicked = false;
         if (banned){
-          for (const [tok,u] of tokens) if (u === target.username) tokens.delete(tok);
+          revokeSessions(target.username);
           kicked = kickClient(clientOf(target.username),
             "⛔ 你的帳號已被管理員封鎖"+(acc.banReason?`（${acc.banReason}）`:""));
         }
@@ -3368,6 +3401,7 @@ export function createServer(){
       if (route === "/api/admin/kick" && req.method === "POST"){
         const target = charByName(String(body.name||""));
         if (!target) return json(res, 404, { error:"找不到該角色" });
+        revokeSessions(target.username); // 踢下線同時撤銷自動登入，需重新輸入密碼
         const kicked = kickClient(clientOf(target.username), "👋 你已被管理員請離線");
         auditLog("kick", target.name, kicked?"線上踢除":"不在線上"); save();
         return json(res, 200, { ok:true, name:target.name, kicked });
@@ -3467,7 +3501,7 @@ export function createServer(){
 
   server.on("upgrade", (req, socket) => {
     const url = new URL(req.url, "http://x");
-    const username = tokens.get(url.searchParams.get("token") || "");
+    const username = verifySession(url.searchParams.get("token") || "");
     const ch = username && !state.accounts[username]?.banned
       ? migrateChar(state.characters[username]) : null;
     if (url.pathname !== "/ws" || !ch) return socket.destroy();

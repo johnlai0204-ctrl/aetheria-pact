@@ -772,3 +772,15 @@ body.immersive #arena-hud{top:6px;width:min(560px,86%)}
 #weather-chip[hidden]{display:none}
 body.immersive #weather-chip{top:calc(34px + env(safe-area-inset-top));font-size:11px}
 @media (max-width:900px){#weather-chip{top:32px;font-size:11px;max-width:96%}}
+
+/* v3.4 伺服器喚醒畫面（Render 免費版休眠後首次連線等待提示） */
+#wake-overlay{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+  background:rgba(253,246,227,.88);backdrop-filter:blur(3px)}
+#wake-overlay[hidden]{display:none}
+.wake-box{text-align:center;color:#5b4636;padding:28px 36px;border-radius:20px;
+  background:rgba(255,253,246,.96);border:2px solid #c9a86a;box-shadow:0 12px 40px rgba(120,85,40,.25);
+  max-width:min(92vw,420px)}
+.wake-spinner{font-size:44px;animation:wake-spin 1.6s ease-in-out infinite}
+@keyframes wake-spin{0%,100%{transform:rotate(-14deg) scale(1)}50%{transform:rotate(14deg) scale(1.12)}}
+#wake-text{font-size:19px;font-weight:800;margin-top:10px}
+#wake-sub{font-size:13px;margin-top:6px;opacity:.85;line-height:1.5}

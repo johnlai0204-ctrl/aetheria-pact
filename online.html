@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v3.3 角色與怪物精緻化</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v3.4 體驗包</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.3 角色與怪物精緻化（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.4 體驗包（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -20,6 +20,11 @@
       <option value="warlock">術士</option><option value="monarch">君主</option></select>
     <button id="btn-connect">登入並進入世界</button>
   </div>
+  <div id="wake-overlay" hidden><div class="wake-box">
+    <div class="wake-spinner" aria-hidden="true">⚔️</div>
+    <div id="wake-text">連線中…</div>
+    <div id="wake-sub"></div>
+  </div></div>
   <div class="canvas-wrap">
     <canvas id="game" width="960" height="600"></canvas>
     <div class="nameplate" id="nameplate">尚未登入</div>
@@ -46,6 +51,7 @@
     <button id="btn-teleport">🌀 瞬移 (T)</button>
     <select id="zone" aria-label="地圖"></select>
     <button id="btn-bgm">🎵 音樂</button><button id="btn-sound">🔊 音效</button>
+    <button id="btn-logout" hidden>🚪 登出</button>
   </div>
   <div class="controls chatbar"><input id="chat" placeholder="聊天（Enter 送出，Esc 回遊戲）" size="36"></div>
   <p class="hint desktop-hint"><b>WASD</b>移動｜點地面走、點怪物攻擊｜<b>空白</b>普攻｜<b>1–4</b>技能｜<b>E</b>藥水｜<b>T</b>瞬移｜手機左下搖桿＋右下快捷鍵。</p>
@@ -133,7 +139,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v3.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v3.4（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -270,18 +276,65 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
+// v3.4 喚醒畫面：Render 免費版休眠後首次連線要等 30-60 秒，先 ping /health 並顯示進度，
+// 不要讓玩家以為遊戲壞掉。最多等 90 秒，每 2.5 秒重試（單次逾時 8 秒）。
+async function wakeServer(){
+  const ov=$("wake-overlay"), txt=$("wake-text"), sub=$("wake-sub");
+  ov.hidden=false;
+  const t0=Date.now();
+  try{
+    for(;;){
+      const sec=Math.round((Date.now()-t0)/1000);
+      txt.textContent=sec<4?"連線中…":`伺服器喚醒中…（已等 ${sec} 秒）`;
+      sub.textContent=sec<4?"":sec<20?"免費伺服器休眠後首次喚醒約需 30–60 秒，請稍候":
+        "還在喚醒中，第一次通常最久，之後就會快了";
+      try{
+        const ctl=new AbortController(); const to=setTimeout(()=>ctl.abort(),8000);
+        const r=await fetch(base+"/health",{signal:ctl.signal}); clearTimeout(to);
+        if(r.ok) return await r.json();
+      }catch(e){ /* 休眠中連不上，繼續等 */ }
+      if(Date.now()-t0>90000) throw new Error("伺服器喚醒逾時，請稍後再試");
+      await new Promise(r=>setTimeout(r,2500));
+    }
+  }finally{ ov.hidden=true; }
+}
 $("btn-connect").onclick=async()=>{
+  const btn=$("btn-connect"); btn.disabled=true;
   try{
     base=$("server").value.replace(/\/$/,"");
     localStorage.setItem("aetheria-server",base);
     localStorage.setItem("aetheria-user",$("user").value);
     localStorage.setItem("aetheria-cname",$("cname").value);
+    await wakeServer();
     try{ await api("/api/register",{username:$("user").value,password:$("pass").value}); log("✅ 帳號建立"); }
     catch(e){ if(!String(e.message).includes("已存在")) throw e; }
     token=(await api("/api/login",{username:$("user").value,password:$("pass").value})).token;
+    localStorage.setItem("aetheria-token",token); // v3.4 自動登入（簽章 token 30 天有效）
     me=(await api("/api/character",{name:$("cname").value||$("user").value,cls:$("cls").value})).character;
     wantOnline=true; connectWs();
   }catch(e){ log("❌ "+e.message); }
+  finally{ btn.disabled=false; }
+};
+// v3.4 自動登入：有存過的 token 就直接進世界，失效才回登入表單
+async function autoLogin(){
+  const saved=localStorage.getItem("aetheria-token");
+  if(!saved) return;
+  base=$("server").value.replace(/\/$/,"");
+  token=saved;
+  try{
+    await wakeServer();
+    me=(await api("/api/me")).character;
+    log("👋 歡迎回來，"+me.name+"（自動登入）");
+    wantOnline=true; connectWs();
+  }catch(e){
+    token=null; localStorage.removeItem("aetheria-token");
+    log("🔑 登入已失效，請重新輸入密碼");
+  }
+}
+$("btn-logout").onclick=()=>{
+  localStorage.removeItem("aetheria-token");
+  wantOnline=false; try{ ws&&ws.close(); }catch(e){}
+  location.reload();
 };
 function connectWs(){
   ws=new WebSocket(base.replace(/^http/,"ws")+"/ws?proto=2&token="+token); // proto=2：同步瘦身（AOI/慢變欄位有變才送）
@@ -308,13 +361,13 @@ function connectWs(){
     else if(m.type==="event"){log(m.text); onEvent(m);}
     else if(m.type==="welcome"){$("hud").textContent="已連線 · "+m.zone;
       log("👋 歡迎，"+m.you.name+"（多人版 v"+(m.version||"1.0")+"）");
-      $("loginbar").style.display="none"; document.body.classList.add("logged-in"); refreshMe();}
+      $("loginbar").style.display="none"; $("btn-logout").hidden=false; document.body.classList.add("logged-in"); refreshMe();}
   };
   ws.onclose=()=>{
     if(wantOnline&&reconnects<8){ reconnects++;
       $("hud").textContent=`斷線，${reconnects} 秒後重連…`;
       setTimeout(connectWs,reconnects*1000);
-    }else{ $("hud").textContent="已斷線";$("loginbar").style.display="";document.body.classList.remove("logged-in");log("🔌 連線中斷"); }
+    }else{ $("hud").textContent="已斷線";$("loginbar").style.display="";$("btn-logout").hidden=true;document.body.classList.remove("logged-in");log("🔌 連線中斷"); }
   };
   ws.onopen=()=>{reconnects=0;};
 }
@@ -1321,4 +1374,5 @@ setInterval(refreshMe,6000);
   requestAnimationFrame(draw);
 })();
 renderSkillbar();
+autoLogin(); // v3.4 有存過的 token 直接進世界
 </script></body></html>

@@ -24,3 +24,7 @@ services:
       # GM 後台管理員 token：值不要寫進 repo，在 Render 後台 Environment 自行設定強密碼
       - key: ADMIN_TOKEN
         sync: false
+      # 登入 session 簽章金鑰（v3.4）：Render 自動產生強亂數，跨重啟/重新部署登入不失效。
+      # 未同步 Blueprint 時程式會由 DATABASE_URL 衍生金鑰，一樣有效。
+      - key: SESSION_SECRET
+        generateValue: true

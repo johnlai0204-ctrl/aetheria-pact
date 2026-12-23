@@ -5,13 +5,28 @@ on:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
+  # v3.4 CI 測試閘門：測試不過就不部署前台
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - run: npm test
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # 只上傳前台檔案（不含 server/tests/docs/admin，artifact 小且不公開後台原始碼）
+      - name: Stage frontend only
+        run: |
+          mkdir -p dist/src
+          cp index.html online.html manifest.webmanifest icon-192.png icon-512.png dist/
+          cp src/*.js src/*.css dist/src/
       - uses: actions/upload-pages-artifact@v3
-        with: { path: "." }
+        with: { path: "dist" }
       - id: deployment
         uses: actions/deploy-pages@v4

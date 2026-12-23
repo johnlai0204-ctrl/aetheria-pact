@@ -83,6 +83,6 @@
 
 ## 建議版本切法
 
-- **v3.4（體驗包）**：P0 全部 + manifest 路徑修正 + Pages 只上傳前台。約 1 個工作天量級。
+- **v3.4（體驗包）** ✅ 2026-12-23 已實作：喚醒畫面＋簽章 session 自動登入＋manifest 相對路徑＋Pages 只上傳前台＋CI 測試閘門，137 項測試全過。Pages 啟用仍需 repo Settings → Pages → Source 選 GitHub Actions。
 - **v3.5（效能包）**：同步 AOI/增量欄位 + 打包 minify + 自適應 DPR + 錯誤回報。
 - **v4.0（規模包）**：DB 拆表 + session 入庫 + 經濟/留存數據驅動的新內容。
