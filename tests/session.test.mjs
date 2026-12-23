@@ -25,7 +25,7 @@ async function api(p, body, token, admin){
 }
 
 test("v3.4 signed session: verify, tamper, expiry", async () => {
-  assert.equal(VERSION, "3.7");
+  assert.equal(VERSION, "3.8");
   await api("/api/register", { username:"sessalice", password:"secret1" });
   const { data } = await api("/api/login", { username:"sessalice", password:"secret1" });
   assert.match(data.token, /^v1\./, "login returns signed token");
@@ -43,7 +43,7 @@ test("v3.4 signed session: verify, tamper, expiry", async () => {
   await api("/api/character", { name:"sessalice", cls:"knight" }, data.token);
   const me = await api("/api/me", null, data.token);
   assert.equal(me.status, 200);
-  assert.equal(me.data.version, "3.7");
+  assert.equal(me.data.version, "3.8");
 });
 
 test("GM kick and ban revoke sessions (epoch)", async () => {
@@ -92,7 +92,7 @@ test("manifest relative paths + Pages workflow test gate, frontend only", () => 
   assert.match(index, /location\.replace\("online\.html"/);
   assert.match(index, /href="single\.html"/);
   const single = fs.readFileSync(new URL("../single.html", import.meta.url), "utf8");
-  assert.match(single, /單機測試版 v3\.7/);
+  assert.match(single, /單機測試版 v3\.8/);
   assert.match(wf, /npm run build/); // dist 含 single.html
   const render = fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8");
   assert.match(render, /SESSION_SECRET/);
@@ -104,10 +104,10 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
   assert.equal(anon.status, 401, "anonymous reports rejected");
   const login = await api("/api/login", { username:"sessalice", password:"secret1" });
   const r1 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"3.7", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"3.8", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r1.status, 200); assert.equal(r1.data.deduped, false);
   const r2 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"3.7", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"3.8", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r2.data.deduped, true, "same message within 60s deduped");
   const ov = await api("/api/admin/overview", null, null, true);
   assert.ok(ov.data.clientErrors24h >= 1);
@@ -121,7 +121,7 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
 test("v3.5 frontend: version banner, reconnect overlay, adaptive quality", () => {
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
-  assert.match(online, /const CLIENT_VERSION="3\.7"/);
+  assert.match(online, /const CLIENT_VERSION="3\.8"/);
   assert.match(online, /function checkVersion\(serverVersion\)/);
   assert.match(online, /id="version-banner"/);
   assert.match(online, /reportClientError\("draw"/);
@@ -211,4 +211,43 @@ test("v3.7 loading speed: build script, service worker, cache headers", async ()
   assert.match(asset.headers.get("cache-control") || "", /immutable/);
   const swRes = await fetch(base + "/sw.js");
   assert.equal(swRes.status, 200);
+});
+
+test("v3.8 backup status, download records time, restore round-trip", async () => {
+  const ov1 = await api("/api/admin/overview", null, null, true);
+  assert.ok(ov1.data.backup, "overview includes backup status");
+  assert.equal(typeof ov1.data.backup.ageDays, "number");
+  assert.ok("daysLeft" in ov1.data.backup);
+  // 下載備份（raw fetch 拿 JSON）
+  const r = await fetch(base + "/api/admin/backup",
+    { headers: { "X-Admin-Token": process.env.ADMIN_TOKEN } });
+  assert.equal(r.status, 200);
+  const backup = await r.json();
+  assert.ok(backup.state.accounts.sessalice, "backup contains accounts");
+  const ov2 = await api("/api/admin/overview", null, null, true);
+  assert.ok(ov2.data.backup.lastBackupAt > 0, "backup time recorded");
+  assert.equal(ov2.data.backup.backupAgeDays, 0);
+  // 還原需確認字串與正確格式
+  const noConfirm = await api("/api/admin/restore", { backup }, null, true);
+  assert.equal(noConfirm.status, 400);
+  const bad = await api("/api/admin/restore",
+    { confirm:"RESTORE", backup:{ state:{ foo:1 } } }, null, true);
+  assert.equal(bad.status, 400);
+  // 改掉一筆資料後還原，應回到備份當下
+  __state.characters.sessalice.gold = 999999;
+  const restored = await api("/api/admin/restore",
+    { confirm:"RESTORE", backup }, null, true);
+  assert.equal(restored.status, 200);
+  assert.notEqual(__state.characters.sessalice.gold, 999999);
+  assert.ok(restored.data.after.accounts >= 1);
+  // workflow + 文件
+  const wf = fs.readFileSync(new URL("../.github/workflows/backup.yml", import.meta.url), "utf8");
+  assert.match(wf, /schedule:/);
+  assert.match(wf, /upload-artifact/);
+  assert.match(wf, /secrets\.ADMIN_TOKEN/);
+  const doc = fs.readFileSync(new URL("../docs/BACKUP.md", import.meta.url), "utf8");
+  assert.match(doc, /90 天/);
+  const admin = fs.readFileSync(new URL("../admin.html", import.meta.url), "utf8");
+  assert.match(admin, /backup-status/);
+  assert.match(admin, /btn-restore/);
 });

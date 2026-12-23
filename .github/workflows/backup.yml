@@ -1,0 +1,38 @@
+name: Weekly Save Backup
+# v3.8 每週自動備份：向 Render 伺服器下載完整存檔，存成 GitHub Actions artifact（保留 90 天）
+# 前置設定（只需一次）：repo Settings → Secrets and variables → Actions
+#   新增 secret：ADMIN_TOKEN = 你在 Render 設定的 GM 後台 token
+# 備份含帳號雜湊，只存 artifact（僅 repo 協作者可下載），絕不 commit 進 repo。
+on:
+  schedule:
+    - cron: "0 19 * * 0" # 每週一 03:00（台灣時間）
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download save backup from Render
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          if [ -z "$ADMIN_TOKEN" ]; then
+            echo "::error::尚未設定 ADMIN_TOKEN secret，請到 repo Settings → Secrets and variables → Actions 新增"
+            exit 1
+          fi
+          # Render 免費版可能休眠，先喚醒再下載（最多等約 2 分鐘）
+          for i in $(seq 1 24); do
+            if curl -sf -m 10 https://aetheria-pact.onrender.com/health > /dev/null; then break; fi
+            echo "等待伺服器喚醒… ($i)"; sleep 5
+          done
+          DATE=$(TZ=Asia/Taipei date +%F)
+          curl -sf -m 60 -H "X-Admin-Token: $ADMIN_TOKEN" \
+            https://aetheria-pact.onrender.com/api/admin/backup \
+            -o "aetheria-backup-$DATE.json"
+          # 驗證備份結構，避免存到錯誤頁面
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); s=d['state']; print('accounts',len(s['accounts']),'characters',len(s['characters']))" "aetheria-backup-$DATE.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aetheria-save-backup
+          path: aetheria-backup-*.json
+          retention-days: 90

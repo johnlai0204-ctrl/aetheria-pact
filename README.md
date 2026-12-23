@@ -2,6 +2,12 @@
 
 參考經典 MMORPG（《天堂W》式成長循環：主線→委託→練功→裝備強化→圖鑑→交易所→血盟攻城）的**原創**遊戲開發規格 + 可玩原型。
 
+## v3.8（資料備份＋DB 期限防護）
+
+- **期限監控**：GM 後台「存檔備份與 DB 期限」卡顯示 DB 年齡、免費 DB 90 天期限剩餘天數與警告（剩 25 天黃、剩 10 天紅）；在 Render 設 `DB_CREATED_AT=YYYY-MM-DD` 可精確計算。
+- **每週自動備份**：GitHub Actions 每週一凌晨自動下載完整存檔存成 artifact（保留 90 天）。一次性設定：repo Secrets 新增 `ADMIN_TOKEN`。詳見 `docs/BACKUP.md`。
+- **還原**：GM 後台可上傳備份 JSON 還原（需輸入 `RESTORE` 確認、驗證格式、操作紀錄留痕）；備份下載時間會記錄在後台，太久沒備份一眼可見。
+
 ## v3.7（載入加速：打包壓縮＋Service Worker）
 
 - **打包**：`npm run build` 把共用模組合併成 `dist/src/bundle.js` 並壓縮 JS/CSS 與多人版內嵌程式（terser/clean-css，devDependencies）。多人版首載 gzip 116 → 86 KB（-26%）、請求 7 → 3 個。GitHub Pages 與 Render 部署時自動執行打包。

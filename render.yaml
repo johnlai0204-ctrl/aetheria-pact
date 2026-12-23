@@ -28,3 +28,6 @@ services:
       # 未同步 Blueprint 時程式會由 DATABASE_URL 衍生金鑰，一樣有效。
       - key: SESSION_SECRET
         generateValue: true
+      # v3.8 DB 建立日期（YYYY-MM-DD）：GM 後台據此精確計算免費 DB 90 天期限剩餘天數
+      - key: DB_CREATED_AT
+        sync: false

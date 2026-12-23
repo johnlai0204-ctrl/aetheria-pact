@@ -132,9 +132,14 @@
     <div id="econ-trades" class="muted">—</div>
   </section>
 
-  <section class="card"><h2>💾 存檔備份</h2>
-    <div class="row"><button id="btn-backup">⬇️ 下載完整存檔 JSON</button>
+  <section class="card"><h2>💾 存檔備份與 DB 期限</h2>
+    <div id="backup-status" class="muted">載入中…</div>
+    <div class="row" style="margin-top:10px"><button id="btn-backup">⬇️ 下載完整存檔 JSON</button>
     <span class="muted">含帳號雜湊與全部角色資料，請妥善保管、勿外流。</span></div>
+    <div class="row" style="margin-top:10px">
+      <input type="file" id="restore-file" accept="application/json">
+      <button id="btn-restore">♻️ 從備份還原</button>
+      <span class="muted">還原會覆蓋目前全部存檔，執行前請先下載一份現況備份。</span></div>
   </section>
 
   <section class="card"><h2>🧾 操作紀錄（最近 100 筆）</h2>
@@ -176,6 +181,17 @@ async function loadAll(){
     ["前端錯誤(24h)",ov.clientErrors24h ?? 0]];
   $("overview").innerHTML = stats.map(([k,v]) =>
     `<div class="stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  const bk = ov.backup || {};
+  const warnText = bk.warning === "critical" ? "🚨 免費 DB 期限將至，請立即遷移或升級！"
+    : bk.warning === "warn" ? "⚠️ 免費 DB 期限接近，請安排遷移或升級"
+    : bk.warning === "local" ? "本機 JSON 存檔（非 Render 免費 DB）" : "✅ 期限安全";
+  $("backup-status").innerHTML =
+    `存檔模式：${esc(bk.storage)}｜DB 年齡約 ${esc(bk.ageDays)} 天（${esc(bk.createdAtSource)}）` +
+    (bk.storage === "postgres" ? `｜90 天期限剩約 ${esc(bk.daysLeft)} 天` : "") +
+    `<br>上次備份：${bk.lastBackupAt ? esc(new Date(bk.lastBackupAt).toLocaleString("zh-TW")) +
+      `（${esc(bk.backupAgeDays)} 天前）` : "尚無紀錄，建議立即下載一份"}` +
+    (bk.lastRestoreAt ? `<br>上次還原：${esc(new Date(bk.lastRestoreAt).toLocaleString("zh-TW"))}` : "") +
+    `<br><b>${warnText}</b>`;
   $("client-errors").innerHTML = (ov.clientErrors && ov.clientErrors.length)
     ? ov.clientErrors.map(e => `<div>${esc(new Date(e.at).toLocaleString("zh-TW"))}・${esc(e.user)}・[${esc(e.kind)}] v${esc(e.version)} ${esc(e.zone)}：${esc(e.message)}</div>`).join("")
     : "目前沒有前端錯誤回報 🎉";
@@ -352,6 +368,18 @@ $("btn-backup").onclick = async () => {
       || "aetheria-backup.json";
     a.click(); URL.revokeObjectURL(a.href);
     showMsg("💾 備份已下載"); loadAudit();
+  } catch(e){ showMsg("❌ "+e.message, true); }
+};
+$("btn-restore").onclick = async () => {
+  const file = $("restore-file").files[0];
+  if (!file){ showMsg("❌ 請先選擇備份 JSON 檔", true); return; }
+  const confirmText = prompt("還原會覆蓋目前全部存檔！確認請輸入 RESTORE：");
+  if (confirmText !== "RESTORE"){ showMsg("已取消還原"); return; }
+  try {
+    const backup = JSON.parse(await file.text());
+    const r = await api("/api/admin/restore", { confirm:"RESTORE", backup });
+    showMsg(`♻️ 還原完成：帳號 ${r.before.accounts}→${r.after.accounts}、角色 ${r.before.characters}→${r.after.characters}`);
+    loadAll();
   } catch(e){ showMsg("❌ "+e.message, true); }
 };
 // 開頁先確認後台是否啟用；sessionStorage 有 token 就直接進

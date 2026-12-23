@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v3.7（載入加速：打包壓縮＋Service Worker；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v3.8（資料備份＋DB 期限防護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -15,7 +15,7 @@ export { Weather };
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "3.7";
+export const VERSION = "3.8";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -567,7 +567,7 @@ const todayStr = () => new Date().toDateString();
 const storage = createStorage({ dataFile: DATA_FILE });
 let state = { accounts:{}, characters:{}, market:[], marketHistory:[], guilds:{}, ledger:[], audit:[],
   castle:{ ownerGuildId:null, ownerName:"夜幕盟約", lastSiegeAt:0, lastSiegeWinner:"" }, worldBossNextAt:0, worldBossWarnedFor:0,
-  econSnapshots:[], clientErrors:[],
+  econSnapshots:[], clientErrors:[], meta:{ createdAt:0, lastBackupAt:0, lastRestoreAt:0 },
   event:{ id:EVENT_DEF.id, enabled:true, startAt:EVENT_DEF.startAt, endAt:EVENT_DEF.endAt,
     phaseSeen:"", countdownFired:[], newYearGiftFired:false } };
 {
@@ -595,6 +595,9 @@ state.worldBossNextAt ??= 0; state.worldBossWarnedFor ??= 0;
 state.audit = Array.isArray(state.audit) ? state.audit : [];
 state.econSnapshots = Array.isArray(state.econSnapshots) ? state.econSnapshots : [];
 state.clientErrors = Array.isArray(state.clientErrors) ? state.clientErrors : []; // v3.5 前端錯誤回報（GM 後台可見）
+state.meta = state.meta && typeof state.meta === "object" ? state.meta : {};
+state.meta.createdAt ||= Date.now(); // v3.8 存檔建立時間（DB 年齡估算基準）
+state.meta.lastBackupAt ||= 0; state.meta.lastRestoreAt ||= 0;
 
 state.ledger = Array.isArray(state.ledger) ? state.ledger : [];
 state.event = state.event && typeof state.event === "object" ? state.event : {};
@@ -2145,8 +2148,8 @@ function json(res, code, obj){
     "Access-Control-Allow-Methods":"GET,POST,OPTIONS" });
   res.end(JSON.stringify(obj));
 }
-const readBody = req => new Promise(resolve => {
-  let s = ""; req.on("data", c => { s += c; if (s.length > 16384) req.destroy(); });
+const readBody = (req, limit = 16384) => new Promise(resolve => {
+  let s = ""; req.on("data", c => { s += c; if (s.length > limit) req.destroy(); });
   req.on("end", () => { try { resolve(JSON.parse(s || "{}")); } catch { resolve({}); } });
 });
 const authUser = req => verifySession((req.headers.authorization || "").replace("Bearer ", ""));
@@ -2242,6 +2245,25 @@ export function checkReturnReward(ch, prevLoginAt, now = Date.now()){
   ch.lastReturnAt = now; ch.returnPending = reward;
   return reward;
 }
+// v3.8 資料備份＋DB 期限防護：Render 免費 PostgreSQL 90 天到期刪庫
+export function backupStatus(now = Date.now()){
+  const envCreated = Date.parse(process.env.DB_CREATED_AT || "");
+  const earliestAccount = Math.min(...Object.values(state.accounts)
+    .map(a => a.createdAt || Infinity), Infinity);
+  const createdAt = Number.isFinite(envCreated) ? envCreated
+    : Math.min(state.meta?.createdAt || now,
+        Number.isFinite(earliestAccount) ? earliestAccount : now);
+  const ageDays = Math.floor((now - createdAt) / 86400000);
+  const daysLeft = 90 - ageDays;
+  return { storage:storage.kind, createdAt, ageDays, daysLeft,
+    createdAtSource: Number.isFinite(envCreated) ? "DB_CREATED_AT 環境變數" : "存檔/帳號建立時間估算",
+    lastBackupAt: state.meta?.lastBackupAt || 0,
+    lastRestoreAt: state.meta?.lastRestoreAt || 0,
+    backupAgeDays: state.meta?.lastBackupAt
+      ? Math.floor((now - state.meta.lastBackupAt) / 86400000) : null,
+    warning: storage.kind !== "postgres" ? "local"
+      : daysLeft <= 10 ? "critical" : daysLeft <= 25 ? "warn" : "ok" };
+}
 function mePayload(ch){
   ensureDaily(ch);
   const pid = partyOf.get(ch.username), p = pid && parties.get(pid);
@@ -2333,7 +2355,7 @@ export function createServer(){
     const url = new URL(req.url, "http://x");
     if (req.method === "OPTIONS") return json(res, 204, {});
     if (!rateOk(req.socket.remoteAddress || "?")) return json(res, 429, { error:"too many requests" });
-    const body = req.method === "POST" ? await readBody(req) : {};
+    const body = req.method === "POST" ? await readBody(req, url.pathname === "/api/admin/restore" ? 20*1024*1024 : 16384) : {};
     let user = authUser(req);
     if (user && state.accounts[user]?.banned) user = null; // 被封帳號既有 token 一律失效
     const ch = user ? migrateChar(state.characters[user]) : null;
@@ -3405,7 +3427,7 @@ export function createServer(){
           activeToday:Object.values(state.accounts)
             .filter(a=>a.lastLoginAt && taipeiDateStr(a.lastLoginAt)===today).length,
           clientErrors24h:state.clientErrors.filter(e=>Date.now()-e.at<86400000).length,
-          clientErrors:state.clientErrors.slice(-10).reverse(),
+          clientErrors:state.clientErrors.slice(-10).reverse(), backup:backupStatus(),
           econ:econTotals() });
       }
       if (route === "/api/admin/players" && req.method === "GET"){
@@ -3552,12 +3574,38 @@ export function createServer(){
       if (route === "/api/admin/audit" && req.method === "GET")
         return json(res, 200, { audit:state.audit.slice(-100).reverse() });
       if (route === "/api/admin/backup" && req.method === "GET"){
+        state.meta.lastBackupAt = Date.now();
         auditLog("backup", "存檔匯出", ""); save();
         const date = taipeiDateStr();
         res.writeHead(200, { "Content-Type":"application/json; charset=utf-8",
           "Content-Disposition":`attachment; filename="aetheria-backup-${date}.json"`,
           "Access-Control-Allow-Origin":CORS });
         return res.end(JSON.stringify({ exportedAt:new Date().toISOString(), version:VERSION, state }));
+      }
+      if (route === "/api/admin/restore" && req.method === "POST"){
+        // v3.8 還原：需輸入確認字串、驗證備份結構，覆蓋前先把現況記入 audit
+        if (body.confirm !== "RESTORE")
+          return json(res, 400, { error:"請輸入確認字串 RESTORE" });
+        const incoming = body.backup?.state || body.state;
+        if (!incoming || typeof incoming !== "object" ||
+            !incoming.accounts || typeof incoming.accounts !== "object" ||
+            !incoming.characters || typeof incoming.characters !== "object")
+          return json(res, 400, { error:"備份格式不正確（需含 state.accounts 與 state.characters）" });
+        const before = { accounts:Object.keys(state.accounts).length,
+          characters:Object.keys(state.characters).length };
+        const keepMeta = { ...state.meta, lastRestoreAt:Date.now() };
+        for (const k of Object.keys(state)) delete state[k];
+        Object.assign(state, incoming, { meta:keepMeta }); // 原地替換，__state 參照不失效
+        state.audit = Array.isArray(state.audit) ? state.audit : [];
+        state.clientErrors = Array.isArray(state.clientErrors) ? state.clientErrors : [];
+        for (const ch of Object.values(state.characters)) migrateChar(ch);
+        auditLog("restore", "存檔還原",
+          `帳號 ${before.accounts}→${Object.keys(state.accounts).length}、角色 ${before.characters}→${Object.keys(state.characters).length}`);
+        save();
+        for (const c of clients) eventTo(c, "announce", "🛠️ 伺服器已還原存檔，請重新整理頁面");
+        return json(res, 200, { ok:true, before,
+          after:{ accounts:Object.keys(state.accounts).length,
+            characters:Object.keys(state.characters).length } });
       }
       return json(res, 404, { error:"unknown admin route" });
     }
