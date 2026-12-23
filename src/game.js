@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.3（吉卜力風水彩等角視角＋雲端花園/星空溫泉鄉）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.4（生活系統：釣魚/採集/烹飪；吉卜力風水彩等角、雲端花園/星空溫泉鄉）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -102,6 +102,132 @@ const PALETTES=[
  {id:"emerald",name:"翡翠",color:"#059669",cost:3000},
  {id:"violet",name:"紫晶",color:"#7c3aed",cost:5000},
  {id:"golden",name:"鎏金",color:"#d97706",cost:10000}];
+
+// ===== 生活系統 v2.4（釣魚/採集/烹飪，規則與多人版一致）=====
+const LIFE_SKILLS={fish:{name:"釣魚",icon:"🎣"},gather:{name:"採集",icon:"🧺"},cook:{name:"烹飪",icon:"🍳"}};
+const lifeExpNeed=lv=>Math.floor(40*Math.pow(lv,1.5)), LIFE_MAX_LV=20;
+const FISH=[
+ [["小溪魚","🐟",8],["彩鱗魚","🐠",22],["金鬚鯉","🎏",80]],
+ [["沼澤鯰","🐟",20],["青玉魚","🐠",56],["月光鰻","🌙",200]],
+ [["石紋魚","🐟",40],["古銅鯉","🐠",112],["星砂魚","✨",400]],
+ [["熔岩蝦","🦐",75],["火紋魚","🔥",210],["龍息魚","🐲",750]],
+ [["雲朵魚","☁️",130],["彩虹魚","🌈",364],["蒼穹錦鯉","🎏",1300]]];
+const GATHER_ITEMS={herb:{name:"香草",icon:"🌿",prices:[6,14,28,52,90]},
+ ore:{name:"礦石",icon:"⛏️",prices:[9,20,40,75,130]},
+ wood:{name:"原木",icon:"🪵",prices:[5,12,24,45,78]}};
+const GATHER_ZONE_NAME=["平原","沼澤","古鎮","熔火","雲端"];
+const LIFE_NODES=ZONES.map((z,zi)=>{const o=zi*37%60;return[
+ {id:`z${zi}-fish1`,kind:"fish",x:150+o,y:150},{id:`z${zi}-fish2`,kind:"fish",x:820-o,y:190},
+ {id:`z${zi}-herb`,kind:"herb",x:250,y:420-o},{id:`z${zi}-ore`,kind:"ore",x:700-o,y:430},
+ {id:`z${zi}-wood`,kind:"wood",x:120+o,y:320}];});
+const NODE_ICON={fish:"🎣",herb:"🌿",ore:"⛏️",wood:"🪵"};
+const KINDNAME={fish:"魚",herb:"花草",ore:"礦石",wood:"木材",food:"食物"};
+const RECIPES=[
+ {id:"grilled",name:"田園烤魚",icon:"🍢",cookLv:1,price:60,needs:[{kind:"fish",n:2,minTier:0},{kind:"herb",n:1,minTier:0}],buff:{kind:"atk",pct:5,mins:10},desc:"攻擊 +5%（10 分鐘）"},
+ {id:"salad",name:"採集者沙拉",icon:"🥗",cookLv:2,price:110,needs:[{kind:"herb",n:3,minTier:0}],buff:{kind:"exp",pct:10,mins:20},desc:"經驗 +10%（20 分鐘）"},
+ {id:"soup",name:"香草魚湯",icon:"🍲",cookLv:2,price:95,needs:[{kind:"fish",n:2,minTier:0},{kind:"herb",n:2,minTier:0}],buff:{kind:"regen",pct:0.5,mins:5,healPct:20},desc:"立即回復 20% HP＋每秒回復 0.5%（5 分鐘）"},
+ {id:"smoked",name:"木柴燻魚",icon:"🐟",cookLv:3,price:150,needs:[{kind:"fish",n:2,minTier:1},{kind:"wood",n:2,minTier:0}],buff:{kind:"atk",pct:8,mins:15},desc:"攻擊 +8%（15 分鐘）"},
+ {id:"steak",name:"星空魚排",icon:"🍽️",cookLv:5,price:280,needs:[{kind:"fish",n:3,minTier:2},{kind:"herb",n:2,minTier:1},{kind:"ore",n:1,minTier:0}],buff:{kind:"atk",pct:12,mins:20},desc:"攻擊 +12%（20 分鐘）"},
+ {id:"feast",name:"蒼穹盛宴",icon:"🍱",cookLv:8,price:520,needs:[{kind:"fish",n:4,minTier:3},{kind:"herb",n:3,minTier:2},{kind:"wood",n:2,minTier:1}],buff:{kind:"exp",pct:20,mins:30},desc:"經驗 +20%（30 分鐘）"}];
+const cookRate=(lv,r)=>Math.min(0.95,0.70+lv*0.03-r.cookLv*0.02);
+let gatherReadyAt={}, fishing=null;
+const foodBuffOf=()=>(S.foodBuff&&Date.now()<S.foodBuff.until)?S.foodBuff:null;
+function lifeItem(kind,name,icon,price,tier,rar="white",extra={}){
+  const rarName={white:"白",green:"綠",blue:"藍",purple:"紫",red:"紅"}[rar]||"白";
+  return {id:"life"+Date.now()+Math.floor(Math.random()*1e6),kind,name,icon,price,tier,rar,rarName,slot:"life",weight:1,...extra};}
+function gainLifeExp(skill,n){
+  const sk=S.life[skill]; if(!sk||sk.lv>=LIFE_MAX_LV)return;
+  sk.exp+=n;
+  while(sk.lv<LIFE_MAX_LV&&sk.exp>=lifeExpNeed(sk.lv)){sk.exp-=lifeExpNeed(sk.lv);sk.lv++;
+    log(`${LIFE_SKILLS[skill].icon} ${LIFE_SKILLS[skill].name}熟練度升級！Lv.${sk.lv}`);SFX.levelup();}
+  if(sk.lv>=LIFE_MAX_LV)sk.exp=0;}
+function rollFish(zone){
+  const legendRate=Math.min(0.08,0.03+S.life.fish.lv*0.0025);
+  const rareRate=Math.min(0.40,0.22+S.life.fish.lv*0.008);
+  const r=Math.random(), idx=r<legendRate?2:r<legendRate+rareRate?1:0;
+  const [name,icon,price]=FISH[zone][idx];
+  return lifeItem("fish",name,icon,price,zone,idx===2?"purple":idx===1?"blue":"white");}
+const nearestLifeNode=()=>{
+  if(siege||dungeonRun)return null;
+  let best=null,bd=1e9;
+  for(const n of LIFE_NODES[S.zone]){const d=Math.hypot(n.x-S.x,n.y-S.y);
+    if(d<bd){bd=d;best=n;}}
+  return bd<=120?best:null;};
+const nodeReadyIn=n=>n.kind==="fish"?0:Math.max(0,Math.ceil(((gatherReadyAt[n.id]||0)-Date.now())/1000));
+function lifeAction(){
+  if(fishing){ const f=fishing; fishing=null; const now=Date.now();
+    if(now<f.biteAt-150){log("🎣 太早收竿，魚還沒咬鉤…");renderPanels();return;}
+    if(now>f.biteAt+f.windowMs){log("🎣 太晚了，魚跑掉了…");renderPanels();return;}
+    const fish=rollFish(S.zone); S.lifeInv.push(fish);
+    ensureDaily(); S.dailyLife=(S.dailyLife||0)+1;
+    gainLifeExp("fish",fish.rar==="purple"?30:fish.rar==="blue"?16:8);
+    AU.SFX.loot(fish.rar); floater(S.x,S.y-50,fish.icon+" "+fish.name,"#7fc86e",18);
+    log(`🎣 釣到【${fish.rarName}】${fish.icon}${fish.name}（約 ${fish.price} 金）`);
+    save(); renderPanels(); return; }
+  const n=nearestLifeNode();
+  if(!n)return log("走近釣魚點（🎣）或採集點（🌿⛏️🪵）再操作");
+  if(n.kind==="fish"){
+    const biteIn=1200+Math.floor(Math.random()*1400);
+    fishing={nodeId:n.id,biteAt:Date.now()+biteIn,
+      windowMs:Math.min(1400,800+S.life.fish.lv*40)};
+    log("🎣 拋竿！等浮標沉下（❗）瞬間按收竿"); renderPanels();
+    setTimeout(()=>{if(fishing&&Date.now()>fishing.biteAt+fishing.windowMs+300){
+      fishing=null;log("🎣 魚跑掉了…（太晚收竿）");renderPanels();}},biteIn+fishing.windowMs+400);
+    return; }
+  const ready=nodeReadyIn(n);
+  if(ready)return log(`採集點刷新中，還要 ${ready} 秒`);
+  gatherReadyAt[n.id]=Date.now()+45000;
+  const g=GATHER_ITEMS[n.kind];
+  const count=1+(Math.random()<0.55+S.life.gather.lv*0.01?1:0)
+               +(Math.random()<0.15+S.life.gather.lv*0.008?1:0);
+  for(let i=0;i<count;i++)S.lifeInv.push(lifeItem(n.kind,
+    `${GATHER_ZONE_NAME[S.zone]}${g.name}`,g.icon,g.prices[S.zone],S.zone,
+    S.zone>=3?"blue":S.zone>=1?"green":"white"));
+  ensureDaily(); S.dailyLife=(S.dailyLife||0)+1;
+  gainLifeExp("gather",6+count*3);
+  floater(S.x,S.y-50,`${g.icon} x${count}`,"#7fc86e",18);
+  log(`${NODE_ICON[n.kind]} 採集到 ${g.icon}${GATHER_ZONE_NAME[S.zone]}${g.name} x${count}（約 ${g.prices[S.zone]*count} 金）`);
+  save(); renderPanels();
+}
+const recipeEligible=need=>S.lifeInv.filter(i=>i.kind===need.kind&&(i.tier|0)>=(need.minTier|0));
+function cookRecipe(recipe){
+  if(S.life.cook.lv<recipe.cookLv)
+    return log(`烹飪 Lv.${recipe.cookLv} 解鎖【${recipe.name}】（目前 Lv.${S.life.cook.lv}）`);
+  const pools=recipe.needs.map(recipeEligible);
+  const lack=recipe.needs.filter((n,i)=>pools[i].length<n.n);
+  if(lack.length)return log("食材不足："+lack.map(n=>
+    `${KINDNAME[n.kind]}${n.minTier?`（${ZONES[n.minTier].name}階以上）`:""} ${recipeEligible(n).length}/${n.n}`).join("、"));
+  for(let i=0;i<recipe.needs.length;i++){
+    const use=pools[i].slice().sort((a,b)=>(a.tier|0)-(b.tier|0)).slice(0,recipe.needs[i].n);
+    const ids=new Set(use.map(x=>x.id));
+    S.lifeInv=S.lifeInv.filter(x=>!ids.has(x.id)); }
+  const rate=cookRate(S.life.cook.lv,recipe), success=Math.random()<rate;
+  ensureDaily(); S.dailyLife=(S.dailyLife||0)+1;
+  gainLifeExp("cook",success?14:6);
+  if(!success){log(`🍳 【${recipe.name}】烹飪失敗（成功率 ${Math.round(rate*100)}%），食材耗損`);}
+  else{ S.lifeInv.push(lifeItem("food",recipe.name,recipe.icon,recipe.price,
+      Math.max(...recipe.needs.map(n=>n.minTier||0)),"green",{buff:recipe.buff,recipeId:recipe.id}));
+    SFX.equip(); log(`🍳 烹飪成功！${recipe.icon}【${recipe.name}】（${recipe.desc}）`); }
+  save(); renderPanels();
+}
+function eatFood(id){
+  const idx=S.lifeInv.findIndex(i=>i.id===id&&i.kind==="food");
+  if(idx<0)return;
+  const [food]=S.lifeInv.splice(idx,1);
+  const b=food.buff||{kind:"atk",pct:5,mins:10};
+  S.foodBuff={kind:b.kind,pct:b.pct,until:Date.now()+b.mins*60000,name:food.name,icon:food.icon};
+  let healText="";
+  if(b.healPct){const heal=Math.floor(maxHp()*b.healPct/100);
+    S.hp=Math.min(maxHp(),S.hp+heal);healText=`，回復 ${heal} HP`;}
+  SFX.potion(); log(`${food.icon} 吃下【${food.name}】${healText}，增益 ${b.mins} 分鐘（取代舊食物增益）`);
+  save(); renderPanels();
+}
+function updateLifeFab(){
+  const btn=$("fab-life"); if(!btn)return;
+  if(fishing){btn.hidden=false;btn.textContent=Date.now()>=fishing.biteAt?"❗":"🎣";return;}
+  const n=nearestLifeNode(); btn.hidden=!n;
+  if(n)btn.textContent=n.kind==="fish"?"🎣":NODE_ICON[n.kind];
+}
 const titleNameOf=()=>{const t=TITLES.find(x=>x.id===S.title);return t&&t.test()?t.name:"";};
 const paletteColorOf=()=>PALETTES.find(p=>p.id===S.palette)?.color||null;
 const COMPANIONS = {
@@ -128,7 +254,8 @@ function fresh(cls="knight"){
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
     passPremium:false, passPremiumClaimed:[],
     mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
-    palettes:["default"], crafts:0};
+    palettes:["default"], crafts:0, dailyLife:0, lifeInv:[], foodBuff:null,
+    life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}}};
 }
 function save(){ localStorage.setItem("aetheria-save", JSON.stringify(S)); }
 function load(){
@@ -139,6 +266,14 @@ function load(){
       if(!out.palettes.includes("default")) out.palettes.push("default");
       if(!PALETTES.some(p=>p.id===out.palette)||!out.palettes.includes(out.palette)) out.palette="default";
       if(typeof out.title!=="string") out.title="";
+      out.life=out.life&&typeof out.life==="object"?out.life:{};
+      for(const k of Object.keys(LIFE_SKILLS)){
+        const sk=out.life[k]&&typeof out.life[k]==="object"?out.life[k]:{};
+        out.life[k]={lv:Math.max(1,Math.min(LIFE_MAX_LV,sk.lv|0||1)),exp:Math.max(0,sk.exp|0)};}
+      if(!Array.isArray(out.lifeInv))out.lifeInv=[];
+      out.lifeInv=out.lifeInv.filter(i=>i&&["fish","herb","ore","wood","food"].includes(i.kind));
+      if(out.foodBuff&&!(out.foodBuff.until>Date.now()))out.foodBuff=null;
+      out.dailyLife=out.dailyLife|0;
       return out; } }catch(e){}
   return fresh();
 }
@@ -152,7 +287,8 @@ const guildBuff = () => S.guild ? 1 + Math.min(0.15, S.guild.level*0.02) : 1;
 const collectionBuff = () => 1 + Math.min(0.10, Object.keys(S.cards||{}).length*0.005)
   + (S.guardianEquipped ? (GUARDIANS.find(g=>g[0]===S.guardianEquipped)?.[3]||0)
      * (1+((S.guardians[S.guardianEquipped]||1)-1)*0.3)/100 : 0);
-const atk = () => Math.floor((CLASSES[S.cls].atk + S.level*2.6 + gearBonus("weapon") + Math.floor(gearBonus("accessory")/2)) * guildBuff() * collectionBuff() * setBonus()) + affixSum("atk");
+const atk = () => { const fb=foodBuffOf();
+  return Math.floor((CLASSES[S.cls].atk + S.level*2.6 + gearBonus("weapon") + Math.floor(gearBonus("accessory")/2)) * guildBuff() * collectionBuff() * setBonus() * (fb&&fb.kind==="atk"?1+fb.pct/100:1)) + affixSum("atk"); };
 const def = () => Math.floor((CLASSES[S.cls].def + Math.floor(S.level*0.8) + gearBonus("armor") + affixSum("def")) *
   (S.buffKind==="def" && Date.now()<S.buffUntil ? 1.5 : 1));
 function log(msg){ const li=document.createElement("li"); li.textContent=msg; const ul=$("log");
@@ -201,6 +337,8 @@ function rollLoot(m){
   if(item.rar==="purple"||item.rar==="red") floater(m.x,m.y-60,"🌟 稀有掉落！","#facc15",22);
 }
 function gainExp(n){
+  const fb=foodBuffOf();
+  if(fb&&fb.kind==="exp")n=Math.floor(n*(1+fb.pct/100));
   S.exp += n;
   while(S.exp >= expNeed(S.level)){ S.exp -= expNeed(S.level); S.level++; S.hp=maxHp(); S.mp=maxMp();
     log(`🎉 升級！Lv.${S.level}`); SFX.levelup(); burst(S.x,S.y,"#facc15",40);
@@ -369,12 +507,13 @@ function summonWorldBoss(){
 }
 function ensureDaily(){
   const today=new Date().toDateString();
-  if(S.dailyDate!==today){ S.dailyDate=today; S.dailyKills=0; S.dailyCommissions=0; S.dailyClaimed=[]; }
+  if(S.dailyDate!==today){ S.dailyDate=today; S.dailyKills=0; S.dailyCommissions=0; S.dailyLife=0; S.dailyClaimed=[]; }
 }
 const DAILY=[
  {id:"dk30",name:"狩獵 30 隻怪物",need:30,get:()=>S.dailyKills,reward:{gold:600}},
  {id:"dc1",name:"完成委託 1 次",need:1,get:()=>S.dailyCommissions,reward:{seal:2,gold:300}},
- {id:"dk100",name:"狩獵 100 隻怪物",need:100,get:()=>S.dailyKills,reward:{diamond:3,gold:1000}}];
+ {id:"dk100",name:"狩獵 100 隻怪物",need:100,get:()=>S.dailyKills,reward:{diamond:3,gold:1000}},
+ {id:"dlife5",name:"生活操作 5 次（釣魚/採集/烹飪）",need:5,get:()=>S.dailyLife||0,reward:{gold:400,seal:1}}];
 // 每週任務（台灣時間週一重置）與通行證（月賽季 10 階），規則與多人版一致
 const taipei=()=>new Date(Date.now()+8*3600*1000);
 function weekKeyOf(){ const d=taipei(); d.setUTCHours(0,0,0,0);
@@ -409,6 +548,16 @@ function refreshMarket(){
     marketListings.push({item, seller:sellers[i%sellers.length],
       price:Math.max(10,Math.floor(item.price*mult)), mult});
   }
+  // 生活物品也上模擬市場（魚/食材/食物，依目前地圖階級）
+  const lifePool=[()=>rollFish(S.zone),
+    ()=>{const k=["herb","ore","wood"][Math.floor(Math.random()*3)];const g=GATHER_ITEMS[k];
+      return lifeItem(k,`${GATHER_ZONE_NAME[S.zone]}${g.name}`,g.icon,g.prices[S.zone],S.zone,
+        S.zone>=3?"blue":S.zone>=1?"green":"white");},
+    ()=>{const r=RECIPES[Math.floor(Math.random()*RECIPES.length)];
+      return lifeItem("food",r.name,r.icon,r.price,0,"green",{buff:r.buff,recipeId:r.id});}];
+  for(let i=0;i<3;i++){ const item=lifePool[i](); const mult=0.8+Math.random()*0.7;
+    marketListings.push({item, seller:sellers[(i+2)%sellers.length],
+      price:Math.max(5,Math.floor(item.price*mult)), mult}); }
   const avg=Math.round(marketListings.reduce((a,l)=>a+l.mult,0)/marketListings.length*100);
   S.marketHistory.push(avg); if(S.marketHistory.length>14)S.marketHistory.shift();
   return avg;
@@ -481,7 +630,9 @@ function updateSiege(dt){
 function update(dt){
   const c=CLASSES[S.cls], now=Date.now();
   S.atkCd-=dt; S.skillCd=S.skillCd.map(v=>v-dt);
-  S.mp=Math.min(maxMp(),S.mp+dt*4.5); S.hp=Math.min(maxHp(),S.hp+dt*1.2);
+  S.mp=Math.min(maxMp(),S.mp+dt*4.5);
+  { const fb=foodBuffOf();
+    S.hp=Math.min(maxHp(),S.hp+dt*1.2+(fb&&fb.kind==="regen"?maxHp()*fb.pct/100*dt:0)); }
   let sdx=joyVec.dx, sdy=joyVec.dy;
   if(keys["a"]||keys["arrowleft"])sdx-=1; if(keys["d"]||keys["arrowright"])sdx+=1;
   if(keys["w"]||keys["arrowup"])sdy-=1; if(keys["s"]||keys["arrowdown"])sdy+=1;
@@ -556,6 +707,18 @@ function draw(){
     ctx.strokeStyle="#facc15"; ctx.beginPath();
     ctx.ellipse(cp.x,cp.y+4,34+4*Math.sin(now/200),17+2*Math.sin(now/200),0,0,7); ctx.stroke(); }
   // 深度排序：造景＋怪物＋夥伴＋玩家（遮擋正確，玩家被擋時造景半透明）
+  if(!siege&&!dungeonRun)for(const n of LIFE_NODES[S.zone]){const np=P(n.x,n.y);
+    const ready=nodeReadyIn(n);
+    ctx.fillStyle=n.kind==="fish"?"rgba(140,210,240,.55)":"rgba(255,250,238,.65)";
+    ctx.beginPath();ctx.ellipse(np.x,np.y,30,15,0,0,7);ctx.fill();
+    ctx.strokeStyle=ready?"rgba(169,140,100,.5)":"rgba(122,92,51,.75)";ctx.lineWidth=1.6;
+    ctx.beginPath();ctx.ellipse(np.x,np.y,30,15,0,0,7);ctx.stroke();ctx.lineWidth=1;
+    ctx.globalAlpha=ready?0.4:1;ctx.font="24px serif";
+    ctx.fillText(NODE_ICON[n.kind],np.x,np.y-6+Math.sin(now/450+n.x)*2.5);ctx.globalAlpha=1;
+    if(ready){ctx.font="bold 11px sans-serif";ctx.fillStyle="#7a6248";
+      ctx.fillText(ready+"s",np.x,np.y+16);}
+    if(fishing&&fishing.nodeId===n.id){ctx.font="26px serif";
+      ctx.fillText(Date.now()>=fishing.biteAt?"❗":"💧",np.x+22,np.y-30);}}
   const myP=P(S.x,S.y), myDepth=Iso.depth(S.x,S.y);
   const ents=[];
   for(const sc of Art.isoScenery(z,mode))ents.push({d:Iso.depth(sc.x,sc.y),sc});
@@ -682,7 +845,9 @@ function renderPanels(){
   $("hpbar").style.width=(100*S.hp/maxHp())+"%"; $("hptext").textContent=`HP ${Math.floor(S.hp)} / ${maxHp()}`;
   $("mpbar").style.width=(100*S.mp/maxMp())+"%"; $("mptext").textContent=`MP ${Math.floor(S.mp)} / ${maxMp()}`;
   $("expbar").style.width=(100*S.exp/expNeed(S.level))+"%"; $("exptext").textContent=`EXP ${S.exp} / ${expNeed(S.level)}`;
-  $("char").innerHTML=`職業：${c.name}｜攻擊 ${atk()}｜防禦 ${def()}${S.buffKind&&Date.now()<S.buffUntil?"（增益中）":""}<br>擊殺 ${S.kills}｜負重 ${weight} / ${cap}${weight>cap?' <b style="color:#f87171">超重！移速下降</b>':""}`;
+  $("char").innerHTML=`職業：${c.name}｜攻擊 ${atk()}｜防禦 ${def()}${S.buffKind&&Date.now()<S.buffUntil?"（增益中）":""}<br>擊殺 ${S.kills}｜負重 ${weight} / ${cap}${weight>cap?' <b style="color:#f87171">超重！移速下降</b>':""}<br>`+
+    Object.entries(LIFE_SKILLS).map(([id,sk])=>`${sk.icon}${sk.name} Lv.${S.life[id].lv}`).join("｜")+
+    (foodBuffOf()?`<br>${S.foodBuff.icon}【${S.foodBuff.name}】增益剩 ${Math.max(0,Math.ceil((S.foodBuff.until-Date.now())/60000))} 分鐘`:"");
   const mq=MAINQUESTS[S.mainIdx];
   $("mainquest").innerHTML = mq ? `<b>${mq.name}</b><br>${mq.desc}<br>進度 ${Math.min(mainQuestProgress(mq),mq.need)} / ${mq.need}`
     : "主線已完成，自由狩獵與收集圖鑑吧！";
@@ -767,12 +932,12 @@ function renderPanels(){
   const hist=S.marketHistory, spark=hist.map(v=>v>=115?"📈":v<=85?"📉":"➡️").join("");
   $("market").innerHTML=
     `行情指數 ${hist[hist.length-1]||100} ${spark}<br>`+
-    marketListings.map((l,i)=>`<span class="r-${l.item.rar}">【${l.item.rarName}】${l.item.icon}${l.item.name}</span>${affixText(l.item)} ${l.price}金（${l.seller}） <button data-buy="${i}">購買</button>`).join("<br>")+
+    marketListings.map((l,i)=>`<span class="r-${l.item.rar}">【${l.item.rarName}】${l.item.icon}${l.item.name}</span>${l.item.kind?"（"+KINDNAME[l.item.kind]+"）":""}${affixText(l.item)} ${l.price}金（${l.seller}） <button data-buy="${i}">購買</button>`).join("<br>")+
     `<br><small>市價賣出選取物品：行情好時賣更賺（抽 5% 稅）</small>`;
   document.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{
     const l=marketListings[+b.dataset.buy]; if(!l)return;
     if(S.gold<l.price) return log("金幣不足");
-    S.gold-=l.price; S.inv.push(l.item); marketListings.splice(+b.dataset.buy,1);
+    S.gold-=l.price; (l.item.kind?S.lifeInv:S.inv).push(l.item); marketListings.splice(+b.dataset.buy,1);
     ensureWeekly(); S.weeklyMarket++;
     SFX.coin(); log(`📈 交易所買入【${l.item.rarName}】${l.item.name}，-${l.price} 金`);
     save(); renderPanels(); });
@@ -800,7 +965,43 @@ function renderPanels(){
   $("btn-bgm").textContent=AU.settings.bgm?"🎵 音樂":"🔇 音樂";
   $("btn-sound").textContent=AU.settings.sfx?"🔊 音效":"🔇 音效";
   $("zone").value=String(S.zone); $("cls").value=S.cls;
+  renderLife();
   renderSkillbar();
+}
+function renderLife(){
+  const el=$("life"); if(!el)return;
+  const near=nearestLifeNode(), inv=S.lifeInv||[];
+  const grouped={};
+  for(const it of inv){const k=it.kind+":"+it.name;
+    grouped[k]=grouped[k]||{it,n:0};grouped[k].n++;}
+  const fb=foodBuffOf();
+  el.innerHTML=
+    Object.entries(LIFE_SKILLS).map(([id,sk])=>{const v=S.life[id];
+      return `${sk.icon}${sk.name} <b>Lv.${v.lv}</b>${v.lv>=LIFE_MAX_LV?"（滿級）":`（${v.exp}/${lifeExpNeed(v.lv)}）`}`;}).join("｜")+"<br>"+
+    (fb?`${fb.icon}【${fb.name}】增益剩 ${Math.floor((fb.until-Date.now())/60000)}:${String(Math.floor((fb.until-Date.now())/1000)%60).padStart(2,"0")}<br>`:"")+
+    `<button id="btn-life-act">${fishing?"❗ 收竿！":near?(near.kind==="fish"?"🎣 在此釣魚":`${NODE_ICON[near.kind]} 在此採集${nodeReadyIn(near)?`（刷新 ${nodeReadyIn(near)} 秒）`:""}`):"🎣🌿 走近節點操作"}</button>`+
+    `<br><small>各地圖有 🎣釣魚點（等 ❗ 出現瞬間收竿）與 🌿花草/⛏️礦石/🪵木材採集點（45 秒刷新）；產出可賣商人、上交易所（模擬市場市價賣）或烹飪。手機走近節點右下會出現浮動按鈕。</small><br>`+
+    `<b>生活背包</b>（${inv.length} 件）：`+
+    (inv.length?Object.values(grouped).map(({it,n})=>
+      `<span class="r-${it.rar}">${it.icon}${it.name}</span>x${n}（約${it.price}金）`+
+      (it.kind==="food"?` <button data-eat="${it.id}">食用</button>`:"")+
+      ` <button data-lifesell="${it.id}">賣出1</button>`).join("<br>")
+      :"（空）去釣魚採集吧")+
+    `<br><b>烹飪配方</b>（失敗耗食材，成功率隨等級提升）：<br>`+
+    RECIPES.map(r=>`${r.icon}【${r.name}】${r.desc}<br>`+
+      `<small>需 ${r.needs.map(n=>`${KINDNAME[n.kind]}${n.minTier?`(${ZONES[n.minTier].name}階+)`:""} ${recipeEligible(n).length}/${n.n}`).join("＋")}`+
+      `｜成功率 ${Math.round(cookRate(S.life.cook.lv,r)*100)}%｜售價約 ${r.price} 金</small> `+
+      (S.life.cook.lv>=r.cookLv?`<button data-cook="${r.id}">烹飪</button>`
+        :`<button disabled>🔒烹飪 Lv.${r.cookLv} 解鎖</button>`)).join("<br>");
+  $("btn-life-act").onclick=lifeAction;
+  document.querySelectorAll("[data-cook]").forEach(b=>b.onclick=()=>
+    cookRecipe(RECIPES.find(r=>r.id===b.dataset.cook)));
+  document.querySelectorAll("[data-eat]").forEach(b=>b.onclick=()=>eatFood(b.dataset.eat));
+  document.querySelectorAll("[data-lifesell]").forEach(b=>b.onclick=()=>{
+    const idx=S.lifeInv.findIndex(i=>i.id===b.dataset.lifesell); if(idx<0)return;
+    const [it]=S.lifeInv.splice(idx,1); S.gold+=it.price; SFX.coin();
+    log(`💰 賣出【${it.rarName}】${it.icon}${it.name}，+${it.price} 金`); save(); renderPanels(); });
+  updateLifeFab();
 }
 let trackCheckAt=0;
 function loop(now){ const dt=Math.min(0.05,(now-last)/1000)*Feel.timeScale(); last=now;
@@ -990,6 +1191,7 @@ $("btn-achieve").onclick=()=>{
   SFX.levelup(); save(); renderPanels(); };
 $("btn-reroll").onclick=()=>{
   const it=S.inv[selectedInv]||S.equipped.weapon;
+  if(it&&it.kind) return log("生活物品沒有詞綴，不能洗練");
   if(!it) return log("先點選背包物品（或穿上武器）再洗練");
   if(it.rar==="white") return log("白裝沒有詞綴，綠裝以上才能洗練");
   if(S.gold<300) return log("金幣不足（洗練需 300 金）");
@@ -1049,7 +1251,7 @@ $("btn-pass-claim").onclick=()=>{
     ["bag",["背包","裝備製作","村莊商人","交易所"]],
     ["quest",["主線","委託","每日","每週","通行證","副本","世界 BOSS"]],
     ["social",["組隊","血盟","攻城"]],
-    ["more",["紀錄"]]];
+    ["more",["生活","紀錄"]]];
   document.querySelectorAll("aside .card").forEach(card=>{
     const h=card.querySelector("h2")?.textContent||"";
     const g=groups.find(([,keys])=>keys.some(k=>h.includes(k)));
@@ -1063,7 +1265,9 @@ $("btn-pass-claim").onclick=()=>{
   });
   const fwd=(fab,btn)=>{ const f=$(fab); if(f) f.onclick=()=>$(btn).click(); };
   fwd("fab-auto","btn-auto"); fwd("fab-potion","btn-potion"); fwd("fab-teleport","btn-teleport");
+  const fl=$("fab-life"); if(fl)fl.onclick=lifeAction;
+  setInterval(updateLifeFab,250);
 })();
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v2.3（吉卜力風水彩）。組隊、加血盟，然後挑戰攻城！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v2.4（生活系統＋吉卜力風水彩）。釣魚採集烹飪、組隊、加血盟，然後挑戰攻城！");
 requestAnimationFrame(loop);

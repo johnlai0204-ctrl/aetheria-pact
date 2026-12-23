@@ -345,3 +345,7 @@ body.immersive.immersive-menu-open #immersive-close{background:rgba(255,250,238,
   #tabbar button{color:#a98a68}
   #tabbar button.on{color:#7a5c33;background:rgba(244,201,93,.28)}
 }
+
+/* v2.4 生活系統：浮動釣魚/採集按鈕（走近節點出現，沉浸模式同樣可達） */
+#fab-life{border-color:#7fc86e;background:rgba(240,255,238,.94);animation:lifePulse 1.2s ease-in-out infinite}
+@keyframes lifePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}

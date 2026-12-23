@@ -14,7 +14,7 @@
 </head>
 <body data-tab="battle">
 <header>
-  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v2.3 吉卜力風水彩（多人架構保留中）</small></h1>
+  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v2.4 生活系統＋吉卜力風水彩（多人架構保留中）</small></h1>
   <div class="hud" id="hud"></div>
 </header>
 <main>
@@ -29,6 +29,7 @@
         <button class="fab" id="fab-auto" aria-label="自動狩獵">🤖</button>
         <button class="fab" id="fab-potion" aria-label="藥水">🧪</button>
         <button class="fab" id="fab-teleport" aria-label="瞬移回城">🌀</button>
+      <button class="fab" id="fab-life" aria-label="釣魚/採集" hidden>🎣</button>
       </div>
     </div>
     <div class="bar-wrap hp"><div id="hpbar"></div><span id="hptext"></span></div>
@@ -101,6 +102,7 @@
       <div class="bar-wrap exp"><div id="passbar"></div><span id="passtext">—</span></div>
       <button id="btn-pass-claim">領取通行證獎勵</button></div>
     <div class="card"><h2>🃏 怪物圖鑑</h2><div id="codex"></div></div>
+    <div class="card"><h2>🎣 生活系統（釣魚／採集／烹飪）</h2><div id="life">—</div></div>
     <div class="card log"><h2>📢 紀錄</h2><ul id="log"></ul></div>
   </aside>
 </main>

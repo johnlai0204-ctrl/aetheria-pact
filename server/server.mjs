@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v2.3（GM 後台＋營運基礎；吉卜力風水彩美術、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v2.4（生活系統：釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "2.3";
+export const VERSION = "2.4";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -53,7 +53,8 @@ export const MAINQUESTS = [
 const DAILY = [
   {id:"dk30",name:"狩獵 30 隻怪物",need:30,key:"dailyKills",reward:{gold:600}},
   {id:"dc1",name:"完成委託 1 次",need:1,key:"dailyCommissions",reward:{seal:2,gold:300}},
-  {id:"dk100",name:"狩獵 100 隻怪物",need:100,key:"dailyKills",reward:{diamond:3,gold:1000}}];
+  {id:"dk100",name:"狩獵 100 隻怪物",need:100,key:"dailyKills",reward:{diamond:3,gold:1000}},
+  {id:"dlife5",name:"生活操作 5 次（釣魚/採集/烹飪）",need:5,key:"dailyLife",reward:{gold:400,seal:1}}];
 // 每週任務：台灣時間（UTC+8）週一 00:00 重置
 export const WEEKLY = [
   {id:"wk500",name:"狩獵 500 隻怪物",need:500,key:"weeklyKills",reward:{gold:8000,diamond:10}},
@@ -124,6 +125,63 @@ export const DUNGEONS = {
     hpMul:1.9,atkMul:1.45,expMul:2.2,passExp:50,purpleRate:0.55,
     reward:{gold:8000,diamond:20,seal:12},mats:{mithril:3,dragonscale:1}},
 };
+
+// ---------- 生活系統（v2.4）：釣魚/採集/烹飪 ----------
+// 經濟平衡：生活產出期望收益約同級打怪的 60-80%（魚價/材料價依地圖分級，見下方表）
+export const LIFE_SKILLS = { fish:{name:"釣魚",icon:"🎣"}, gather:{name:"採集",icon:"🧺"}, cook:{name:"烹飪",icon:"🍳"} };
+export const lifeExpNeed = lv => Math.floor(40 * Math.pow(lv, 1.5)); // 熟練度升級曲線，上限 20 級
+export const LIFE_MAX_LV = 20;
+// 每地圖 3 種魚：[普通, 稀有, 傳說]；價格＝普通價 ×[1, 2.8, 10]
+export const FISH = [
+  [["小溪魚","🐟",8],["彩鱗魚","🐠",22],["金鬚鯉","🎏",80]],
+  [["沼澤鯰","🐟",20],["青玉魚","🐠",56],["月光鰻","🌙",200]],
+  [["石紋魚","🐟",40],["古銅鯉","🐠",112],["星砂魚","✨",400]],
+  [["熔岩蝦","🦐",75],["火紋魚","🔥",210],["龍息魚","🐲",750]],
+  [["雲朵魚","☁️",130],["彩虹魚","🌈",364],["蒼穹錦鯉","🎏",1300]],
+];
+// 採集產出：花草/礦石/木材，價格依地圖分級（礦石較貴、木材較便宜）
+export const GATHER_ITEMS = {
+  herb:{name:"香草",icon:"🌿",prices:[6,14,28,52,90]},
+  ore:{name:"礦石",icon:"⛏️",prices:[9,20,40,75,130]},
+  wood:{name:"原木",icon:"🪵",prices:[5,12,24,45,78]},
+};
+const GATHER_ZONE_NAME = ["平原","沼澤","古鎮","熔火","雲端"];
+// 採集/釣魚點（每地圖 2 釣點＋花草/礦石/木材各 1，世界座標 960x600）
+export const LIFE_NODES = ZONES.map((z,zi)=>{
+  const o = zi*37 % 60;
+  return [
+    {id:`z${zi}-fish1`,kind:"fish",x:150+o,y:150},
+    {id:`z${zi}-fish2`,kind:"fish",x:820-o,y:190},
+    {id:`z${zi}-herb`,kind:"herb",x:250,y:420-o},
+    {id:`z${zi}-ore`,kind:"ore",x:700-o,y:430},
+    {id:`z${zi}-wood`,kind:"wood",x:120+o,y:320},
+  ];
+});
+export const NODE_ICON = { fish:"🎣", herb:"🌿", ore:"⛏️", wood:"🪵" };
+export const GATHER_COOLDOWN_MS = 45000; // 採集點全服共享冷卻
+// 烹飪配方：食材以類別＋最低地圖階級判定；buff 同時只生效一種（新食物取代舊的）
+export const RECIPES = [
+  {id:"grilled",name:"田園烤魚",icon:"🍢",cookLv:1,price:60,
+    needs:[{kind:"fish",n:2,minTier:0},{kind:"herb",n:1,minTier:0}],
+    buff:{kind:"atk",pct:5,mins:10},desc:"攻擊 +5%（10 分鐘）"},
+  {id:"salad",name:"採集者沙拉",icon:"🥗",cookLv:2,price:110,
+    needs:[{kind:"herb",n:3,minTier:0}],
+    buff:{kind:"exp",pct:10,mins:20},desc:"經驗 +10%（20 分鐘）"},
+  {id:"soup",name:"香草魚湯",icon:"🍲",cookLv:2,price:95,
+    needs:[{kind:"fish",n:2,minTier:0},{kind:"herb",n:2,minTier:0}],
+    buff:{kind:"regen",pct:0.5,mins:5,healPct:20},desc:"立即回復 20% HP＋每秒回復 0.5%（5 分鐘）"},
+  {id:"smoked",name:"木柴燻魚",icon:"🐟",cookLv:3,price:150,
+    needs:[{kind:"fish",n:2,minTier:1},{kind:"wood",n:2,minTier:0}],
+    buff:{kind:"atk",pct:8,mins:15},desc:"攻擊 +8%（15 分鐘）"},
+  {id:"steak",name:"星空魚排",icon:"🍽️",cookLv:5,price:280,
+    needs:[{kind:"fish",n:3,minTier:2},{kind:"herb",n:2,minTier:1},{kind:"ore",n:1,minTier:0}],
+    buff:{kind:"atk",pct:12,mins:20},desc:"攻擊 +12%（20 分鐘）"},
+  {id:"feast",name:"蒼穹盛宴",icon:"🍱",cookLv:8,price:520,
+    needs:[{kind:"fish",n:4,minTier:3},{kind:"herb",n:3,minTier:2},{kind:"wood",n:2,minTier:1}],
+    buff:{kind:"exp",pct:20,mins:30},desc:"經驗 +20%（30 分鐘）"},
+];
+export const cookRate = (cookLv, recipe) =>
+  Math.min(0.95, 0.70 + cookLv*0.03 - recipe.cookLv*0.02);
 export const expNeed = lv => Math.floor(60 * Math.pow(lv, 1.9));
 const uid = () => crypto.randomUUID().slice(0, 8);
 const todayStr = () => new Date().toDateString();
@@ -232,7 +290,8 @@ function migrateChar(ch){
     passPremium:false, passPremiumClaimed:[],
     mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
     cloudKills:0, onsenClears:0, onsenDate:"", onsenCount:0,
-    palettes:["default"], crafts:0 }; // passPremium 預留付費軌欄位（未開放付費）
+    palettes:["default"], crafts:0, dailyLife:0, lifeInv:[], foodBuff:null,
+    life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}} }; // passPremium 預留付費軌欄位（未開放付費）
   for (const [k,v] of Object.entries(defs)) if (ch[k] === undefined) ch[k] = v;
   ch.zone = Math.max(0, Math.min(ZONES.length-1, ch.zone|0));
   ch.inv = (Array.isArray(ch.inv) ? ch.inv : []).map(i => migrateItem(i, ch.level)).filter(Boolean);
@@ -246,6 +305,18 @@ function migrateChar(ch){
   for (const k of Object.keys(MATERIALS)) ch.mats[k] = Math.max(0, ch.mats[k]|0);
   if (!PALETTES.some(p=>p.id===ch.palette) || !ch.palettes.includes(ch.palette)) ch.palette = "default";
   if (typeof ch.title !== "string") ch.title = "";
+  // 生活系統 migration（v2.4）：熟練度/生活背包/食物 buff 自動補齊
+  ch.life = ch.life && typeof ch.life === "object" ? ch.life : {};
+  for (const k of Object.keys(LIFE_SKILLS)){
+    const sk = ch.life[k] && typeof ch.life[k] === "object" ? ch.life[k] : {};
+    ch.life[k] = { lv:Math.max(1,Math.min(LIFE_MAX_LV,sk.lv|0||1)), exp:Math.max(0,sk.exp|0) };
+  }
+  ch.lifeInv = (Array.isArray(ch.lifeInv) ? ch.lifeInv : [])
+    .filter(i => i && typeof i === "object" && ["fish","herb","ore","wood","food"].includes(i.kind))
+    .map(i => ({ id:i.id||uid(), kind:i.kind, name:String(i.name||"生活物品"), icon:i.icon||"🧺",
+      rar:i.rar||"white", rarName:i.rarName||"白", slot:"life", tier:i.tier|0,
+      price:Math.max(1,i.price|0||1), weight:1, buff:i.buff||null, recipeId:i.recipeId||null }));
+  if (ch.foodBuff && (typeof ch.foodBuff !== "object" || !(ch.foodBuff.until > Date.now()))) ch.foodBuff = null;
   ch.skillCd = Array.isArray(ch.skillCd) && ch.skillCd.length === 4 ? ch.skillCd : [0,0,0,0];
   ch.buffUntil ??= 0; ch.buffKind ??= "";
   delete ch.s1Cd; delete ch.s2Cd;
@@ -257,7 +328,7 @@ function migrateGuild(g){
 }
 for (const ch of Object.values(state.characters)) migrateChar(ch);
 for (const g of Object.values(state.guilds)) migrateGuild(g);
-for (const l of state.market) if (l.item) migrateItem(l.item);
+for (const l of state.market) if (l.item && !l.item.kind) migrateItem(l.item);
 
 // ---------- 帳號 ----------
 export const __state = state; // 測試注入用
@@ -302,8 +373,11 @@ const setBonus = ch => { const rars = Object.values(ch.equipped).filter(Boolean)
   return rars.length===3 && new Set(rars).size===1 ? 1.08 : 1; };
 const maxHp = ch => CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp");
 const maxMp = ch => CLASSES[ch.cls].mp + (ch.level-1)*9;
-const atkOf = ch => Math.floor((CLASSES[ch.cls].atk + ch.level*2.6 + gearBonus(ch,"weapon")
-  + Math.floor(gearBonus(ch,"accessory")/2)) * guildBuff(ch) * collectionBuff(ch) * setBonus(ch)) + affixSum(ch,"atk");
+const foodBuffOf = ch => (ch.foodBuff && Date.now() < ch.foodBuff.until) ? ch.foodBuff : null;
+const atkOf = ch => { const fb = foodBuffOf(ch);
+  return Math.floor((CLASSES[ch.cls].atk + ch.level*2.6 + gearBonus(ch,"weapon")
+  + Math.floor(gearBonus(ch,"accessory")/2)) * guildBuff(ch) * collectionBuff(ch) * setBonus(ch)
+  * (fb && fb.kind === "atk" ? 1 + fb.pct/100 : 1)) + affixSum(ch,"atk"); };
 const defOf = ch => Math.floor((CLASSES[ch.cls].def + Math.floor(ch.level*0.8) + gearBonus(ch,"armor")
   + affixSum(ch,"def")) * (ch.buffKind==="def" && Date.now()<ch.buffUntil ? 1.5 : 1));
 export const titleUnlocked = (ch,id) => { const t=TITLES.find(x=>x.id===id);
@@ -320,7 +394,7 @@ const pubChar = ch => ({ id:ch.id, name:ch.name, cls:ch.cls, level:ch.level, hp:
   title:titleNameOf(ch), palette:ch.palette, paletteColor:paletteColorOf(ch) });
 function ensureDaily(ch){
   const t = todayStr();
-  if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyClaimed = []; }
+  if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyLife = 0; ch.dailyClaimed = []; }
 }
 function ensureWeekly(ch){
   const k = weekKeyOf();
@@ -340,6 +414,63 @@ function grantReward(ch, r){
   if (r.potions) ch.potions += r.potions;
 }
 
+
+// ---------- 生活系統執行期（釣魚判定/採集冷卻全在伺服器，防作弊）----------
+const gatherReadyAt = new Map();   // nodeId -> 可再採集時間（全服共享）
+const fishSessions = new Map();    // username -> {nodeId, biteAt, windowMs, zone}
+export const __life = { gatherReadyAt, fishSessions }; // 測試注入用
+function gainLifeExp(ch, skill, n, client){
+  const sk = ch.life[skill]; if (!sk || sk.lv >= LIFE_MAX_LV) return;
+  sk.exp += n;
+  while (sk.lv < LIFE_MAX_LV && sk.exp >= lifeExpNeed(sk.lv)){
+    sk.exp -= lifeExpNeed(sk.lv); sk.lv++;
+    eventTo(client, "life", `${LIFE_SKILLS[skill].icon} ${LIFE_SKILLS[skill].name}熟練度升級！Lv.${sk.lv}`);
+  }
+  if (sk.lv >= LIFE_MAX_LV) sk.exp = 0;
+}
+function lifeItem(kind, name, icon, price, tier, rar="white", extra={}){
+  const rarName = {white:"白",green:"綠",blue:"藍",purple:"紫",red:"紅"}[rar] || "白";
+  return { id:uid(), kind, name, icon, price, tier, rar, rarName, slot:"life", weight:1, ...extra };
+}
+// 釣魚產出：稀有/傳說機率隨釣魚等級提升（傳說上限 8%）
+function rollFish(zone, fishLv){
+  const table = FISH[zone];
+  const legendRate = Math.min(0.08, 0.03 + fishLv*0.0025);
+  const rareRate = Math.min(0.40, 0.22 + fishLv*0.008);
+  const r = Math.random();
+  const idx = r < legendRate ? 2 : r < legendRate + rareRate ? 1 : 0;
+  const [name, icon, price] = table[idx];
+  return lifeItem("fish", name, icon, price, zone, idx===2?"purple":idx===1?"blue":"white");
+}
+function rollGather(kind, zone, gatherLv){
+  const g = GATHER_ITEMS[kind];
+  const count = 1 + (Math.random() < 0.55 + gatherLv*0.01 ? 1 : 0)
+                  + (Math.random() < 0.15 + gatherLv*0.008 ? 1 : 0);
+  return { count, item:() => lifeItem(kind, `${GATHER_ZONE_NAME[zone]}${g.name}`, g.icon,
+    g.prices[zone], zone, zone>=3?"blue":zone>=1?"green":"white") };
+}
+const lifeNodeOf = (zone, nodeId) => (LIFE_NODES[zone]||[]).find(n => n.id === nodeId);
+const nearNode = (ch, node) => Math.hypot(ch.x-node.x, ch.y-node.y) <= 120;
+function lifeNodesPayload(zone){
+  const now = Date.now();
+  return (LIFE_NODES[zone]||[]).map(n => ({ ...n, icon:NODE_ICON[n.kind],
+    readyIn: n.kind === "fish" ? 0 : Math.max(0, Math.ceil(((gatherReadyAt.get(n.id)||0)-now)/1000)) }));
+}
+function recipeEligible(ch, need){
+  return ch.lifeInv.filter(i => i.kind === need.kind && (i.tier|0) >= (need.minTier|0));
+}
+function lifePayload(ch){
+  return { skills:Object.entries(LIFE_SKILLS).map(([id,sk]) => ({ id, ...sk,
+      lv:ch.life[id].lv, exp:ch.life[id].exp,
+      expNeed:ch.life[id].lv >= LIFE_MAX_LV ? null : lifeExpNeed(ch.life[id].lv) })),
+    recipes:RECIPES.map(r => ({ ...r, rate:cookRate(ch.life.cook.lv, r),
+      unlocked:ch.life.cook.lv >= r.cookLv,
+      needs:r.needs.map(n => ({ ...n, have:recipeEligible(ch,n).length,
+        label:n.kind==="fish" ? "魚" : GATHER_ITEMS[n.kind].name })) })),
+    nodes:lifeNodesPayload(ch.zone),
+    foodBuff:foodBuffOf(ch) ? { ...ch.foodBuff,
+      leftSec:Math.max(0, Math.ceil((ch.foodBuff.until-Date.now())/1000)) } : null };
+}
 // ---------- 世界模擬（分區 / 副本實例 / 攻城實例 / 世界BOSS）----------
 const clients = new Set(); // {socket, username, char, move, scope, msgAt, chatAt}
 let monSeq = 0;
@@ -391,6 +522,8 @@ function sendTo(client, obj){ wsSend(client.socket, JSON.stringify(obj)); }
 function eventTo(client, kind, text, extra={}){ if (client) sendTo(client, { type:"event", kind, text, ...extra }); }
 
 function gainExp(ch, n, client){
+  const fb = foodBuffOf(ch);
+  if (fb && fb.kind === "exp") n = Math.floor(n * (1 + fb.pct/100));
   ch.exp += n;
   while (ch.exp >= expNeed(ch.level)){
     ch.exp -= expNeed(ch.level); ch.level++; ch.hp = maxHp(ch); ch.mp = maxMp(ch);
@@ -647,7 +780,8 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
       ch.x = Math.max(24, Math.min(936, ch.x + dx/n * speed * dt));
       ch.y = Math.max(24, Math.min(576, ch.y + dy/n * speed * dt));
     }
-    ch.hp = Math.min(maxHp(ch), ch.hp + dt*1.2);
+    const fb = foodBuffOf(ch);
+    ch.hp = Math.min(maxHp(ch), ch.hp + dt*1.2 + (fb && fb.kind === "regen" ? maxHp(ch)*fb.pct/100*dt : 0));
   }
   // 攻城流程
   if (siege){
@@ -739,6 +873,7 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
         party:!!dungeonOf(client)?.partyId,
         members:dungeonOf(client) ? dungeonPresent(dungeonOf(client)).map(c=>c.char.name) : [] } : null,
       worldBoss: { active:!!worldBoss, nextAt:state.worldBossNextAt },
+      lifeNodes: s.startsWith("zone:") ? lifeNodesPayload(client.char.zone) : [],
       party: (()=>{ const pid=partyOf.get(client.username); const p=pid&&parties.get(pid);
         return p ? { leader:p.leader, members:p.members.map(u=>state.characters[u]?.name||u) } : null; })(),
     });
@@ -846,6 +981,7 @@ function mePayload(ch){
       palette:ch.palette,
       palettes:PALETTES.map(p=>({id:p.id,name:p.name,color:p.color,cost:p.cost,
         owned:ch.palettes.includes(p.id)})) },
+    life: lifePayload(ch),
     enhanceRate: ch.weaponPlus<6 ? 1 : Math.max(0.35, 0.9-(ch.weaponPlus-6)*0.15),
     enhanceCost: 100 + ch.weaponPlus*80, version:VERSION };
 }
@@ -991,6 +1127,8 @@ export function createServer(){
     }
     if (url.pathname === "/api/reroll" && req.method === "POST"){
       if (need()) return;
+      if (body.itemId && ch.lifeInv.some(i=>i.id===body.itemId))
+        return json(res, 400, { error:"生活物品沒有詞綴，不能洗練" });
       const item = ch.inv.find(i=>i.id===body.itemId) || ch.equipped.weapon;
       if (!item) return json(res, 400, { error:"先選取物品或穿上武器" });
       if (item.rar === "white") return json(res, 400, { error:"白裝沒有詞綴，綠裝以上才能洗練" });
@@ -1008,11 +1146,13 @@ export function createServer(){
         ch.gold += sum; ledger(ch.id,"gold",sum,"sell:all"); save();
         return ok({ text:`💰 賣出 ${sell.length} 件白/綠裝，+${sum} 金` });
       }
-      const idx = ch.inv.findIndex(i=>i.id===body.itemId);
+      let idx = ch.inv.findIndex(i=>i.id===body.itemId);
+      let bag = ch.inv;
+      if (idx < 0){ idx = ch.lifeInv.findIndex(i=>i.id===body.itemId); bag = ch.lifeInv; }
       if (idx < 0) return json(res, 400, { error:"物品不存在" });
-      const [item] = ch.inv.splice(idx,1);
+      const [item] = bag.splice(idx,1);
       ch.gold += item.price; ledger(ch.id,"gold",item.price,"sell"); save();
-      return ok({ text:`💰 賣出【${item.rarName}】${item.name}，+${item.price} 金` });
+      return ok({ text:`💰 賣出【${item.rarName}】${item.icon||""}${item.name}，+${item.price} 金` });
     }
     if (url.pathname === "/api/dismantle" && req.method === "POST"){
       if (need()) return;
@@ -1322,7 +1462,10 @@ export function createServer(){
       const q = (url.searchParams.get("q")||"").trim();
       const rar = url.searchParams.get("rar")||"";
       const slot = url.searchParams.get("slot")||"";
+      const kind = url.searchParams.get("kind")||"";
       let listings = state.market;
+      if (kind === "gear") listings = listings.filter(l => !l.item.kind);
+      else if (kind) listings = listings.filter(l => l.item.kind === kind);
       if (q) listings = listings.filter(l => l.item.name.includes(q) || l.seller.includes(q));
       if (rar) listings = listings.filter(l => l.item.rar === rar);
       if (slot) listings = listings.filter(l => l.item.slot === slot);
@@ -1330,13 +1473,15 @@ export function createServer(){
     }
     if (url.pathname === "/api/market/list" && req.method === "POST"){
       if (need()) return;
-      const idx = ch.inv.findIndex(i => i.id === body.itemId);
+      let idx = ch.inv.findIndex(i => i.id === body.itemId);
+      let bag = ch.inv;
+      if (idx < 0){ idx = ch.lifeInv.findIndex(i => i.id === body.itemId); bag = ch.lifeInv; }
       const price = Math.floor(body.price);
       if (idx < 0 || !(price > 0)) return json(res, 400, { error:"物品不存在或價格不合法" });
       const fee = Math.max(1, Math.floor(price * 0.01));
       if (ch.gold < fee) return json(res, 400, { error:`上架費需 ${fee} 金` });
       ch.gold -= fee; ledger(ch.id, "gold", -fee, "market:list-fee");
-      const [item] = ch.inv.splice(idx, 1);
+      const [item] = bag.splice(idx, 1);
       const listing = { id:uid(), seller:ch.name, sellerId:ch.id, item, price, t:Date.now() };
       state.market.push(listing); save();
       return json(res, 201, { listing });
@@ -1350,7 +1495,7 @@ export function createServer(){
       if (ch.gold < listing.price) return json(res, 400, { error:"金幣不足" });
       const tax = Math.floor(listing.price * 0.05);
       ch.gold -= listing.price; ledger(ch.id, "gold", -listing.price, "market:buy");
-      ch.inv.push(listing.item);
+      (listing.item.kind ? ch.lifeInv : ch.inv).push(listing.item);
       const seller = Object.values(state.characters).find(c => c.id === listing.sellerId);
       ensureWeekly(ch); ch.weeklyMarket++;
       if (seller){ seller.gold += listing.price - tax; ledger(seller.id, "gold", listing.price-tax, "market:sell");
@@ -1418,6 +1563,109 @@ export function createServer(){
         .map(c => ({ name:c.name, cls:c.cls, level:c.level, kills:c.kills })) });
 
 
+
+    // ----- 生活系統（v2.4）：釣魚/採集/烹飪/食用，結果全由伺服器判定 -----
+    if (url.pathname === "/api/life/fish/start" && req.method === "POST"){
+      if (need()) return;
+      const client = clientOf(user);
+      if (client && !scopeOf(client).startsWith("zone:"))
+        return json(res, 400, { error:"副本/攻城中不能釣魚" });
+      const node = lifeNodeOf(ch.zone, String(body.nodeId||""));
+      if (!node || node.kind !== "fish") return json(res, 400, { error:"這裡沒有釣魚點" });
+      if (!nearNode(ch, node)) return json(res, 400, { error:"走近釣魚點（🎣）再拋竿" });
+      const biteIn = 1200 + Math.floor(Math.random()*1400); // 咬鉤時機由伺服器決定
+      const windowMs = Math.min(1400, 800 + ch.life.fish.lv*40); // 等級越高判定窗越寬
+      fishSessions.set(user, { nodeId:node.id, zone:ch.zone, biteAt:Date.now()+biteIn, windowMs });
+      return ok({ biteIn, windowMs, text:"🎣 拋竿！等浮標沉下（❗）瞬間按收竿" });
+    }
+    if (url.pathname === "/api/life/fish/reel" && req.method === "POST"){
+      if (need()) return;
+      const sess = fishSessions.get(user);
+      if (!sess) return json(res, 400, { error:"還沒拋竿，先按釣魚" });
+      fishSessions.delete(user);
+      const now = Date.now();
+      if (now < sess.biteAt - 150)
+        return ok({ success:false, text:"🎣 太早收竿，魚還沒咬鉤…" });
+      if (now > sess.biteAt + sess.windowMs)
+        return ok({ success:false, text:"🎣 太晚了，魚跑掉了…" });
+      const node = lifeNodeOf(sess.zone, sess.nodeId);
+      if (ch.zone !== sess.zone || !node || !nearNode(ch, node))
+        return json(res, 400, { error:"離開釣魚點太遠，釣魚取消" });
+      const fish = rollFish(sess.zone, ch.life.fish.lv);
+      ch.lifeInv.push(fish);
+      ensureDaily(ch); ch.dailyLife++;
+      gainLifeExp(ch, "fish", fish.rar==="purple"?30:fish.rar==="blue"?16:8, clientOf(user));
+      save();
+      return ok({ success:true, item:fish,
+        text:`🎣 釣到【${fish.rarName}】${fish.icon}${fish.name}（約 ${fish.price} 金）` });
+    }
+    if (url.pathname === "/api/life/gather" && req.method === "POST"){
+      if (need()) return;
+      const client = clientOf(user);
+      if (client && !scopeOf(client).startsWith("zone:"))
+        return json(res, 400, { error:"副本/攻城中不能採集" });
+      const node = lifeNodeOf(ch.zone, String(body.nodeId||""));
+      if (!node || node.kind === "fish") return json(res, 400, { error:"這裡沒有採集點" });
+      if (!nearNode(ch, node)) return json(res, 400, { error:`走近採集點（${NODE_ICON[node.kind]}）再採集` });
+      const readyAt = gatherReadyAt.get(node.id) || 0;
+      if (Date.now() < readyAt)
+        return json(res, 400, { error:`採集點刷新中，還要 ${Math.ceil((readyAt-Date.now())/1000)} 秒` });
+      gatherReadyAt.set(node.id, Date.now() + GATHER_COOLDOWN_MS);
+      const { count, item } = rollGather(node.kind, ch.zone, ch.life.gather.lv);
+      const got = [];
+      for (let i=0;i<count;i++){ const it = item(); ch.lifeInv.push(it); got.push(it); }
+      ensureDaily(ch); ch.dailyLife++;
+      gainLifeExp(ch, "gather", 6 + count*3, client);
+      save();
+      return ok({ items:got,
+        text:`${NODE_ICON[node.kind]} 採集到 ${got[0].icon}${got[0].name} x${count}（約 ${got[0].price*count} 金）` });
+    }
+    if (url.pathname === "/api/life/cook" && req.method === "POST"){
+      if (need()) return;
+      const recipe = RECIPES.find(r => r.id === body.recipeId);
+      if (!recipe) return json(res, 400, { error:"未知配方" });
+      if (ch.life.cook.lv < recipe.cookLv)
+        return json(res, 400, { error:`烹飪 Lv.${recipe.cookLv} 解鎖【${recipe.name}】（目前 Lv.${ch.life.cook.lv}）` });
+      const pools = recipe.needs.map(n => recipeEligible(ch, n));
+      const lack = recipe.needs.filter((n,i) => pools[i].length < n.n);
+      if (lack.length) return json(res, 400, { error:"食材不足："+lack.map(n =>
+        `${n.kind==="fish"?"魚":GATHER_ITEMS[n.kind].name}${n.minTier?`（${ZONES[n.minTier].name}階以上）`:""} ${recipeEligible(ch,n).length}/${n.n}`).join("、") });
+      // 消耗食材（優先用低階的，保留高階食材）
+      for (let i=0;i<recipe.needs.length;i++){
+        const use = pools[i].slice().sort((a,b)=>(a.tier|0)-(b.tier|0)).slice(0, recipe.needs[i].n);
+        const ids = new Set(use.map(x=>x.id));
+        ch.lifeInv = ch.lifeInv.filter(x => !ids.has(x.id));
+      }
+      const rate = cookRate(ch.life.cook.lv, recipe);
+      const success = Math.random() < rate;
+      ensureDaily(ch); ch.dailyLife++;
+      gainLifeExp(ch, "cook", success?14:6, clientOf(user));
+      if (!success){ save();
+        return ok({ success:false, rate,
+          text:`🍳 【${recipe.name}】烹飪失敗（成功率 ${Math.round(rate*100)}%），食材耗損` }); }
+      const food = lifeItem("food", recipe.name, recipe.icon, recipe.price,
+        Math.max(...recipe.needs.map(n=>n.minTier||0)), "green",
+        { buff:recipe.buff, recipeId:recipe.id });
+      ch.lifeInv.push(food); save();
+      return ok({ success:true, rate, item:food,
+        text:`🍳 烹飪成功！${recipe.icon}【${recipe.name}】（${recipe.desc}）` });
+    }
+    if (url.pathname === "/api/life/eat" && req.method === "POST"){
+      if (need()) return;
+      const idx = ch.lifeInv.findIndex(i => i.id === body.itemId && i.kind === "food");
+      if (idx < 0) return json(res, 400, { error:"背包裡沒有這道食物" });
+      const [food] = ch.lifeInv.splice(idx,1);
+      const b = food.buff || { kind:"atk", pct:5, mins:10 };
+      ch.foodBuff = { kind:b.kind, pct:b.pct, until:Date.now()+b.mins*60000,
+        name:food.name, icon:food.icon };
+      let healText = "";
+      if (b.healPct){ const heal = Math.floor(maxHp(ch)*b.healPct/100);
+        ch.hp = Math.min(maxHp(ch), ch.hp+heal); healText = `，回復 ${heal} HP`; }
+      save();
+      return ok({ foodBuff:ch.foodBuff,
+        text:`${food.icon} 吃下【${food.name}】${healText}，增益 ${b.mins} 分鐘（取代舊食物增益）` });
+    }
+
     // ----- GM 後台 API（全部需 X-Admin-Token；未設 ADMIN_TOKEN 時停用）-----
     if (url.pathname === "/api/admin/status")
       return json(res, 200, { enabled:adminEnabled(), version:VERSION });
@@ -1474,6 +1722,8 @@ export function createServer(){
           daily:{ kills:target.dailyKills, claimed:target.dailyClaimed.length },
           weekly:{ kills:target.weeklyKills, dungeon:target.weeklyDungeon, claimed:target.weeklyClaimed.length },
           pass:{ season:target.passSeason, exp:target.passExp, tier:passTierOf(target) },
+          life:Object.fromEntries(Object.entries(target.life).map(([k,v])=>[k,v.lv])),
+          lifeInvCount:target.lifeInv.length,
           dungeonToday:{ temple:target.dungeonDate===todayStr()?target.dungeonCount:0,
             onsen:target.onsenDate===todayStr()?target.onsenCount:0 } } });
       }
