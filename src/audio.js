@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 — 共用音訊與打擊感（v1.1）
+/* 蒼穹盟約 — 共用音訊與打擊感（v2.2 新增雲端花園/星空溫泉鄉曲目）
    WebAudio 程序合成，零外部檔案。BGM：4 地圖 + 戰鬥曲，淡入淡出切換。
    音效：分職業普攻/技能、事件音，限流防疊音。Feel：頓幀/慢動作/預警圈/受擊方向。 */
 (function(){
@@ -62,6 +62,10 @@ const TRACKS={
     mel:[12,null,13,null,12,null,18,null, 12,null,13,null,6,null,12,null], perc:0.4},      // E小調+半音緊張
   battle:{bpm:132,root:55, wave:"sawtooth", chords:[0,0,8,10], bass:[0,0,8,10],
     mel:[12,12,null,15,12,null,19,null, 17,15,null,12,14,null,15,null], perc:0.6},        // G小調激烈
+  cloud: {bpm:84, root:65, wave:"sine", chords:[0,9,5,7], bass:[0,7],
+    mel:[12,null,16,19,null,16,null,14, 12,null,16,null,21,null,19,null], perc:0.08},      // F大調輕盈夢幻（雲端花園）
+  onsen: {bpm:66, root:60, wave:"sine", chords:[0,5,9,7], bass:[0,7],
+    mel:[12,null,null,9,null,null,7,null, 9,null,null,12,null,null,null,null], perc:0.04},  // C大調五聲慢板（星空溫泉鄉）
 };
 const mf=m=>440*Math.pow(2,(m-69)/12);
 function tone(dest,freq,t,dur,type,vol,slideTo){
@@ -236,9 +240,10 @@ window.AetheriaAudio={
   settings, SFX, Feel,
   unlock:ensureCtx,
   setTrack,
-  trackFor(zoneIdx,scope,worldBossActive){
+  trackFor(zoneIdx,scope,worldBossActive,dungeonKind){
+    if(scope==="dungeon"&&dungeonKind==="onsen")return "onsen";
     if(scope==="siege"||scope==="dungeon"||worldBossActive)return "battle";
-    return ["plain","swamp","ruin","mine"][zoneIdx]||"plain";
+    return ["plain","swamp","ruin","mine","cloud"][zoneIdx]||"plain";
   },
   setBgm(on){ settings.bgm=!!on; saveSettings(); if(on)ensureCtx(); applyBgmGain(0.6); },
   setSfx(on){ settings.sfx=!!on; saveSettings();

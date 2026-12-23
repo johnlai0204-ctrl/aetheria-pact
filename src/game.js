@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.1（吉卜力風水彩等角視角）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.2（吉卜力風水彩等角視角＋雲端花園/星空溫泉鄉）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -16,7 +16,18 @@ const ZONES = [
   {id:"swamp", name:"蛙沼澤", lv:"Lv8-20", rec:8, bg:"#1f3d33", mons:[["毒蛙",9,240,15,90,"🐸"],["沼澤蜥",13,380,20,145,"🦎"],["水妖",17,540,25,210,"🧜"]]},
   {id:"ruin", name:"古鎮廢墟", lv:"Lv18-32", rec:18, bg:"#3d3423", mons:[["骸骨兵",20,700,30,320,"💀"],["石像鬼",26,1050,38,500,"🗿"],["亡靈法師",31,1350,47,720,"🧙"]]},
   {id:"mine", name:"熔火礦坑", lv:"Lv30-45", rec:30, bg:"#40231f", mons:[["熔岩怪",33,1800,54,1050,"🌋"],["火蜥蜴",38,2400,64,1500,"🦖"],["礦坑魔像",44,3600,78,2200,"🤖"]]},
+  {id:"cloud", name:"雲端花園", lv:"Lv45-60", rec:45, bg:"#f7e8f4", mons:[["雲朵綿羊",46,2200,92,2100,"🐑"],["花精靈",50,2900,104,2700,"🧚"],["彩虹鳥",54,3900,118,3500,"🦜"],["風車守衛",58,4900,132,4500,"🎡"]]},
 ];
+// 副本設定：沉沒神殿每日 3 次、星空溫泉鄉每日 2 次（分開計算），與多人版相同
+const DUNGEONS={
+  temple:{id:"temple",name:"沉沒神殿",icon:"🛕",rec:15,daily:3,countKey:"dungeonCount",dateKey:"dungeonDate",
+    floors:[["神殿守衛","💂"],["沉沒祭司","🧙"],["深海魔像","🗿"]],boss:["深海祭司王","🐙"],
+    hpMul:1,atkMul:1,expMul:1,passExp:30,purpleRate:0.3,reward:{gold:3000,diamond:10,seal:6},mats:null},
+  onsen:{id:"onsen",name:"星空溫泉鄉",icon:"♨️",rec:45,daily:2,countKey:"onsenCount",dateKey:"onsenDate",
+    floors:[["溫泉小精靈","🧚"],["星屑守衛","⭐"],["燈籠妖","🏮"]],boss:["月見溫泉女王","🌙"],
+    hpMul:1.9,atkMul:1.45,expMul:2.2,passExp:50,purpleRate:0.55,
+    reward:{gold:8000,diamond:20,seal:12},mats:{mithril:3,dragonscale:1}},
+};
 const RARITIES = [["white","白",.55,1,2],["green","綠",.30,2.2,5],["blue","藍",.11,5,11],["purple","紫",.033,14,22],["red","紅",.007,40,42]];
 const GEAR = [ // [名稱, 部位, 圖示]
   ["長劍","weapon","🗡️"],["雙手劍","weapon","⚔️"],["匕首","weapon","🔪"],["長弓","weapon","🏹"],["法杖","weapon","🪄"],
@@ -31,6 +42,9 @@ const MAINQUESTS = [
   {name:"圖鑑收藏家", desc:"圖鑑解鎖 3 種怪物血條（各擊殺3隻）", need:3, type:"codex", reward:{seal:5,diamond:3}},
   {name:"古鎮探險", desc:"等級達到 18 級", need:18, type:"level", reward:{gold:3000,diamond:5}},
   {name:"盟約之路", desc:"等級達到 30 級，準備挑戰熔火礦坑", need:30, type:"level", reward:{gold:8000,diamond:10}},
+  {name:"雲端花園之門", desc:"等級達到 45 級，前往雲端花園", need:45, type:"level", reward:{gold:15000,diamond:15}},
+  {name:"花園巡禮", desc:"在雲端花園擊敗怪物 30 隻", need:30, type:"cloudKills", reward:{gold:20000,diamond:20,seal:10}},
+  {name:"星空溫泉鄉", desc:"通關副本「星空溫泉鄉」1 次（建議 45 級＋組隊）", need:1, type:"onsenClears", reward:{gold:25000,diamond:25,seal:15}},
 ];
 const $ = id => document.getElementById(id);
 const cv = $("game"), ctx = cv.getContext("2d");
@@ -59,7 +73,9 @@ const ACHIEVEMENTS=[
  {id:"lv20",name:"嶄露頭角",desc:"等級 20",test:()=>S.level>=20,reward:{diamond:5}},
  {id:"siege1",name:"攻城先鋒",desc:"攻城勝利 1 次",test:()=>S.siegeWins>=1,reward:{diamond:10,seal:5}},
  {id:"card6",name:"收藏家",desc:"收集 6 種怪物卡",test:()=>Object.keys(S.cards).length>=6,reward:{seal:8}},
- {id:"wb1",name:"屠龍者",desc:"擊敗世界 BOSS 1 次",test:()=>S.worldBossKills>=1,reward:{diamond:15}}]; // siege: {phase:'tower'|'crown'|'hold', holdUntil, endsAt, waveAt}
+ {id:"wb1",name:"屠龍者",desc:"擊敗世界 BOSS 1 次",test:()=>S.worldBossKills>=1,reward:{diamond:15}},
+ {id:"cloud50",name:"雲端漫步者",desc:"雲端花園擊殺 50",test:()=>(S.cloudKills||0)>=50,reward:{diamond:10,seal:8}},
+ {id:"onsen3",name:"溫泉達人",desc:"星空溫泉鄉通關 3 次",test:()=>(S.onsenClears||0)>=3,reward:{diamond:15,seal:10}}]; // siege: {phase:'tower'|'crown'|'hold', holdUntil, endsAt, waveAt}
 const MATERIALS={iron:{name:"鐵片",icon:"🔩"},steel:{name:"精鋼",icon:"⚙️"},
   mithril:{name:"秘銀",icon:"✨"},dragonscale:{name:"龍鱗片",icon:"🐉"}};
 const DISMANTLE_YIELD={white:{iron:2},green:{iron:4,steel:1},blue:{steel:4,mithril:1},
@@ -77,6 +93,7 @@ const TITLES=[
  {id:"siege1",name:"攻城先鋒",desc:"攻城勝利 1 次",test:()=>S.siegeWins>=1},
  {id:"craft1",name:"鍛造師",desc:"合成裝備成功 1 次",test:()=>(S.crafts||0)>=1},
  {id:"craft10",name:"宗師鍛造師",desc:"合成裝備成功 10 次",test:()=>(S.crafts||0)>=10},
+ {id:"lv45",name:"雲端旅人",desc:"等級 45",test:()=>S.level>=45},
  {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:()=>!!(S.guild&&S.castleOwner===S.guild.name)}];
 const PALETTES=[
  {id:"default",name:"職業原色",color:null,cost:0},
@@ -104,6 +121,7 @@ function fresh(cls="knight"){
     guild:null, party:[], castleOwner:"夜幕盟約", siegeWins:0, taxClaimedAt:0,
     cards:{}, guardians:{}, guardianEquipped:null, achievements:[],
     dungeonDate:"", dungeonCount:0, worldBossAt:0, worldBossKills:0,
+    cloudKills:0, onsenClears:0, onsenDate:"", onsenCount:0,
     marketHistory:[], dailyDate:"", dailyKills:0, dailyCommissions:0, dailyClaimed:[],
     signinDate:"", signinStreak:0,
     weeklyKey:"", weeklyKills:0, weeklyDungeon:0, weeklyCommissions:0, weeklyEnhance:0,
@@ -150,7 +168,7 @@ const SFX={atk:()=>AU.SFX.attack(S.cls),skill:()=>{},
   coin:()=>AU.SFX.coin()};
 function syncTrack(){
   AU.setTrack(AU.trackFor(S.zone,siege?"siege":dungeonRun?"dungeon":null,
-    monsters.some(m=>m.worldBoss))); }
+    monsters.some(m=>m.worldBoss),dungeonRun?dungeonRun.kind:null)); }
 function spawn(){
   if(siege||dungeonRun) return; // 攻城/副本中不刷野怪
   const z = ZONES[S.zone]; monsters = [];
@@ -164,9 +182,10 @@ function spawn(){
       exp:m[4]*8, icon:"👑", x:480, y:110, cd:0, boss:true, stunUntil:0, flashUntil:0});
     log("⚠️ 稀有 BOSS 出現了！"); beep(110,.6,"sawtooth",.07,55); }
 }
-function makeItem(forceRar, forceSlot){
+function makeItem(forceRar, forceSlot, rarBoost=0){
   let rar = forceRar || RARITIES[0];
   if(!forceRar){ let r=Math.random();
+    if(rarBoost) r=1-Math.pow(1-r,1+rarBoost); // 雲端花園掉落品質提升
     for(const x of RARITIES){ if(r<x[2]){ rar=x; break; } r-=x[2]; } }
   const pool=forceSlot?GEAR.filter(x=>x[1]===forceSlot):GEAR;
   const g = pool[Math.floor(Math.random()*pool.length)];
@@ -175,7 +194,7 @@ function makeItem(forceRar, forceSlot){
 }
 function rollLoot(m){
   if(Math.random() > (m.boss?1:0.45)) return;
-  const item = makeItem(); S.inv.push(item);
+  const item = makeItem(null,null,(!dungeonRun&&S.zone===4)?0.35:0); S.inv.push(item);
   log(`🎁 掉落【${item.rarName}】${item.icon}${item.name}（${SLOTNAME[item.slot]}，約 ${item.price} 金）`);
   burst(m.x,m.y,item.rar==="red"?"#f87171":item.rar==="purple"?"#c084fc":"#ffd970",item.rar==="white"?8:22);
   AU.SFX.loot(item.rar);
@@ -195,6 +214,7 @@ function kill(m){
     burst(m.x,m.y,"#facc15",60); SFX.rare();
     log("🏰 守護塔摧毀！盟約冠冕掉落，快去拾取！"); return; }
   S.kills++; S.questKills++; S.codex[m.name]=(S.codex[m.name]||0)+1;
+  if(!dungeonRun&&!siege&&S.zone===4) S.cloudKills=(S.cloudKills||0)+1;
   ensureDaily(); ensureWeekly(); if(!m.siege){ S.dailyKills++; S.weeklyKills++; grantPassExp(1); }
   if(!m.siege && Math.random()<0.18){ const base=m.name.replace("★","").replace(/王$/,"");
     S.cards[base]=(S.cards[base]||0)+1;
@@ -268,6 +288,8 @@ function mainQuestProgress(q){
   if(q.type==="commissions") return S.commissionsDone;
   if(q.type==="level") return S.level;
   if(q.type==="codex") return Object.values(S.codex).filter(v=>v>=3).length;
+  if(q.type==="cloudKills") return S.cloudKills||0;
+  if(q.type==="onsenClears") return S.onsenClears||0;
   return 0;
 }
 function syncAllies(){
@@ -282,44 +304,58 @@ function allyDamage(a,m){
   if(m.hp<=0) kill(m);
 }
 function dungeonFloorSpawn(){
-  const f=dungeonRun.floor, lv=Math.max(10,S.level);
+  const cfg=DUNGEONS[dungeonRun.kind]||DUNGEONS.temple;
+  const f=dungeonRun.floor, lv=Math.max(cfg.rec,S.level);
   monsters=[];
-  if(f<3){ for(let i=0;i<4+f*2;i++)
-    monsters.push({name:["神殿守衛","沉沒祭司","深海魔像"][f-1], level:lv+f*2,
-      hp:(300+lv*55)*(1+f*0.35), max:(300+lv*55)*(1+f*0.35), atk:12+lv*1.8+f*4,
-      exp:120+lv*22, icon:["💂","🧙","🗿"][f-1], x:120+Math.random()*720, y:80+Math.random()*300,
-      cd:0, boss:false, dungeon:true, stunUntil:0, flashUntil:0});
-    log(`🛕 沉沒神殿 第 ${f} 層：擊敗全部守衛`); }
-  else { const hp=2200+lv*260;
-    monsters.push({name:"深海祭司王", level:lv+6, hp, max:hp, atk:20+lv*2.2,
-      exp:900+lv*90, icon:"🐙", x:480, y:150, cd:0, boss:true, dungeon:true, stunUntil:0, flashUntil:0});
-    log("🛕 最終層：深海祭司王出現！"); beep(110,.6,"sawtooth",.07,55); }
+  if(f<3){ for(let i=0;i<4+f*2;i++){ const hp=Math.floor((300+lv*55)*(1+f*0.35)*cfg.hpMul);
+    const mob=(cfg.id==="onsen"&&f===2&&i%2)?cfg.floors[2]:cfg.floors[f-1]; // 溫泉鄉第2層混編燈籠妖
+    monsters.push({name:mob[0], level:lv+f*2, hp, max:hp,
+      atk:(12+lv*1.8+f*4)*cfg.atkMul, exp:Math.floor((120+lv*22)*cfg.expMul),
+      icon:mob[1], x:120+Math.random()*720, y:80+Math.random()*300,
+      cd:0, boss:false, dungeon:true, stunUntil:0, flashUntil:0}); }
+    log(`${cfg.icon} ${cfg.name} 第 ${f} 層：擊敗全部守衛`); }
+  else { const hp=Math.floor((2200+lv*260)*cfg.hpMul);
+    monsters.push({name:cfg.boss[0], level:lv+6, hp, max:hp, atk:(20+lv*2.2)*cfg.atkMul,
+      exp:Math.floor((900+lv*90)*cfg.expMul), icon:cfg.boss[1], x:480, y:150,
+      cd:0, boss:true, dungeon:true, stunUntil:0, flashUntil:0});
+    log(`${cfg.icon} 最終層：${cfg.boss[0]}出現！`); beep(110,.6,"sawtooth",.07,55); }
 }
-function startDungeon(){
+function startDungeon(kind="temple"){
   if(siege||dungeonRun) return log("已在攻城/副本中");
+  const cfg=DUNGEONS[kind]||DUNGEONS.temple;
   const today=new Date().toDateString();
-  if(S.dungeonDate!==today){ S.dungeonDate=today; S.dungeonCount=0; }
-  if(S.dungeonCount>=3) return log("🛕 今日副本次數已用完（3/3），明天再來");
-  S.dungeonCount++; dungeonRun={floor:1}; syncTrack();
+  if(S[cfg.dateKey]!==today){ S[cfg.dateKey]=today; S[cfg.countKey]=0; }
+  if(S[cfg.countKey]>=cfg.daily)
+    return log(`${cfg.icon} 今日${cfg.name}次數已用完（${cfg.daily}/${cfg.daily}），明天再來`);
+  S[cfg.countKey]++; dungeonRun={floor:1,kind:cfg.id}; syncTrack();
   S.x=S.tx=480; S.y=S.ty=520; S.target=null; S.auto=false; syncAllies();
   dungeonFloorSpawn();
-  if(S.level<15) log("⚠️ 建議 15 級＋組隊挑戰");
-  log(`🛕 進入沉沒神殿（今日 ${S.dungeonCount}/3）`); renderPanels();
+  if(S.level<cfg.rec) log(`⚠️ 建議 ${cfg.rec} 級＋組隊挑戰`);
+  log(`${cfg.icon} 進入${cfg.name}（今日 ${S[cfg.countKey]}/${cfg.daily}）`); renderPanels();
 }
 function dungeonNextFloor(){
   if(!dungeonRun) return;
+  const cfg=DUNGEONS[dungeonRun.kind]||DUNGEONS.temple;
   if(dungeonRun.floor>=3){ dungeonRun=null;
-    S.gold+=3000; S.diamond+=10; S.seal+=6;
-    ensureWeekly(); S.weeklyDungeon++; grantPassExp(30);
-    const item=makeItem(RARITIES[Math.random()<0.3?3:2]); S.inv.push(item);
-    log(`🛕 副本通關！+3000 金、+10 鑽、+6 印章，專屬掉落【${item.rarName}】${item.icon}${item.name}`);
-    SFX.levelup(); S.x=S.tx=480; S.y=S.ty=520; spawn(); save(); renderPanels(); return; }
+    S.gold+=cfg.reward.gold; S.diamond+=cfg.reward.diamond; S.seal+=cfg.reward.seal;
+    ensureWeekly(); S.weeklyDungeon++; grantPassExp(cfg.passExp);
+    if(cfg.id==="onsen") S.onsenClears=(S.onsenClears||0)+1;
+    let matText="";
+    if(cfg.mats){ const parts=[];
+      for(const [k,n] of Object.entries(cfg.mats)){ S.mats[k]+=n;
+        parts.push(`${MATERIALS[k].icon}${MATERIALS[k].name}x${n}`); }
+      matText=`，材料 ${parts.join("、")}`; }
+    const item=makeItem(RARITIES[Math.random()<cfg.purpleRate?3:2]); S.inv.push(item);
+    log(`${cfg.icon} ${cfg.name}通關！+${cfg.reward.gold} 金、+${cfg.reward.diamond} 鑽、+${cfg.reward.seal} 印章${matText}，專屬掉落【${item.rarName}】${item.icon}${item.name}`);
+    SFX.levelup(); S.x=S.tx=480; S.y=S.ty=520; spawn(); syncTrack(); save(); renderPanels(); return; }
   dungeonRun.floor++; S.hp=Math.min(maxHp(),S.hp+maxHp()*0.25);
-  log(`🛕 前往第 ${dungeonRun.floor} 層（回復 25% HP）`); dungeonFloorSpawn(); renderPanels();
+  log(`${cfg.icon} 前往第 ${dungeonRun.floor} 層（回復 25% HP）`); dungeonFloorSpawn(); renderPanels();
 }
 function exitDungeon(reason){
-  if(!dungeonRun) return; dungeonRun=null; monsters=[]; S.target=null;
-  S.x=S.tx=480; S.y=S.ty=520; spawn(); syncTrack(); log("🛕 "+reason); save(); renderPanels();
+  if(!dungeonRun) return;
+  const cfg=DUNGEONS[dungeonRun.kind]||DUNGEONS.temple;
+  dungeonRun=null; monsters=[]; S.target=null;
+  S.x=S.tx=480; S.y=S.ty=520; spawn(); syncTrack(); log(cfg.icon+" "+reason); save(); renderPanels();
 }
 function summonWorldBoss(){
   if(siege||dungeonRun) return log("攻城/副本中不能挑戰世界 BOSS");
@@ -490,7 +526,7 @@ function draw(){
   const z=ZONES[S.zone], now=Date.now();
   cam=Iso.cameraFor(S.x,S.y,cam);
   const P=(x,y)=>Iso.project(x,y,cam);
-  const mode=siege?"siege":dungeonRun?"dungeon":null;
+  const mode=siege?"siege":dungeonRun?(dungeonRun.kind==="onsen"?"onsen":"dungeon"):null;
   ctx.save();
   if(now<shakeUntil)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);
   ctx.fillStyle="#cdeef7"; ctx.fillRect(0,0,960,600);
@@ -513,7 +549,7 @@ function draw(){
   ctx.fillText("🏠 村莊安全區（商人在右側面板）",sv.x,sv.y+58); ctx.lineWidth=1;
   ctx.fillStyle="#7a5c33"; ctx.font="bold 17px sans-serif";
   ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
-  const ttl=siege?"🏰 城邦攻城戰":dungeonRun?`🛕 沉沒神殿 第 ${dungeonRun.floor} 層`:`${z.name}（${z.lv}）`;
+  const ttl=siege?"🏰 城邦攻城戰":dungeonRun?`${DUNGEONS[dungeonRun.kind].icon} ${DUNGEONS[dungeonRun.kind].name} 第 ${dungeonRun.floor} 層`:`${z.name}（${z.lv}）`;
   ctx.strokeText(ttl,480,28); ctx.fillText(ttl,480,28); ctx.lineWidth=1;
   if(siege && siege.crown){ const cp=P(siege.crown.x,siege.crown.y);
     ctx.font="40px serif"; ctx.fillText("👑",cp.x,cp.y);
@@ -710,8 +746,9 @@ function renderPanels(){
     `攻城進行中：${siege.phase==="tower"?"摧毀守護塔":siege.phase==="crown"?"拾取冠冕":"守住冠冕"}`
     : `目前城主：【${S.castleOwner}】｜你的攻城勝場 ${S.siegeWins}<br>流程：摧毀守護塔→拾取冠冕→守住 60 秒（測試版）。需先有血盟，建議組隊＋15 級。`;
   const today=new Date().toDateString();
-  $("dungeon").innerHTML=dungeonRun?`副本進行中：第 ${dungeonRun.floor} 層，剩餘怪物 ${monsters.length}`
-    :`3 層＋最終 BOSS，通關獎勵金幣/鑽石/印章＋專屬裝備<br>今日次數 ${S.dungeonDate===today?S.dungeonCount:0}/3，建議 15 級＋組隊`;
+  $("dungeon").innerHTML=dungeonRun?`${DUNGEONS[dungeonRun.kind].icon} ${DUNGEONS[dungeonRun.kind].name}進行中：第 ${dungeonRun.floor} 層，剩餘怪物 ${monsters.length}`
+    :`🛕 沉沒神殿：3 層＋BOSS，獎勵 3000金/10鑽/6印章＋藍紫裝（紫 30%）<br>今日 ${S.dungeonDate===today?S.dungeonCount:0}/3，建議 15 級＋組隊<br>`+
+     `♨️ 星空溫泉鄉：3 層＋月見溫泉女王，獎勵 8000金/20鑽/12印章＋藍紫裝（紫 55%）＋秘銀x3/龍鱗片x1<br>今日 ${S.onsenDate===today?S.onsenCount:0}/2（與神殿分開），建議 45 級＋組隊`;
   const wbLeft=Math.max(0,Math.ceil((S.worldBossAt-Date.now())/1000));
   $("worldboss").innerHTML=monsters.some(m=>m.worldBoss)?"🐲 蒼穹古龍討伐進行中！"
     :wbLeft>0?`下次刷新約 ${Math.floor(wbLeft/60)}:${String(wbLeft%60).padStart(2,"0")}｜討伐次數 ${S.worldBossKills}`
@@ -833,7 +870,7 @@ $("btn-claim").onclick=()=>{
   S.gold+=200*S.questTier; S.seal+=S.questTier; if(S.questTier>=3)S.diamond+=2;
   S.commissionsDone++; ensureDaily(); S.dailyCommissions++; ensureWeekly(); S.weeklyCommissions++; grantPassExp(5);
   log(`📋 委託完成！+${200*S.questTier} 金、+${S.questTier} 印章（印章先別急著換刻印箱）`);
-  S.questKills=0; S.questTier=Math.min(5,S.questTier+1); S.questNeed=10*S.questTier; save(); renderPanels(); };
+  S.questKills=0; S.questTier=Math.min(7,S.questTier+1); /* 高階委託至 7 階 */ S.questNeed=10*S.questTier; save(); renderPanels(); };
 $("btn-equip").onclick=()=>{
   const it=S.inv[selectedInv]; if(!it){ log("先點選背包物品"); return; }
   const slot=it.slot||"weapon";
@@ -926,7 +963,8 @@ $("btn-tax").onclick=()=>{
   const gold=500+hours*200; S.gold+=gold; S.diamond+=2; S.taxClaimedAt=Date.now(); SFX.coin();
   log(`🏰 領取城邦稅收 +${gold} 金、+2 鑽石`); save(); renderPanels(); };
 
-$("btn-dungeon").onclick=startDungeon;
+$("btn-dungeon").onclick=()=>startDungeon("temple");
+$("btn-onsen").onclick=()=>startDungeon("onsen");
 $("btn-dungeon-exit").onclick=()=>exitDungeon("離開副本");
 $("btn-wboss").onclick=summonWorldBoss;
 $("btn-draw").onclick=()=>{
@@ -1027,5 +1065,5 @@ $("btn-pass-claim").onclick=()=>{
   fwd("fab-auto","btn-auto"); fwd("fab-potion","btn-potion"); fwd("fab-teleport","btn-teleport");
 })();
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v2.1（吉卜力風水彩）。組隊、加血盟，然後挑戰攻城！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v2.2（吉卜力風水彩）。組隊、加血盟，然後挑戰攻城！");
 requestAnimationFrame(loop);

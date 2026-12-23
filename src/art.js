@@ -1,6 +1,6 @@
 "use strict";
 /* 蒼穹盟約 程序美術共用檔（零外部資源）— 多人版 online.html 與單機版 src/game.js 共用；
-   v2.1 吉卜力風：手繪水彩田園氛圍（原創設計，只借氛圍不抄襲任何作品造型）。
+   v2.2 吉卜力風：手繪水彩田園氛圍（新增雲端花園/星空溫泉鄉）（原創設計，只借氛圍不抄襲任何作品造型）。
    水彩暈染 blob＋柔和描邊＋粉彩色＋紙紋暖色；等角投影/座標/存檔與 v2.0 完全相同。 */
 const Art = (() => {
 const ART_CLASSES = { knight:{color:"#e86a5e"}, ranger:{color:"#7fc86e"},
@@ -77,6 +77,14 @@ const ISO_PALETTES={
   dungeon:{sky:["#7fc4de","#a8ddef","#e2f4f2"],sun:"#e8fbff",hills:["#6aa8c4","#4e8cae","#3a7496"],
     tile:"#7fb6c9",tile2:"#6ea6bc",wash:["#a8d8e4","#c4ecf2","#8fc7d8"],path:"#d8e8da",
     edge:"#5e8296",edge2:"#4a6a7d",accent:"#f2a0b5",detail:"coral"},
+  // 雲端花園＝雲海花田：粉彩天空、彩虹、花田、浮島
+  cloud:{sky:["#a8dcf7","#e3f2fd","#fdeef4"],sun:"#fff6c9",hills:["#c9e4c5","#a8d3a2","#8cc184"],
+    tile:"#a8d98a",tile2:"#97cc77",wash:["#cdeea4","#ffd9e8","#fff3a6"],path:"#fdf0d8",
+    edge:"#e8dcc8",edge2:"#d8c8ac",accent:"#f2a0b5",detail:"flower"},
+  // 星空溫泉鄉＝夜空溫泉：深藍夜空、蒸氣、燈籠暖光
+  onsen:{sky:["#2c3e70","#46589a","#7a6aa8"],sun:"#fdf3d8",hills:["#3a4a7a","#2e3c66","#24304f"],
+    tile:"#5a6a94",tile2:"#4e5e84",wash:["#6a7ca8","#8a7ab8","#4e9cb8"],path:"#cbb89a",
+    edge:"#3a4468",edge2:"#2e3654",accent:"#ffb36b",detail:"steam"},
   // 攻城＝夕陽城堡
   siege:{sky:["#f2b48a","#fbd0a8","#fdeeda"],sun:"#ffd9a0",hills:["#c99a7a","#b07a5e","#8f6248"],
     tile:"#b5c47e",tile2:"#a4b46e",wash:["#cde0a0","#a8c686","#e0d8a8"],path:"#e8dcc0",
@@ -88,7 +96,7 @@ function isoPoly(c,pts,fill,stroke){ c.beginPath();
 let isoGroundCache={key:"",cv:null};
 const ISO_GROUND_OFF={x:90,y:70};
 function drawIsoGround(z,mode){
-  const key=mode==="siege"?"siege":mode==="dungeon"?"dungeon":z.id;
+  const key=mode==="siege"?"siege":mode==="onsen"?"onsen":mode==="dungeon"?"dungeon":z.id;
   if(isoGroundCache.key===key)return isoGroundCache.cv;
   const pal=ISO_PALETTES[key]||ISO_PALETTES.plain;
   const cv=document.createElement("canvas"); cv.width=1140; cv.height=740;
@@ -102,6 +110,14 @@ function drawIsoGround(z,mode){
   for(let i=0;i<6;i++){ const cx=-40+i*185+rnd()*60, cy=6+rnd()*66, s=0.8+rnd()*0.6;
     blob(c,cx,cy,42*s,"#ffffff",0.92,i*3); blob(c,cx+36*s,cy+8,32*s,"#ffffff",0.9,i*5);
     blob(c,cx-38*s,cy+10,28*s,"#f4fbff",0.88,i*7); blob(c,cx+4,cy-20*s,28*s,"#ffffff",0.95,i*11); }
+  if(key==="onsen"){ for(let i=0;i<130;i++){ const sx=-80+rnd()*1100, sy=-60+rnd()*210;
+      circ(c,sx,sy,0.8+rnd()*1.7,"#fffbe8",0.45+rnd()*0.55); }
+    circ(c,812,44,30,"#fdf3d8",0.95); circ(c,800,36,26,pal.sky[0],0.92); } // 彎月
+  if(key==="cloud"){ const rb=["#f49a9a","#f7c48d","#f7e38d","#a5dd82","#8fd0f0","#c4b0e8"];
+    rb.forEach((col,i)=>{ c.save(); c.globalAlpha=0.5; c.strokeStyle=col; c.lineWidth=11;
+      c.beginPath(); c.arc(470,300,330-i*12,Math.PI*1.08,Math.PI*1.92); c.stroke(); c.restore(); });
+    for(let i=0;i<7;i++){ const cx=-30+i*160+rnd()*50, cy=196+rnd()*60; // 雲海
+      blob(c,cx,cy,56,"#ffffff",0.85,i*3); blob(c,cx+52,cy+10,42,"#fdf6ff",0.8,i*5); } }
   // 遠景青山三層（大氣透視：越遠越淡）
   pal.hills.forEach((col,li)=>{ c.save(); c.globalAlpha=0.72+li*0.12; c.fillStyle=col;
     c.beginPath(); c.moveTo(-90,150+li*26);
@@ -145,6 +161,16 @@ function drawIsoGround(z,mode){
         c.beginPath(); c.moveTo(p.x-4,p.y); c.lineTo(p.x,p.y-13-rnd()*10);
         c.lineTo(p.x+4,p.y); c.closePath(); c.fill(); }
       else ell(c,p.x,p.y,4+rnd()*7,2.4,"rgba(255,250,238,.35)",0.8);
+    } else if(pal.detail==="flower"){
+      wline(c,p.x,p.y,p.x+(rnd()*6-3),p.y-8-rnd()*8,"#6db85a",2,0.85);
+      if(i%3===0){ for(let k=0;k<5;k++)
+        circ(c,p.x+Math.cos(k/5*6.28)*4,p.y-6+Math.sin(k/5*6.28)*2.8,3,
+          ["#ff9eb5","#ffd166","#c4b0e8","#ffffff","#f49a6e"][i%5],0.95);
+        circ(c,p.x,p.y-6,2.2,"#fff3a6"); }
+    } else if(pal.detail==="steam"){
+      if(i%6===0)ell(c,p.x,p.y,16+rnd()*20,6.5,"rgba(168,216,234,.5)",0.85); // 溫泉水面
+      else if(i%4===0)circ(c,p.x,p.y-6-rnd()*14,2.6+rnd()*3,"rgba(255,255,255,.55)",0.7); // 蒸氣
+      else circ(c,p.x,p.y-3,1.8,"rgba(255,243,201,.8)",0.8); // 地面星光
     } else { // coral
       if(i%8===0){ circ(c,p.x,p.y-4,4.4,"#f2a0b5",0.9); circ(c,p.x+6,p.y-2,3.2,"#f7c4d4",0.9); }
       else if(i%5===0)circ(c,p.x,p.y-3,2.2,"rgba(255,255,255,.8)",0.8);
@@ -176,14 +202,16 @@ function drawIsoGround(z,mode){
 }
 let isoSceneryCache={key:"",list:[]};
 function isoScenery(z,mode){
-  const key=mode==="siege"?"siege":mode==="dungeon"?"dungeon":z.id;
+  const key=mode==="siege"?"siege":mode==="onsen"?"onsen":mode==="dungeon"?"dungeon":z.id;
   if(isoSceneryCache.key===key)return isoSceneryCache.list;
   const rnd=seededRand(key.length*613+(z.rec||7)*197+31);
   const kinds={plain:["tree","tree","oak","house","tower","rock"],
     swamp:["willow","pond","pond","rock","lamp"],
     ruin:["pillar","wall","house","tree","lamp"],
     mine:["crystal","rock","crystal","lava","lamp"],
+    cloud:["flowerbed","cloudpuff","tree","flowerbed","floatisland"],
     dungeon:["pillar","crystal","coral","wall"],
+    onsen:["hotspring","lanternpost","bamboo","rock","lanternpost"],
     siege:["chevaux","flag","chevaux","wall","tower"]}[key]||["tree"];
   const list=[];
   // 村莊建築（安全區附近固定，紅瓦小屋＋橡樹鞦韆＋瞭望塔）
@@ -192,6 +220,12 @@ function isoScenery(z,mode){
     list.push({x:610,y:430,kind:"tower",s:1});
     list.push({x:300,y:420,kind:"oak",s:1.05}); }
   if(key==="siege"){ list.push({x:480,y:120,kind:"tower",s:1.5}); }
+  if(key==="cloud"){ list.push({x:300,y:180,kind:"windmill",s:1.3});
+    list.push({x:680,y:150,kind:"rainbow",s:1.2});
+    list.push({x:640,y:470,kind:"house",s:1}); }
+  if(key==="onsen"){ list.push({x:300,y:170,kind:"hotspring",s:1.5});
+    list.push({x:670,y:190,kind:"hotspring",s:1.25});
+    list.push({x:480,y:110,kind:"lanternpost",s:1.3}); }
   let guard=0;
   while(list.length<30&&guard++<300){
     const x=40+rnd()*880,y=40+rnd()*520;
@@ -364,6 +398,72 @@ function drawIsoScenery(ctx,item,cam,alpha=1){
     ctx.moveTo(0,-62); ctx.quadraticCurveTo(16,-60+wv,31,-53+wv);
     ctx.quadraticCurveTo(15,-48,0,-44); ctx.closePath(); ctx.fill(); softStroke(ctx,1.2);
     circ(ctx,10,-53+wv*0.6,3.4,"#fff3c9");
+  }else if(kind==="windmill"){ // 田園風車（葉片緩轉）
+    ctx.fillStyle="#fdf6e9"; ctx.beginPath();
+    ctx.moveTo(-17,2); ctx.lineTo(-11,-66); ctx.lineTo(11,-66); ctx.lineTo(17,2);
+    ctx.closePath(); ctx.fill(); softStroke(ctx,1.6);
+    isoPoly(ctx,[{x:-16,y:-66},{x:0,y:-84},{x:16,y:-66},{x:0,y:-56}],"#e86a5e",INK);
+    ctx.fillStyle="#8a5a3b"; rr(ctx,-7,-26,14,28,7); ctx.fill(); softStroke(ctx,1.4);
+    ctx.fillStyle="#ffe9a8"; rr(ctx,-6,-52,12,13,4); ctx.fill(); softStroke(ctx,1.3);
+    ctx.save(); ctx.translate(0,-72); ctx.rotate(t*0.55+seed);
+    for(let i=0;i<4;i++){ ctx.rotate(Math.PI/2);
+      ctx.fillStyle="#fff8ea"; ctx.beginPath();
+      ctx.moveTo(0,0); ctx.lineTo(7,-9); ctx.lineTo(7,-38); ctx.lineTo(0,-42);
+      ctx.closePath(); ctx.fill(); softStroke(ctx,1.2); }
+    ctx.restore(); circ(ctx,0,-72,5,"#f4c95d"); softStroke(ctx,1.3);
+    blob(ctx,-20,-2,10,"#ffd9e8",0.95,seed); blob(ctx,21,-2,9,"#fff3a6",0.95,seed+3);
+  }else if(kind==="rainbow"){ // 小彩虹＋兩端雲朵
+    const rb=["#f49a9a","#f7c48d","#f7e38d","#a5dd82","#8fd0f0"];
+    rb.forEach((col,i)=>{ ctx.save(); ctx.globalAlpha=0.75; ctx.strokeStyle=col;
+      ctx.lineWidth=7; ctx.beginPath(); ctx.arc(0,4,58-i*7.5,Math.PI,0); ctx.stroke(); ctx.restore(); });
+    blob(ctx,-58,0,17,"#ffffff",0.95,seed); blob(ctx,58,0,17,"#ffffff",0.95,seed+4);
+    blob(ctx,-44,-6,13,"#fdf6ff",0.9,seed+7); blob(ctx,44,-6,13,"#fdf6ff",0.9,seed+9);
+  }else if(kind==="flowerbed"){ // 花田小丘
+    ell(ctx,0,0,42,15,"#8fce6e"); ell(ctx,0,-4,36,12,"#a5dd82");
+    for(let i=0;i<14;i++){ const fx=Math.sin(seed*9+i*2.3)*32, fy=-3+Math.cos(seed*7+i*1.7)*8;
+      for(let k=0;k<5;k++)circ(ctx,fx+Math.cos(k/5*6.28)*3,fy+Math.sin(k/5*6.28)*2,2.3,
+        ["#ff9eb5","#ffd166","#c4b0e8","#ffffff"][i%4],0.95);
+      circ(ctx,fx,fy,1.7,"#fff3a6"); }
+  }else if(kind==="cloudpuff"){ // 雲朵小丘
+    blob(ctx,0,-8,26,"#ffffff",0.95,seed); blob(ctx,-20,-2,18,"#fdf6ff",0.92,seed+3);
+    blob(ctx,20,-2,19,"#ffffff",0.92,seed+6); blob(ctx,2,-20,17,"#ffffff",0.95,seed+9);
+    circ(ctx,-6,-16,2.6,"#ffd9e8"); circ(ctx,10,-10,2.2,"#c4e8ff");
+  }else if(kind==="floatisland"){ // 浮島（草皮＋倒錐岩＋小樹）
+    const fy2=Math.sin(t*0.9+seed)*4;
+    ctx.save(); ctx.translate(0,-34+fy2);
+    isoPoly(ctx,[{x:-34,y:0},{x:0,y:15},{x:34,y:0},{x:0,y:-15}],"#a8d98a",INK);
+    isoPoly(ctx,[{x:-34,y:0},{x:0,y:15},{x:0,y:44}],"#c9b294",INK);
+    isoPoly(ctx,[{x:34,y:0},{x:0,y:15},{x:0,y:44}],"#b09a7a",INK);
+    wline(ctx,0,-6,0,-24,"#8a5a3b",5);
+    treeTop(0,-36,19,["#86cc62","#a5dd82","#74bd5a"]);
+    circ(ctx,-18,-4,2.6,"#ff9eb5"); circ(ctx,16,-6,2.4,"#ffd166");
+    ctx.restore();
+    ell(ctx,0,10,26,7,"rgba(255,255,255,.55)"); // 島下雲影
+  }else if(kind==="hotspring"){ // 溫泉池＋蒸氣＋木桶
+    ell(ctx,0,0,44,17,"#8a7a62"); ell(ctx,0,-3,40,15,"#a8d8ea");
+    ell(ctx,-8,-5,26,9,"#c4ecf7",0.9);
+    ctx.strokeStyle="rgba(255,255,255,.85)"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(6,-4,15+3*Math.sin(t*2+seed),6,0,0,7); ctx.stroke();
+    for(let i=0;i<4;i++){ const ph=(t*0.35+i/4+seed*0.13)%1;
+      blob(ctx,-22+i*15+Math.sin(ph*6+seed)*5,-12-ph*34,7+ph*9,
+        "#ffffff",0.5*(1-ph),seed+i); } // 蒸氣上升
+    blob(ctx,-42,-6,13,"#9a8a76",1,seed); blob(ctx,43,-5,11,"#8a7a66",1,seed+3);
+    ctx.fillStyle="#c98a5e"; rr(ctx,26,-16,15,13,3); ctx.fill(); softStroke(ctx,1.3);
+    ell(ctx,33,-16,7.5,3,"#e8c49a");
+  }else if(kind==="lanternpost"){ // 石燈籠（暖光）
+    const fl=0.85+0.15*Math.sin(t*6+seed*8);
+    circ(ctx,0,-40,24,"rgba(255,196,110,.4)",fl);
+    ctx.fillStyle="#b8a88e"; rr(ctx,-5,-26,10,28,3); ctx.fill(); softStroke(ctx,1.4);
+    ctx.fillStyle="#ffe2a8"; rr(ctx,-11,-50,22,22,5); ctx.fill(); softStroke(ctx,1.5);
+    circ(ctx,0,-39,5.4,"#fff3c9",fl);
+    isoPoly(ctx,[{x:-17,y:-50},{x:0,y:-64},{x:17,y:-50},{x:0,y:-42}],"#8a7a62",INK);
+    circ(ctx,0,-66,3.6,"#b8a88e"); softStroke(ctx,1.2);
+    ell(ctx,0,3,15,5,"#9a8a76");
+  }else if(kind==="bamboo"){ // 竹叢
+    for(let i=-2;i<=2;i++){ const bx=i*9, sway=Math.sin(t*1.2+seed+i)*2;
+      wline(ctx,bx,2,bx+sway,-62-Math.abs(i)*-6,"#5e9c62",4.6);
+      wline(ctx,bx+sway*0.5,-32,bx+sway*0.5+2,-32,"#4e8a52",4.8);
+      blob(ctx,bx+sway,-66+Math.abs(i)*6,11,"#74bd6e",0.92,seed+i*2); }
   }else{ // rock：圓潤暖石＋苔蘚
     blob(ctx,0,-12,24,"#c4b49a",1,seed);
     blob(ctx,-7,-20,15,"#d8c8ac",0.95,seed+3);
@@ -517,6 +617,12 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
 const MON_PALETTE=["#a5dd82","#f2c48d","#a8d8f0","#f2a0b5","#9fd8c9","#c4b0e8"];
 function monKind(m){
   if(m.tower) return "tower";
+  if(/綿羊|羊/.test(m.name)) return "sheep";
+  if(/精靈|女王/.test(m.name)) return "fairy";
+  if(/鳥/.test(m.name)) return "bird";
+  if(/風車/.test(m.name)) return "windmill";
+  if(/燈籠/.test(m.name)) return "lantern";
+  if(/星屑/.test(m.name)) return "golem";
   if(m.worldBoss||/龍/.test(m.name)) return "dragon";
   if(/祭司王|章魚|海/.test(m.name)) return "octopus";
   if(/魔像|巨人|石/.test(m.name)) return "golem";
@@ -686,6 +792,95 @@ function drawMonster(ctx,m,now,playerX=480,at=null){
     wline(ctx,-1.8,-40,-1.8,-35.6,"rgba(122,82,48,.6)",1.3);
     wline(ctx,1.8,-40,1.8,-35.6,"rgba(122,82,48,.6)",1.3);
     blob(ctx,7,-59,6,"#86cc62",0.9,3); circ(ctx,10,-61,2.4,"#ff9eb5");
+  } else if(kind==="sheep"){ // 雲朵綿羊：蓬鬆雲朵毛＋小臉
+    const fluff=[[-16,-26,15],[16,-26,15],[0,-38,19],[-8,-18,15],[10,-18,15],[0,-26,18]];
+    for(const [fx,fy,fr] of fluff)blob(ctx,fx,fy,fr,"#ffffff",0.97,fx+fy);
+    blob(ctx,-6,-42,12,"#fdf6ff",0.95,7);
+    wline(ctx,-9,-8,-10,3,"#8a7a8e",5); wline(ctx,9,-8,10,3,"#8a7a8e",5);
+    ell(ctx,-10,4,5.4,3,"#6b5a72"); ell(ctx,10,4,5.4,3,"#6b5a72");
+    body(0,-30,11,10.4,"#f2d8e4");
+    ell(ctx,-12,-34,5,3.4,"#f2d8e4"); ell(ctx,12,-34,5,3.4,"#f2d8e4"); // 耳朵
+    blob(ctx,0,-41,8,"#ffffff",0.98,4); // 頭頂雲朵
+    eye(-4,-31,2.7); eye(4,-31,2.7); blush(-7.6,-26); blush(7.6,-26);
+    wline(ctx,-2.4,-24.6,0,-23.4,"#a86a7a",1.6); wline(ctx,0,-23.4,2.4,-24.6,"#a86a7a",1.6);
+    circ(ctx,14,-44,3,"#ffd166"); circ(ctx,-17,-36,2.6,"#ff9eb5"); // 花飾
+  } else if(kind==="fairy"){ // 花精靈/溫泉小精靈/月見溫泉女王：翅膀＋花瓣裙
+    const queen=/女王/.test(m.name);
+    const dress=queen?"#8a7ab8":"#f2a0b5", hair=queen?"#4a3a72":"#e86a9e";
+    const flap=Math.sin(t*9)*0.35;
+    for(const dir of [-1,1]){ ctx.save(); ctx.translate(dir*7,-38); ctx.rotate(dir*(0.5+flap));
+      ell(ctx,dir*13,-6,15,7.5,"rgba(196,236,247,.75)"); ell(ctx,dir*11,4,11,5.6,"rgba(255,217,232,.7)");
+      ctx.restore(); }
+    ctx.fillStyle=dress; ctx.beginPath(); // 花瓣裙
+    ctx.moveTo(-6,-34); ctx.quadraticCurveTo(-19,-16,-15,-8);
+    ctx.quadraticCurveTo(-8,-13,-4,-7); ctx.quadraticCurveTo(0,-13,4,-7);
+    ctx.quadraticCurveTo(8,-13,15,-8); ctx.quadraticCurveTo(19,-16,6,-34);
+    ctx.closePath(); ctx.fill(); softStroke(ctx,1.4);
+    body(0,-38,9.4,10,"#ffe0c2");
+    wline(ctx,-8,-40,-16,-30,"#ffe0c2",4.6); wline(ctx,8,-40,16,-32,"#ffe0c2",4.6);
+    body(0,-54,11,10.6,"#ffe0c2");
+    blob(ctx,0,-62,11.4,hair,0.96,5); blob(ctx,-9,-54,6.4,hair,0.94,8);
+    blob(ctx,9,-54,6.4,hair,0.94,11);
+    if(queen){ ctx.fillStyle="#f4c95d"; ctx.beginPath(); // 月牙冠
+      ctx.moveTo(-9,-66); ctx.lineTo(-6,-76); ctx.lineTo(-2,-68); ctx.lineTo(2,-78);
+      ctx.lineTo(6,-68); ctx.lineTo(9,-76); ctx.lineTo(10,-64); ctx.closePath();
+      ctx.fill(); softStroke(ctx,1.2); circ(ctx,0,-70,2.8,"#a8d8f0"); }
+    else for(let k=0;k<5;k++)circ(ctx,Math.cos(k/5*6.28)*4.4,-66+Math.sin(k/5*6.28)*3,3,"#ffd166",0.95);
+    eye(-4.2,-54,2.8); eye(4.2,-54,2.8); blush(-8,-49); blush(8,-49);
+    if(m.boss){ brow(-4.2,-60,1); brow(4.2,-60,-1); }
+    circ(ctx,0,-48.4,1.9,"#e86a7a");
+    for(let i=0;i<3;i++)circ(ctx,-14+i*14,-14+Math.sin(t*3+i*2)*3,2,"#fff3a6",0.9); // 花粉光點
+  } else if(kind==="bird"){ // 彩虹鳥：彩虹尾羽＋圓滾身體
+    const tail=["#f49a9a","#f7c48d","#f7e38d","#a5dd82","#8fd0f0"];
+    tail.forEach((col,i)=>{ ctx.strokeStyle=col; ctx.lineWidth=5.4; ctx.lineCap="round";
+      ctx.beginPath(); ctx.moveTo(-13,-18);
+      ctx.quadraticCurveTo(-30,-16+i*4,-38,-4+i*6+Math.sin(t*3+i)*3); ctx.stroke(); });
+    wline(ctx,-4,-6,-4,4,"#e8a04e",3.6); wline(ctx,6,-6,6,4,"#e8a04e",3.6);
+    ell(ctx,-4,5,5,2.6,"#e8a04e"); ell(ctx,6,5,5,2.6,"#e8a04e");
+    body(0,-24,17,16,"#8fd0f0");
+    ell(ctx,3,-18,10.4,10,"#fdf6e9",0.95);
+    const flap=Math.sin(t*7)*7;
+    ell(ctx,-6,-27-flap*0.4,13,7,"#6db8e8"); ell(ctx,-9,-25-flap*0.4,9,5,"#f2a0b5",0.9);
+    body(11,-42,11.4,10.8,"#a8dcf7");
+    blob(ctx,8,-52,7,"#f2a0b5",0.95,6); blob(ctx,15,-50,5.6,"#ffd166",0.95,9); // 羽冠
+    eye(14,-43,3); blush(8,-37);
+    ctx.fillStyle="#f4a95d"; ctx.beginPath();
+    ctx.moveTo(20,-44); ctx.lineTo(31,-40); ctx.lineTo(20,-36); ctx.closePath();
+    ctx.fill(); softStroke(ctx,1.2);
+  } else if(kind==="windmill"){ // 風車守衛：小風車身體＋轉動葉片（王更大）
+    ctx.fillStyle="#fdf6e9"; ctx.beginPath();
+    ctx.moveTo(-15,4); ctx.lineTo(-10,-40); ctx.lineTo(10,-40); ctx.lineTo(15,4);
+    ctx.closePath(); ctx.fill(); softStroke(ctx,1.6);
+    isoPoly(ctx,[{x:-15,y:-40},{x:0,y:-54},{x:15,y:-40},{x:0,y:-32}],"#e86a5e",INK);
+    ctx.fillStyle="#8a5a3b"; rr(ctx,-6,-16,12,20,6); ctx.fill(); softStroke(ctx,1.3);
+    wline(ctx,-13,-30,-21,-18,"#c9b294",6); wline(ctx,13,-30,21,-20,"#c9b294",6);
+    circ(ctx,-22,-17,4.6,"#b09a7a"); circ(ctx,22,-19,4.6,"#b09a7a");
+    eye(-4.6,-33,2.8); eye(4.6,-33,2.8); blush(-9.4,-28); blush(9.4,-28);
+    if(m.boss){ brow(-4.6,-39,1); brow(4.6,-39,-1); }
+    ctx.save(); ctx.translate(0,-50); ctx.rotate(t*1.6);
+    for(let i=0;i<4;i++){ ctx.rotate(Math.PI/2);
+      ctx.fillStyle="#fff8ea"; ctx.beginPath();
+      ctx.moveTo(0,0); ctx.lineTo(6,-7); ctx.lineTo(6,-30); ctx.lineTo(0,-34);
+      ctx.closePath(); ctx.fill(); softStroke(ctx,1.2); }
+    ctx.restore(); circ(ctx,0,-50,4.4,"#f4c95d"); softStroke(ctx,1.2);
+    blob(ctx,-17,0,8,"#ffd9e8",0.95,3); blob(ctx,18,0,7,"#fff3a6",0.95,6);
+  } else if(kind==="lantern"){ // 燈籠妖：漂浮紙燈籠＋小手小腳
+    const fy3=Math.sin(t*2.2+m.x)*3.4;
+    circ(ctx,0,-34+fy3,30,"rgba(255,196,110,.38)");
+    wline(ctx,-13,-26+fy3,-20,-16+fy3,"#a86a4e",4.6);
+    wline(ctx,13,-26+fy3,20,-18+fy3,"#a86a4e",4.6);
+    circ(ctx,-21,-15+fy3,4,"#c98a5e"); circ(ctx,21,-17+fy3,4,"#c98a5e");
+    body(0,-34+fy3,16,19,"#ffb36b");
+    ctx.strokeStyle="rgba(201,111,74,.55)"; ctx.lineWidth=1.6;
+    for(const dx of [-10,-5,0,5,10]){ ctx.beginPath();
+      ctx.ellipse(dx*0.4,-34+fy3,Math.abs(dx)+2,18.4,0,0,7); ctx.stroke(); }
+    ctx.fillStyle="#8a5a3b"; rr(ctx,-8,-56+fy3,16,6,3); ctx.fill();
+    rr(ctx,-8,-17+fy3,16,6,3); ctx.fill();
+    wline(ctx,0,-56+fy3,0,-64+fy3,"#8a5a3b",2.6); circ(ctx,0,-66+fy3,3,"#e86a5e");
+    for(let i=-2;i<=2;i++)wline(ctx,i*3.4,-11+fy3,i*3.4,-3+fy3,"#e86a5e",2); // 流蘇
+    eye(-5,-38+fy3,3); eye(5,-38+fy3,3); blush(-10,-32+fy3); blush(10,-32+fy3);
+    ell(ctx,0,-29+fy3,3.4,4.2,"#a84e3a");
+    circ(ctx,0,-34+fy3,6,"rgba(255,243,201,.75)");
   } else { // brute：圓潤壯碩怪（獸人系，大眼睛腮紅）
     ctx.lineCap="round";
     wline(ctx,-14,-33,-22,-14,shade(col,0.9),8.4);

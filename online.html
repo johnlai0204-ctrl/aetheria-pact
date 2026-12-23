@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v2.1</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v2.2</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.1（伺服器權威）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.2（伺服器權威）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -87,8 +87,8 @@
   <div class="card" data-group="quest"><h2>🎫 通行證（免費軌）</h2><div id="pass">—</div>
     <div class="bar-wrap exp"><div id="passbar"></div><span id="passtext">—</span></div>
     <button id="btn-pass-claim">領取通行證獎勵</button></div>
-  <div class="card" data-group="quest"><h2>🛕 副本・沉沒神殿</h2><div id="dungeon">—</div>
-    <button id="btn-dungeon">進入副本</button><button id="btn-dungeon-exit">離開副本</button></div>
+  <div class="card" data-group="quest"><h2>🛕♨️ 副本・沉沒神殿／星空溫泉鄉</h2><div id="dungeon">—</div>
+    <button id="btn-dungeon">進入沉沒神殿</button><button id="btn-onsen">進入星空溫泉鄉</button><button id="btn-dungeon-exit">離開副本</button></div>
   <div class="card" data-group="quest"><h2>🐲 世界 BOSS</h2><div id="worldboss">—</div>
     <button id="btn-wboss">挑戰世界 BOSS</button></div>
 
@@ -122,7 +122,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v2.1（吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v2.2（吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -147,16 +147,20 @@ const SKILLS={knight:[["衝鋒暈",4],["旋風斬",8],["鐵壁",20],["審判之�
 const ZONES=[{id:"plain",name:"試煉平原",lv:"Lv1-10",rec:1,bg:"#2c4423"},
   {id:"swamp",name:"蛙沼澤",lv:"Lv8-20",rec:8,bg:"#1f3d33"},
   {id:"ruin",name:"古鎮廢墟",lv:"Lv18-32",rec:18,bg:"#3d3423"},
-  {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f"}];
+  {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f"},
+  {id:"cloud",name:"雲端花園",lv:"Lv45-60",rec:45,bg:"#f7e8f4"}];
 const SLOTNAME={weapon:"武器",armor:"防具",accessory:"飾品"};
 const AFFIXNAME={atk:"攻擊",def:"防禦",crit:"暴擊率",hp:"生命"};
 const affixText=it=>it&&it.affix?`｜詞綴 ${AFFIXNAME[it.affix.type]} +${it.affix.val}${it.affix.type==="crit"?"%":""}`:"";
 const MAINQUESTS=[["初入試煉平原","擊敗任意怪物 5 隻",5,"kills"],["第一件裝備","取得任意裝備 1 件",1,"items"],
   ["委託新手","完成委託 1 次",1,"commissions"],["平原霸主","累計擊敗 30 隻",30,"kills"],
   ["前往蛙沼澤","等級達到 8 級",8,"level"],["圖鑑收藏家","圖鑑解鎖 3 種",3,"codex"],
-  ["古鎮探險","等級達到 18 級",18,"level"],["盟約之路","等級達到 30 級",30,"level"]];
+  ["古鎮探險","等級達到 18 級",18,"level"],["盟約之路","等級達到 30 級",30,"level"],
+  ["雲端花園之門","等級達到 45 級，前往雲端花園",45,"level"],
+  ["花園巡禮","在雲端花園擊敗怪物 30 隻",30,"cloudKills"],
+  ["星空溫泉鄉","通關副本「星空溫泉鄉」1 次",1,"onsenClears"]];
 const GUARDIANS=[["小火龍","🦎",3],["水精靈","🧚",3],["風妖精","🦋",6],["石巨人","🗿",6],["暗影貓","🐈‍⬛",12],["蒼穹龍","🐲",25]];
-const ACHIEVEMENTS=[["k100","百人斬"],["k500","千錘百鍊"],["lv20","嶄露頭角"],["siege1","攻城先鋒"],["card6","收藏家"],["wb1","屠龍者"]];
+const ACHIEVEMENTS=[["k100","百人斬"],["k500","千錘百鍊"],["lv20","嶄露頭角"],["siege1","攻城先鋒"],["card6","收藏家"],["wb1","屠龍者"],["cloud50","雲端漫步者"],["onsen3","溫泉達人"]];
 $("server").value=localStorage.getItem("aetheria-server")||
   (location.protocol.startsWith("http")?location.origin:"http://localhost:8080");
 $("user").value=localStorage.getItem("aetheria-user")||"";
@@ -227,7 +231,7 @@ function connectWs(){
     if(m.type==="state"){players=m.players;monsters=m.monsters;scope=m.scope;zoneIdx=m.zone;
       siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;
       AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"?"siege":scope==="dungeon"?"dungeon":null,
-        !!(wbInfo.active&&monsters.some(x=>x.worldBoss))));
+        !!(wbInfo.active&&monsters.some(x=>x.worldBoss)),dungeonInfo?dungeonInfo.kind:null));
       $("hud").textContent="已連線 · "+m.zoneName; renderBars();}
     else if(m.type==="chat")log(`💬 ${m.from}：${m.text}`);
     else if(m.type==="event"){log(m.text); onEvent(m);}
@@ -296,6 +300,8 @@ function mainProgress(q){
   if(q[3]==="commissions")return me.commissionsDone;
   if(q[3]==="level")return me.level;
   if(q[3]==="codex")return Object.values(me.codex).filter(v=>v>=3).length;
+  if(q[3]==="cloudKills")return me.cloudKills||0;
+  if(q[3]==="onsenClears")return me.onsenClears||0;
   return 0;
 }
 function renderPanels(){
@@ -366,9 +372,11 @@ function renderPanels(){
   const menuBtn=document.getElementById("immersive-menu");
   if(menuBtn)menuBtn.classList.toggle("has-badge",!!ret.claimable);
   const dp=meData.dungeonParty;
-  $("dungeon").innerHTML=dungeonInfo?`副本進行中：第 ${dungeonInfo.floor} 層${dungeonInfo.party?"（組隊實例）":""}${dungeonInfo.members&&dungeonInfo.members.length?`<br>在場：${dungeonInfo.members.map(esc).join("、")}`:""}`
-    :dp?`🛕 隊伍副本進行中：第 ${dp.floor} 層，隊長 ${esc(dp.leader)}<br>在場：${dp.present.map(esc).join("、")||"（無）"}<br>按「進入副本」加入同一實例${dp.isMember?"（重進不扣次數）":""}｜今日次數 ${me.dungeonDate===today?me.dungeonCount:0}/3`
-    :`3 層＋最終 BOSS，通關 3000金/10鑽/6印章＋專屬裝備（在場隊員各一份）<br>今日次數 ${me.dungeonDate===today?me.dungeonCount:0}/3，建議 15 級<br><small>組隊時由隊長開啟，隊員再按進入加入同一實例；死亡/離開後實例還在可免費重進</small>`;
+  $("dungeon").innerHTML=dungeonInfo?`${dungeonInfo.kind==="onsen"?"♨️":"🛕"} ${esc(dungeonInfo.name||"副本")}進行中：第 ${dungeonInfo.floor} 層${dungeonInfo.party?"（組隊實例）":""}${dungeonInfo.members&&dungeonInfo.members.length?`<br>在場：${dungeonInfo.members.map(esc).join("、")}`:""}`
+    :dp?`${dp.kind==="onsen"?"♨️":"🛕"} 隊伍副本「${esc(dp.name||"副本")}」進行中：第 ${dp.floor} 層，隊長 ${esc(dp.leader)}<br>在場：${dp.present.map(esc).join("、")||"（無）"}<br>按對應副本按鈕加入同一實例${dp.isMember?"（重進不扣次數）":""}`
+    :`🛕 沉沒神殿：3 層＋BOSS，通關 3000金/10鑽/6印章＋藍紫裝（紫 30%），今日 ${me.dungeonDate===today?me.dungeonCount:0}/3，建議 15 級<br>`+
+     `♨️ 星空溫泉鄉：3 層＋月見溫泉女王，通關 8000金/20鑽/12印章＋藍紫裝（紫 55%）＋秘銀x3/龍鱗片x1，今日 ${me.onsenDate===today?me.onsenCount:0}/2（與神殿分開），建議 45 級組隊<br>`+
+     `<small>獎勵在場隊員各一份；組隊由隊長開啟，隊員再按對應按鈕加入同一實例；死亡/離開後實例還在可免費重進</small>`;
   const wbLeft=Math.max(0,Math.ceil(((wbInfo.nextAt||0)-Date.now())/1000));
   $("worldboss").innerHTML=wbInfo.active?"🐲 蒼穹古龍在試煉平原討伐進行中！"
     :wbLeft>0?`下次刷新倒數 ${Math.floor(wbLeft/60)}:${String(wbLeft%60).padStart(2,"0")}（刷新前 1 分鐘全服公告）`
@@ -433,7 +441,8 @@ $("btn-signin").onclick=()=>act("/api/signin");
 $("btn-daily-claim").onclick=()=>act("/api/daily/claim");
 $("btn-weekly-claim").onclick=()=>act("/api/weekly/claim");
 $("btn-pass-claim").onclick=()=>act("/api/pass/claim");
-$("btn-dungeon").onclick=()=>act("/api/dungeon/start");
+$("btn-dungeon").onclick=()=>act("/api/dungeon/start",{dungeon:"temple"});
+$("btn-onsen").onclick=()=>act("/api/dungeon/start",{dungeon:"onsen"});
 $("btn-dungeon-exit").onclick=()=>act("/api/dungeon/exit");
 $("btn-wboss").onclick=()=>act("/api/worldboss/challenge");
 $("btn-draw").onclick=()=>act("/api/collection/draw");
@@ -534,7 +543,7 @@ setInterval(refreshMe,6000);
     const P=(x,y)=>Iso.project(x,y,cam);
     ctx.save();
     if(settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
-    const mode=scope==="siege"?"siege":scope==="dungeon"?"dungeon":null;
+    const mode=scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null;
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
     ctx.drawImage(Art.drawIsoGround(ZONES[zoneIdx],mode),
       cam.x-Art.ISO_GROUND_OFF.x,cam.y-Art.ISO_GROUND_OFF.y);
@@ -544,7 +553,7 @@ setInterval(refreshMe,6000);
     ctx.textAlign="center";
     ctx.fillStyle="#7a5c33";ctx.font="bold 17px sans-serif";
     ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
-    const title=scope==="siege"?"🏰 城邦攻城戰":scope==="dungeon"?`🛕 沉沒神殿 第 ${dungeonInfo?dungeonInfo.floor:1} 層`
+    const title=scope==="siege"?"🏰 城邦攻城戰":scope==="dungeon"?`${dungeonInfo&&dungeonInfo.kind==="onsen"?"♨️":"🛕"} ${dungeonInfo?dungeonInfo.name:"副本"} 第 ${dungeonInfo?dungeonInfo.floor:1} 層`
       :`${ZONES[zoneIdx].name}（${ZONES[zoneIdx].lv}）`;
     ctx.strokeText(title,480,28);ctx.fillText(title,480,28);ctx.lineWidth=1;
     const sv=P(480,520);
