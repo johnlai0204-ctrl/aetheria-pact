@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v4.3（安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v4.4（社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "4.3";
+export const VERSION = "4.4";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -717,7 +717,7 @@ function migrateChar(ch){
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
     passPremium:false, passPremiumClaimed:[],
     mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
-    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, paragon:0, paragonExp:0, abyssCoins:0, abyssBest:0, abyssWeek:"", abyssWeekBest:0, abyssCount:0, abyssDate:"", onsenClears:0, onsenDate:"", onsenCount:0,
+    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, friends:[], paragon:0, paragonExp:0, abyssCoins:0, abyssBest:0, abyssWeek:"", abyssWeekBest:0, abyssCount:0, abyssDate:"", onsenClears:0, onsenDate:"", onsenCount:0,
     palettes:["default"], crafts:0, dailyLife:0, lifeInv:[], foodBuff:null,
     life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
     home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
@@ -2101,6 +2101,11 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
   // 世界 BOSS 定時刷新（刷新前 1 分鐘全服公告預告一次）
   if (!worldBoss && state.worldBossNextAt){
     if (now >= state.worldBossNextAt) spawnWorldBoss();
+    else if (state.worldBossNextAt - now <= 300000 && state.worldBossNextAt - now > 60000
+        && state.worldBossWarned5For !== state.worldBossNextAt){
+      state.worldBossWarned5For = state.worldBossNextAt;
+      broadcast({ type:"event", kind:"boss", text:"📢【全服公告】世界 BOSS「蒼穹古龍」將於 5 分鐘後降臨試煉平原，組隊集合！" });
+    }
     else if (state.worldBossNextAt - now <= 60000 && state.worldBossWarnedFor !== state.worldBossNextAt){
       state.worldBossWarnedFor = state.worldBossNextAt;
       broadcast({ type:"event", kind:"boss", text:"📢【全服公告】世界 BOSS「蒼穹古龍」將於 1 分鐘後降臨試煉平原！" });
@@ -2425,6 +2430,8 @@ function mePayload(ch){
     siege: siege ? { phase:siege.phase, guildId:siege.guildId } : null,
     party: p ? { leader:p.leader, members:p.members.map(u=>state.characters[u]?.name||u) } : null,
     partyInvite: partyInvites.get(ch.username) || null,
+    friends: (ch.friends||[]).map(un => { const f = state.characters[un];
+      return f ? { name:f.name, level:f.level, online:!!clientOf(un) } : null; }).filter(Boolean),
     guilds: Object.values(state.guilds).map(g=>({ id:g.id, name:g.name, level:g.level, members:g.members.length })),
     atk:atkOf(ch), def:defOf(ch), maxHp:maxHp(ch), maxMp:maxMp(ch), expNeed:expNeed(ch.level),
     retention: retentionPayload(ch), tutorial: tutorialPayload(ch), returnPending: ch.returnPending || null, offlinePending: ch.offlinePending || null,
@@ -2957,6 +2964,25 @@ export function createServer(){
       return ok({ text:`🏰 領取城邦稅收 +${gold} 金、+2 鑽石` });
     }
     // ----- 組隊 -----
+    if (url.pathname === "/api/friend/add" && req.method === "POST"){
+      if (need()) return;
+      const target = charByName(String(body.name||""));
+      if (!target) return json(res, 404, { error:"找不到該角色" });
+      if (target.username === user) return json(res, 400, { error:"不能加自己為好友" });
+      ch.friends = ch.friends || [];
+      if (ch.friends.includes(target.username))
+        return json(res, 400, { error:"已是好友" });
+      if (ch.friends.length >= 50) return json(res, 400, { error:"好友上限 50 人" });
+      ch.friends.push(target.username); save();
+      eventTo(clientOf(target.username),"social",`💌 ${ch.name} 把你加為好友`);
+      return ok({ text:`💌 已加 ${target.name} 為好友，上線時會通知你` });
+    }
+    if (url.pathname === "/api/friend/remove" && req.method === "POST"){
+      if (need()) return;
+      const target = charByName(String(body.name||""));
+      if (target) ch.friends = (ch.friends||[]).filter(u => u !== target.username);
+      save(); return ok({ text:"已移除好友" });
+    }
     if (url.pathname === "/api/party/invite" && req.method === "POST"){
       if (need()) return;
       const target = charByName(String(body.name||""));
@@ -3839,6 +3865,13 @@ export function createServer(){
     clients.add(client);
     sendTo(client, { type:"welcome", you:pubChar(ch), zone:ZONES[ch.zone].name, version:VERSION });
     broadcast({ type:"event", kind:"join", text:`👋 ${ch.name} 進入世界` });
+    for (const c of clients){ // v4.4 社交通知
+      if (c.username === username) continue;
+      if ((c.char.friends||[]).includes(username))
+        eventTo(c,"social",`🟢 好友 ${ch.name}（Lv${ch.level}）上線了`);
+      else if (ch.guildId && c.char.guildId === ch.guildId)
+        eventTo(c,"social",`🩸 血盟成員 ${ch.name} 上線了`);
+    }
     let closed = false;
     const onClose = () => { if (closed) return; closed = true;
       // 競技場：排隊中移除；對戰中斷線判負；觀戰中離席（先結算再刪 client）

@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v4.3 安全強化</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v4.4 社交通知</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.3 安全強化（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.4 社交通知（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -135,7 +135,10 @@
     <input id="partyname" placeholder="邀請角色名" size="12">
     <button id="btn-party-invite">邀請組隊</button>
     <button id="btn-party-accept">接受邀請</button>
-    <button id="btn-party-leave">離隊</button></div>
+    <button id="btn-party-leave">離隊</button>
+    <div id="friends">—</div>
+    <input id="friendname" placeholder="好友角色名" size="12">
+    <button id="btn-friend-add">加好友</button></div>
   <div class="card" data-group="social"><h2>🩸 血盟</h2><div id="guild">—</div>
     <input id="guildname" placeholder="血盟名稱" size="12">
     <button id="btn-guild-create">創立血盟（君主20級+5萬金）</button>
@@ -165,7 +168,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v4.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v4.4（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -306,7 +309,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="4.3";
+const CLIENT_VERSION="4.4";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -457,7 +460,7 @@ function onEvent(m){
     if(p){burst(p.x,p.y,"#facc15",40);skillLight(p.x,p.y,p.cls,3,true);
       floater(p.x,p.y-56,"LEVEL UP!","#facc15",26);}refreshMe();}
   if(m.kind==="potion")SFX.potion();
-  if((m.kind==="boss"||m.kind==="announce")&&m.text){ // v3.10 重要公告浮字
+  if((m.kind==="boss"||m.kind==="announce"||m.kind==="social"||m.kind==="party")&&m.text){ // v4.4 社交通知浮字
     const toast=$("announce-toast");
     if(toast){ toast.textContent=m.text; toast.hidden=false;
       clearTimeout(toast._t); toast._t=setTimeout(()=>toast.hidden=true,4200); } }
@@ -725,6 +728,9 @@ function renderPanels(){
   const codex=Object.entries(me.codex||{});
   if(open==="char")$("codex").innerHTML=(codex.length?(UI?UI.pageSlice("codex",codex,40).items:codex).map(([n,k])=>`${esc(n)}：${k} 隻${k>=3?" ✅":""}`).join("<br>")+(UI?UI.pageSlice("codex",codex,40).moreHtml:""):"擊殺怪物累積圖鑑。")
     +"<br><small>⚠紅名＝主動攻擊，🌿被動，🐾膽小受傷低血會逃跑回血。</small>";
+  if(open==="social")$("friends").innerHTML="💌 好友："+((meData.friends||[]).length
+    ?meData.friends.map(f=>`${f.online?"🟢":"⚪"}${esc(f.name)} Lv${f.level}`).join("｜")
+    :"尚無好友，加一個吧（上線會通知你）");
   if(open==="social")$("party").innerHTML=(meData.party?`隊伍：${meData.party.members.map(esc).join("、")}（同場經驗加成）`:"尚未組隊。邀請真玩家一起打怪。")+
     (meData.partyInvite?`<br>🎁 ${esc(meData.partyInvite.fromName)} 邀請你組隊`:"");
   const g=meData.guild;
@@ -1175,6 +1181,10 @@ $("btn-abyss").onclick=()=>act("/api/dungeon/start",{dungeon:"abyss"});
 $("btn-wboss").onclick=()=>act("/api/worldboss/challenge");
 $("btn-draw").onclick=()=>act("/api/collection/draw");
 $("btn-achieve").onclick=()=>act("/api/achievement/claim");
+$("btn-friend-add").onclick=async()=>{ try{
+  const r=await api("/api/friend/add",{name:$("friendname").value.trim()});
+  log(r.text); refreshMe();
+}catch(e){ log("⚠️ "+e.message); } };
 $("btn-party-invite").onclick=()=>act("/api/party/invite",{name:$("partyname").value.trim()});
 $("btn-party-accept").onclick=()=>act("/api/party/accept");
 $("btn-party-leave").onclick=()=>act("/api/party/leave");
