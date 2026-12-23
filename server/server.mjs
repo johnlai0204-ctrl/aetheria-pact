@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v4.6（省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v4.7（GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "4.6";
+export const VERSION = "4.7";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -2404,6 +2404,34 @@ export function abyssLeaderboard(){
     .sort((a,b) => b.weekBest - a.weekBest).slice(0, 10);
 }
 // v3.8 資料備份＋DB 期限防護：Render 免費 PostgreSQL 90 天到期刪庫
+export function gmStats(){
+  const chars = Object.values(state.characters);
+  const accs = Object.values(state.accounts);
+  const now = Date.now();
+  const levelDist = [0,0,0,0,0,0,0,0];
+  const classDist = {}, zoneDist = {};
+  let goldTotal = 0, diamondTotal = 0;
+  for (const c of chars){
+    levelDist[Math.min(7, Math.floor((c.level||1)/10))]++;
+    classDist[c.cls] = (classDist[c.cls]||0)+1;
+    const zn = ZONES[c.zone]?.name || ("zone"+c.zone);
+    zoneDist[zn] = (zoneDist[zn]||0)+1;
+    goldTotal += c.gold||0; diamondTotal += c.diamond||0;
+  }
+  const days = [];
+  for (let i=6;i>=0;i--){
+    const d = taipeiDateStr(now - i*86400000);
+    days.push({ date:d.slice(5),
+      newAccounts:accs.filter(a=>a.createdAt && taipeiDateStr(a.createdAt)===d).length,
+      active:accs.filter(a=>a.lastLoginAt && taipeiDateStr(a.lastLoginAt)===d).length });
+  }
+  return { levelDist, classDist, zoneDist, goldTotal, diamondTotal,
+    avgLevel:chars.length ? Math.round(chars.reduce((a,c)=>a+(c.level||1),0)/chars.length*10)/10 : 0,
+    maxLevel:chars.reduce((a,c)=>Math.max(a,c.level||1),0),
+    new7d:accs.filter(a=>a.createdAt && now-a.createdAt<7*86400000).length,
+    active7d:accs.filter(a=>a.lastLoginAt && now-a.lastLoginAt<7*86400000).length,
+    days };
+}
 export function backupStatus(now = Date.now()){
   const envCreated = Date.parse(process.env.DB_CREATED_AT || "");
   const earliestAccount = Math.min(...Object.values(state.accounts)
@@ -2540,6 +2568,8 @@ export function createServer(){
       const kind = ["draw","error","rejection"].includes(body.kind) ? body.kind : "error";
       const message = String(body.message || "").slice(0, 300);
       if (!message) return json(res, 400, { error:"message required" });
+      if (message.includes("ResizeObserver loop")) // 瀏覽器良性通知，非遊戲錯誤
+        return json(res, 200, { ok:true, ignored:true });
       const now = Date.now();
       const dup = state.clientErrors.some(e => e.user === user && e.message === message && now - e.at < 60000);
       if (!dup){
@@ -3644,7 +3674,7 @@ export function createServer(){
             .filter(a=>a.lastLoginAt && taipeiDateStr(a.lastLoginAt)===today).length,
           clientErrors24h:state.clientErrors.filter(e=>Date.now()-e.at<86400000).length,
           clientErrors:state.clientErrors.slice(-10).reverse(), backup:backupStatus(),
-          econ:econTotals() });
+          econ:econTotals(), stats:gmStats() });
       }
       if (route === "/api/admin/players" && req.method === "GET"){
         const q = (url.searchParams.get("q")||"").trim();

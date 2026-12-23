@@ -69,6 +69,8 @@
 
   <section class="card"><h2>📊 總覽</h2><div class="grid" id="overview"></div><h3>🐛 前端錯誤回報（最近 10 筆）</h3><div class="muted" id="client-errors">—</div></section>
 
+  <section class="card"><h2>📈 營運數據（v4.7）</h2><div id="gm-stats">載入中…</div></section>
+
   <section class="card"><h2>📢 全服公告</h2>
     <div class="row"><input id="announce-text" placeholder="公告內容（即時推播給線上玩家）" maxlength="200" style="flex:1">
     <button class="primary" id="btn-announce">發送公告</button></div>
@@ -172,6 +174,38 @@ async function api(path, body){
   if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
   return data;
 }
+function barRow(label, val, max, color){
+  const pct = max ? Math.round(val/max*100) : 0;
+  return `<div style="display:flex;align-items:center;gap:8px;margin:3px 0">
+    <span style="flex:0 0 110px;text-align:right">${esc(label)}</span>
+    <div style="flex:1;background:#f3e9d2;border-radius:6px;height:16px;overflow:hidden">
+      <div style="width:${pct}%;height:100%;background:${color||"#c9a227"}"></div></div>
+    <b style="flex:0 0 60px">${esc(val)}</b></div>`;
+}
+function renderGmStats(st){
+  if(!st){ $("gm-stats").textContent = "尚無數據"; return; }
+  const lvLabels = ["Lv1-9","Lv10-19","Lv20-29","Lv30-39","Lv40-49","Lv50-59","Lv60-69","Lv70+"];
+  const lvMax = Math.max(1, ...st.levelDist);
+  const zoneEntries = Object.entries(st.zoneDist).sort((a,b)=>b[1]-a[1]);
+  const zoneMax = Math.max(1, ...zoneEntries.map(e=>e[1]));
+  const dayMax = Math.max(1, ...st.days.map(d=>Math.max(d.newAccounts,d.active)));
+  $("gm-stats").innerHTML =
+    `<div class="grid">
+      <div class="stat"><b>${esc(st.new7d)}</b><span>近7天新註冊</span></div>
+      <div class="stat"><b>${esc(st.active7d)}</b><span>近7天活躍</span></div>
+      <div class="stat"><b>${esc(st.avgLevel)}</b><span>平均等級</span></div>
+      <div class="stat"><b>${esc(st.maxLevel)}</b><span>最高等級</span></div>
+      <div class="stat"><b>${esc(st.goldTotal.toLocaleString())}</b><span>全服金幣總量</span></div>
+      <div class="stat"><b>${esc(st.diamondTotal.toLocaleString())}</b><span>全服鑽石總量</span></div>
+    </div>
+    <h3>等級分佈（玩家卡在哪一層）</h3>` +
+    st.levelDist.map((v,i)=>barRow(lvLabels[i], v, lvMax)).join("") +
+    `<h3>角色所在區域</h3>` +
+    zoneEntries.map(([k,v])=>barRow(k, v, zoneMax, "#7a9e43")).join("") +
+    `<h3>近 7 天（新註冊 / 活躍）</h3>` +
+    st.days.map(d=>barRow(d.date, d.newAccounts+" / "+d.active,
+      dayMax, "#4a7ab5")).join("");
+}
 async function loadAll(){
   const ov = await api("/api/admin/overview");
   $("ver").textContent = "v" + ov.version + "・存檔 " + ov.storage;
@@ -195,6 +229,7 @@ async function loadAll(){
   $("client-errors").innerHTML = (ov.clientErrors && ov.clientErrors.length)
     ? ov.clientErrors.map(e => `<div>${esc(new Date(e.at).toLocaleString("zh-TW"))}・${esc(e.user)}・[${esc(e.kind)}] v${esc(e.version)} ${esc(e.zone)}：${esc(e.message)}</div>`).join("")
     : "目前沒有前端錯誤回報 🎉";
+  renderGmStats(ov.stats);
   await loadEvent(); await loadPlayers(); await loadEcon(); await loadAudit();
 }
 
