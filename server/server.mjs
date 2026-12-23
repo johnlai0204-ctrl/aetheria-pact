@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v2.9.1（選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v3.0（PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "2.9.1";
+export const VERSION = "3.0";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -296,7 +296,9 @@ const ACHIEVEMENTS = [
   {id:"card6",name:"收藏家",test:c=>Object.keys(c.cards).length>=6,reward:{seal:8}},
   {id:"wb1",name:"屠龍者",test:c=>c.worldBossKills>=1,reward:{diamond:15}},
   {id:"cloud50",name:"雲端漫步者",test:c=>(c.cloudKills||0)>=50,reward:{diamond:10,seal:8}},
-  {id:"onsen3",name:"溫泉達人",test:c=>(c.onsenClears||0)>=3,reward:{diamond:15,seal:10}}];
+  {id:"onsen3",name:"溫泉達人",test:c=>(c.onsenClears||0)>=3,reward:{diamond:15,seal:10}},
+  {id:"arena10",name:"競技新星",test:c=>(c.pvp?.wins||0)>=10,reward:{diamond:10,seal:8}},
+  {id:"arenaGold",name:"黃金鬥士",test:c=>(c.pvp?.rating||0)>=1400,reward:{diamond:20,seal:15}}];
 // 裝備製作：分解得材料，合成指定部位藍/紫裝（失敗：金幣全耗、材料耗一半無條件進位）
 export const MATERIALS = { iron:{name:"鐵片",icon:"🔩"}, steel:{name:"精鋼",icon:"⚙️"},
   mithril:{name:"秘銀",icon:"✨"}, dragonscale:{name:"龍鱗片",icon:"🐉"} };
@@ -320,7 +322,9 @@ export const TITLES = [
   {id:"lv45",name:"雲端旅人",desc:"等級 45",test:c=>c.level>=45},
   {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:(c,st)=>!!(c.guildId&&st&&st.castle&&st.castle.ownerGuildId===c.guildId)},
   {id:"newyear2027",name:"跨年星火使者",desc:"蒼穹跨年祭限定兌換",event:true,
-    test:c=>(c.event?.exchanged||[]).includes("title")}];
+    test:c=>(c.event?.exchanged||[]).includes("title")},
+  {id:"arenaGold",name:"黃金鬥士",desc:"競技場積分達 1400（黃金段位）",test:c=>(c.pvp?.rating||0)>=1400},
+  {id:"arenaKing",name:"蒼穹王者",desc:"競技場積分達 2100（蒼穹王者）",test:c=>(c.pvp?.rating||0)>=2100}];
 // 外觀色票：披風/盔甲主色，金幣購買永久解鎖
 export const PALETTES = [
   {id:"default",name:"職業原色",color:null,cost:0},
@@ -479,6 +483,79 @@ export const EVENT_SHOP = [
   {id:"seal",name:"印章禮包 x10",icon:"🔖",cost:150,desc:"可重複兌換"},
   {id:"firework",name:"星火煙火 x3",icon:"🎆",cost:60,desc:"施放後全地圖玩家可見"},
 ];
+
+// ---------- PvP 競技場（v3.0）：1v1 匹配、Elo 段位、屬性壓制、觀戰 ----------
+// 平衡原則：競技場內不吃寵物/食物/家園/血盟/收藏/套裝加成，裝備與等級只保留
+// 壓縮後的差距（上限封頂），避免高戰秒殺；技能冷卻 +25%、控制縮短、藥水限 2 瓶。
+export const ARENA = { durationMs:180000, countdownMs:3000, queueNpcMs:8000,
+  minLevel:5, potions:2, potionHealPct:0.25, skillCdMul:1.25, stunMs:1000 };
+export const ARENA_RANKS = [
+  {id:"bronze",name:"青銅",icon:"🥉",min:0,weekly:{gold:1000,diamond:2,seal:2}},
+  {id:"silver",name:"白銀",icon:"🥈",min:1100,weekly:{gold:2000,diamond:4,seal:4}},
+  {id:"gold",name:"黃金",icon:"🥇",min:1400,weekly:{gold:4000,diamond:8,seal:8}},
+  {id:"platinum",name:"白金",icon:"💠",min:1700,weekly:{gold:7000,diamond:14,seal:14}},
+  {id:"diamond",name:"鑽石",icon:"💎",min:1900,weekly:{gold:12000,diamond:24,seal:24}},
+  {id:"king",name:"蒼穹王者",icon:"👑",min:2100,weekly:{gold:20000,diamond:40,seal:40}},
+];
+export function arenaRankOf(rating=1000){
+  let cur = ARENA_RANKS[0], idx = 0;
+  ARENA_RANKS.forEach((r,i)=>{ if (rating >= r.min){ cur = r; idx = i; } });
+  const next = ARENA_RANKS[idx+1] || null;
+  return { ...cur, index:idx, next: next ? { ...next, need:next.min-rating } : null };
+}
+export const eloExpected = (a,b) => 1/(1+Math.pow(10,(b-a)/400));
+// Elo 增減：前 10 場定級 K=40，之後 K=32；同對手 1 小時內重複對戰遞減（防刷分），
+// NPC 補位場再打 5 折並封頂，避免靠 NPC 刷高段位。
+export function eloDelta(rating, oppRating, score, opts={}){
+  const k = (opts.matches||0) < 10 ? 40 : 32;
+  let d = k * (score - eloExpected(rating, oppRating));
+  const repeat = Math.max(0, opts.repeat||0);
+  if (repeat) d *= Math.max(0.35, 1 - repeat*0.18);
+  if (opts.npc) d = Math.max(-8, Math.min(12, d*0.5));
+  d = Math.round(d);
+  if (score === 1 && d < 1) d = 1;
+  if (score === 0 && d > -1) d = -1;
+  return d;
+}
+export function arenaWinnerByHp(a, b){
+  const pa = a.hp/a.maxHp, pb = b.hp/b.maxHp;
+  if (Math.abs(pa-pb) < 0.001) return null; // 平手
+  return pa > pb ? a : b;
+}
+const ARENA_CLASS = { knight:{hp:1.12,atk:0.95,def:1.1}, ranger:{hp:0.94,atk:1.0,def:0.92},
+  warlock:{hp:0.90,atk:1.06,def:0.88}, monarch:{hp:1.04,atk:0.94,def:1.02} };
+// 屬性壓制：等級以 60 封頂、裝備/詞綴貢獻封頂，總量再夾在區間內
+export function arenaStatsFor(src){
+  const cls = CLASSES[src.cls] ? src.cls : "knight";
+  const c = CLASSES[cls], m = ARENA_CLASS[cls];
+  const lv = Math.max(1, Math.min(60, src.level|0 || 1));
+  const gear = src.gear || {}; // {weapon,armor,accessory} 已壓縮前的裝備貢獻
+  const aff = src.affix || {};
+  const hp = Math.round(Math.max(900, Math.min(1700,
+    (850 + lv*10 + Math.min(180, aff.hp||0)) * m.hp)));
+  const atk = Math.round(Math.max(35, Math.min(145,
+    (c.atk + lv*2.2 + Math.min(55,(gear.weapon||0)+(gear.accessory||0)/2)
+      + Math.min(20, aff.atk||0)) * m.atk)));
+  const def = Math.round(Math.max(8, Math.min(65,
+    (c.def + lv*0.45 + Math.min(35, gear.armor||0) + Math.min(15, aff.def||0)) * m.def)));
+  return { hp, maxHp:hp, atk, def, crit:Math.min(0.25, 0.12 + Math.min(13, aff.crit||0)/100),
+    range:c.range, speed:c.speed, maxMp:c.mp + Math.min(60,lv)*9 };
+}
+export function arenaDamage(attacker, defender, mult, opts={}){
+  const kind = opts.kind || "single";
+  let mm = mult;
+  if (kind === "aoe") mm *= 0.78;                    // 範圍技 PvP 衰減
+  if (mm > 2.6) mm = 2.6 + (mm-2.6)*0.35;           // 大招倍率壓縮，防秒殺
+  const crit = opts.crit != null ? opts.crit
+    : Math.random() < (attacker.crit ?? 0.12);
+  const defMul = defender.buffKind === "def" && Date.now() < (defender.buffUntil||0) ? 1.3 : 1;
+  const dmg = Math.max(1, Math.floor(attacker.atk * mm * 0.72
+    * (100/(100 + defender.def*defMul*1.35))
+    * (0.88 + Math.random()*0.24) * (crit ? 1.45 : 1)));
+  return { dmg, crit };
+}
+const ARENA_NPC_NAMES = ["影刃・夜嵐","白銀騎士・洛恩","疾風・小滿","焰術士・紅蓮",
+  "蒼藍遊俠・澪","鐵壁・巴頓","星詠者・希爾","狂戰士・雷克斯","月影・朧","聖騎士・艾琳"];
 export const expNeed = lv => Math.floor(60 * Math.pow(lv, 1.9));
 const uid = () => crypto.randomUUID().slice(0, 8);
 const todayStr = () => new Date().toDateString();
@@ -607,7 +684,10 @@ function migrateChar(ch){
     seeds:{}, homeBuff:null, pets:[], petActive:null, petEggs:0,
     homeLikesGiven:{date:"",names:[]}, homeMsgsGiven:{date:"",count:0}, worldVer:2,
     event:{coins:0,totalEarned:0,progress:{},claimed:[],dailyDate:"",dailyProgress:{},
-      dailyClaimed:[],loginDate:"",exchanged:[],fireworks:0,fireworkCdAt:0} }; // passPremium 預留付費軌欄位（未開放付費）
+      dailyClaimed:[],loginDate:"",exchanged:[],fireworks:0,fireworkCdAt:0},
+    pvp:{rating:1000,wins:0,losses:0,draws:0,streak:0,bestStreak:0,season:"",
+      seasonWins:0,seasonLosses:0,weekKey:"",weekMatches:0,weeklyClaimed:false,
+      history:[],recent:{},lastResult:null} }; // passPremium 預留付費軌欄位（未開放付費）
   for (const [k,v] of Object.entries(defs)) if (ch[k] === undefined) ch[k] = v;
   ch.zone = Math.max(0, Math.min(ZONES.length-1, ch.zone|0));
   ch.inv = (Array.isArray(ch.inv) ? ch.inv : []).map(i => migrateItem(i, ch.level)).filter(Boolean);
@@ -699,6 +779,37 @@ function migrateChar(ch){
     .filter(id=>EVENT_SHOP.some(x=>x.id===id&&x.unique));
   ch.event.fireworks = Math.max(0, ch.event.fireworks|0);
   ch.event.fireworkCdAt = Math.max(0, +ch.event.fireworkCdAt || 0);
+  // PvP 競技場 migration（v3.0）：段位/戰績/賽季/每週結算欄位自動補齊
+  ch.pvp = ch.pvp && typeof ch.pvp === "object" ? ch.pvp : {};
+  { const pv = ch.pvp;
+    pv.rating = Math.max(0, Math.min(3000, Math.round(+pv.rating || 1000)));
+    for (const k of ["wins","losses","draws","streak","bestStreak","seasonWins","seasonLosses","weekMatches"])
+      pv[k] = Math.max(0, pv[k]|0);
+    if (typeof pv.season !== "string") pv.season = "";
+    if (typeof pv.weekKey !== "string") pv.weekKey = "";
+    pv.weeklyClaimed = !!pv.weeklyClaimed;
+    pv.history = (Array.isArray(pv.history) ? pv.history : []).slice(0,20)
+      .filter(h => h && typeof h === "object")
+      .map(h => ({ t:+h.t||0, opponent:String(h.opponent||"?").slice(0,24),
+        result:["win","lose","draw"].includes(h.result) ? h.result : "draw",
+        delta:Math.round(+h.delta||0), rating:Math.round(+h.rating||pv.rating),
+        reason:String(h.reason||"").slice(0,24), npc:!!h.npc }));
+    pv.recent = pv.recent && typeof pv.recent === "object" ? pv.recent : {};
+    for (const [k,v] of Object.entries(pv.recent))
+      if (!v || typeof v !== "object" || Date.now()-(+v.lastAt||0) > 86400000) delete pv.recent[k];
+      else pv.recent[k] = { count:Math.max(0,v.count|0), lastAt:+v.lastAt||0 };
+    if (pv.lastResult && typeof pv.lastResult !== "object") pv.lastResult = null;
+    // 賽季（台灣自然月）：換季積分向 1000 回歸一半（部分保留），賽季戰績歸零
+    const season = seasonKeyOf();
+    if (!pv.season) pv.season = season;
+    else if (pv.season !== season){
+      pv.rating = Math.round(1000 + (pv.rating-1000)*0.5);
+      pv.season = season; pv.seasonWins = 0; pv.seasonLosses = 0; pv.streak = 0;
+    }
+    // 每週結算（台灣週一）：新週重置本週場次與領取狀態
+    const wk = weekKeyOf();
+    if (pv.weekKey !== wk){ pv.weekKey = wk; pv.weekMatches = 0; pv.weeklyClaimed = false; }
+  }
   ch.skillCd = Array.isArray(ch.skillCd) && ch.skillCd.length === 4 ? ch.skillCd : [0,0,0,0];
   ch.buffUntil ??= 0; ch.buffKind ??= "";
   delete ch.s1Cd; delete ch.s2Cd;
@@ -983,6 +1094,443 @@ const parties = new Map();                       // partyId -> {leader, members:
 const partyOf = new Map();                       // username -> partyId
 const partyInvites = new Map();                  // target username -> {from, fromName, partyId}
 
+// ---------- PvP 競技場執行期（v3.0，伺服器權威）----------
+const arenaQueue = [];                 // [{username, joinedAt, rating}]
+const arenaMatches = new Map();        // id -> match
+let arenaSeq = 0;
+export const __arena = { queue:arenaQueue, matches:arenaMatches,
+  tick:now => arenaTick(now), finish:(m,w,r) => finishArena(m,w,r) };
+const arenaClientOf = username => [...clients].find(c => c.username === username);
+function arenaGearOf(ch){
+  return { weapon:gearBonus(ch,"weapon"), armor:gearBonus(ch,"armor"),
+    accessory:gearBonus(ch,"accessory") };
+}
+function makeArenaFighter(client, side){
+  const ch = client.char;
+  migrateChar(ch);
+  const st = arenaStatsFor({ cls:ch.cls, level:ch.level, gear:arenaGearOf(ch),
+    affix:{ atk:affixSum(ch,"atk"), def:affixSum(ch,"def"),
+      crit:affixSum(ch,"crit"), hp:affixSum(ch,"hp") } });
+  return { id:"p:"+ch.username, username:ch.username, name:ch.name, cls:ch.cls,
+    level:ch.level, rating:ch.pvp.rating, npc:false, client,
+    x:side===0?300:660, y:300, face:side===0?1:-1, moving:false,
+    hp:st.hp, maxHp:st.maxHp, mp:st.maxMp, maxMp:st.maxMp, atk:st.atk, def:st.def,
+    crit:st.crit, range:st.range, speed:st.speed, atkCd:0, skillCd:[0,0,0,0],
+    buffKind:"", buffUntil:0, stunUntil:0, flashUntil:0, potionsLeft:ARENA.potions,
+    weaponRar:ch.equipped.weapon?.rar || null, weaponPlus:ch.weaponPlus,
+    title:titleNameOf(ch), palette:ch.palette, paletteColor:paletteColorOf(ch) };
+}
+function makeArenaNpc(opponent){
+  const classes = Object.keys(CLASSES);
+  const cls = classes[Math.floor(Math.random()*classes.length)];
+  const level = Math.max(5, Math.min(60, opponent.level + Math.floor(Math.random()*7)-3));
+  const rating = Math.max(700, Math.min(2400,
+    opponent.rating + Math.floor(Math.random()*161)-80));
+  // NPC 裝備貢獻隨積分成長，但同樣吃屬性壓制上限
+  const gearV = Math.max(0, Math.min(50, (rating-800)/22));
+  const st = arenaStatsFor({ cls, level,
+    gear:{ weapon:gearV, armor:gearV*0.8, accessory:gearV*0.5 },
+    affix:{ atk:gearV*0.3, def:gearV*0.25, crit:gearV*0.15, hp:gearV*2.4 } });
+  const name = ARENA_NPC_NAMES[Math.floor(Math.random()*ARENA_NPC_NAMES.length)];
+  return { id:"npc:"+uid(), username:null, name, cls, level, rating, npc:true, client:null,
+    x:660, y:300, face:-1, moving:false, hp:st.hp, maxHp:st.maxHp,
+    mp:st.maxMp, maxMp:st.maxMp, atk:st.atk, def:st.def, crit:st.crit,
+    range:st.range, speed:st.speed, atkCd:0, skillCd:[0,0,0,0], buffKind:"",
+    buffUntil:0, stunUntil:0, flashUntil:0, potionsLeft:ARENA.potions,
+    weaponRar:rating>=1700?"purple":rating>=1300?"blue":"green", weaponPlus:0,
+    title:"競技場守衛", palette:"default", paletteColor:null,
+    aiAt:0, aiStrafe:Math.random()<0.5?1:-1 };
+}
+function arenaMatchOf(client){
+  if (!client) return null;
+  if (client.arenaId) return arenaMatches.get(client.arenaId) || null;
+  if (client.arenaSpectateId) return arenaMatches.get(client.arenaSpectateId) || null;
+  return null;
+}
+function arenaFighterOf(client){
+  const m = client?.arenaId ? arenaMatches.get(client.arenaId) : null;
+  return m ? m.fighters.find(f => f.username === client.username) || null : null;
+}
+function arenaAudience(m){
+  const out = [];
+  for (const f of m.fighters) if (f.client && clients.has(f.client)) out.push(f.client);
+  for (const u of m.spectators){ const c = arenaClientOf(u); if (c) out.push(c); }
+  return out;
+}
+function arenaSend(m, obj){ for (const c of arenaAudience(m)) sendTo(c, obj); }
+function arenaPubFighter(f){
+  return { id:f.id, name:f.name, cls:f.cls, level:f.level, npc:!!f.npc,
+    rating:f.rating, rank:arenaRankOf(f.rating).name, rankIcon:arenaRankOf(f.rating).icon,
+    hp:Math.max(0,Math.ceil(f.hp)), maxHp:f.maxHp, mp:Math.floor(f.mp), maxMp:f.maxMp,
+    x:Math.round(f.x), y:Math.round(f.y), face:f.face, moving:!!f.moving,
+    atk:f.atk, def:f.def, potionsLeft:f.potionsLeft, flashUntil:f.flashUntil||0,
+    stunUntil:f.stunUntil||0, weaponRar:f.weaponRar, weaponPlus:f.weaponPlus||0,
+    title:f.title||"", palette:f.palette, paletteColor:f.paletteColor,
+    gold:0, diamond:0, seal:0, potions:f.potionsLeft, scrolls:0, exp:0, expNeed:1,
+    zone:0, guildId:null, guildName:null, pet:null };
+}
+function arenaSummary(m, now=Date.now()){
+  if (!m) return null;
+  return { id:m.id, phase:m.phase, startedAt:m.startedAt, endsAt:m.endsAt,
+    countdownLeft:Math.max(0, Math.ceil((m.fightAt-now)/1000)),
+    leftSec:Math.max(0, Math.ceil((m.endsAt-now)/1000)),
+    fighters:m.fighters.map(arenaPubFighter), spectators:m.spectators.size,
+    winner:m.winnerName || null, reason:m.reason || null };
+}
+function arenaLeaderboard(){
+  const rows = Object.values(state.characters).map(ch => { migrateChar(ch);
+    return { name:ch.name, cls:ch.cls, level:ch.level, rating:ch.pvp.rating,
+      rank:arenaRankOf(ch.pvp.rating).name, rankIcon:arenaRankOf(ch.pvp.rating).icon,
+      wins:ch.pvp.wins, losses:ch.pvp.losses, draws:ch.pvp.draws,
+      streak:ch.pvp.streak, username:ch.username }; })
+    .sort((a,b)=>b.rating-a.rating || b.wins-a.wins);
+  return rows;
+}
+function arenaPayload(ch){
+  migrateChar(ch);
+  const client = arenaClientOf(ch.username);
+  const match = client ? arenaMatchOf(client) : null;
+  const q = arenaQueue.find(x => x.username === ch.username);
+  const board = arenaLeaderboard();
+  const myIdx = board.findIndex(r => r.username === ch.username);
+  const rank = arenaRankOf(ch.pvp.rating);
+  return { rating:ch.pvp.rating, rank:rank.name, rankIcon:rank.icon, rankId:rank.id,
+    nextRank:rank.next ? { name:rank.next.name, icon:rank.next.icon, need:rank.next.need } : null,
+    wins:ch.pvp.wins, losses:ch.pvp.losses, draws:ch.pvp.draws,
+    streak:ch.pvp.streak, bestStreak:ch.pvp.bestStreak, season:ch.pvp.season,
+    seasonWins:ch.pvp.seasonWins, seasonLosses:ch.pvp.seasonLosses,
+    weekMatches:ch.pvp.weekMatches,
+    weeklyReward:rank.weekly,
+    weeklyClaimable:ch.pvp.weekMatches>0 && !ch.pvp.weeklyClaimed,
+    weeklyClaimed:ch.pvp.weeklyClaimed,
+    queued:!!q, queueWaitSec:q ? Math.floor((Date.now()-q.joinedAt)/1000) : 0,
+    queueSize:arenaQueue.length,
+    inMatch:!!(client?.arenaId), spectating:!!(client?.arenaSpectateId),
+    match:arenaSummary(match),
+    activeMatches:[...arenaMatches.values()].filter(m=>m.phase!=="finished")
+      .map(m=>({ id:m.id, phase:m.phase,
+        fighters:m.fighters.map(f=>({ name:f.name, cls:f.cls, level:f.level,
+          rating:f.rating, rank:arenaRankOf(f.rating).name, npc:!!f.npc,
+          hp:Math.max(0,Math.ceil(f.hp)), maxHp:f.maxHp })),
+        spectators:m.spectators.size,
+        leftSec:Math.max(0,Math.ceil((m.endsAt-Date.now())/1000)) })),
+    leaderboard:board.slice(0,50).map(({username,...r})=>r),
+    myRank:myIdx>=0 ? myIdx+1 : null,
+    history:ch.pvp.history.slice(0,10), lastResult:ch.pvp.lastResult,
+    rules:{ durationSec:ARENA.durationMs/1000, potions:ARENA.potions, minLevel:ARENA.minLevel,
+      npcAfterSec:ARENA.queueNpcMs/1000 } };
+}
+function startArenaMatch(clientA, clientB){ // clientB=null 表示 NPC 補位
+  const now = Date.now();
+  const fa = makeArenaFighter(clientA, 0);
+  const fb = clientB ? makeArenaFighter(clientB, 1) : makeArenaNpc(fa);
+  const m = { id:"arena"+(++arenaSeq), fighters:[fa,fb], spectators:new Set(),
+    phase:"countdown", startedAt:now, fightAt:now+ARENA.countdownMs,
+    endsAt:now+ARENA.countdownMs+ARENA.durationMs, finished:false,
+    winnerName:null, reason:null, log:[] };
+  arenaMatches.set(m.id, m);
+  for (const f of m.fighters){
+    if (!f.client) continue;
+    const ch = f.client.char;
+    f.client.arenaReturn = { zone:ch.zone, x:ch.x, y:ch.y, hp:ch.hp, mp:ch.mp };
+    f.client.arenaId = m.id; f.client.arenaSpectateId = null;
+    f.client.scope = "arena"; f.client.move = { dx:0, dy:0 };
+    ch.x = f.x; ch.y = f.y; ch.hp = f.hp; ch.mp = f.mp; ch.skillCd = [0,0,0,0];
+    eventTo(f.client, "arena",
+      `🏟️ 競技場對戰開始！對手【${f===fa?fb.name:fa.name}】${arenaRankOf(f===fa?fb.rating:fa.rating).icon}${arenaRankOf(f===fa?fb.rating:fa.rating).name} ${f===fa?fb.rating:fa.rating} 分，3 秒後開打（限時 3 分鐘、藥水限 ${ARENA.potions} 瓶）`,
+      { matchId:m.id });
+  }
+  broadcast({ type:"event", kind:"arena-announce",
+    text:`🏟️ 競技場開打：【${fa.name}】${arenaRankOf(fa.rating).icon}${fa.rating} vs 【${fb.name}】${arenaRankOf(fb.rating).icon}${fb.rating}（競技面板可觀戰）` });
+  save();
+  return m;
+}
+function tryArenaMatchmaking(now=Date.now()){
+  // 依積分接近配對：等待越久可接受差距越大（250 起、每秒 +40，上限 900）
+  for (let i=0;i<arenaQueue.length;i++){
+    const a = arenaQueue[i], ca = arenaClientOf(a.username);
+    if (!ca){ arenaQueue.splice(i,1); i--; continue; }
+    let best = -1, bestDiff = 1e9;
+    for (let j=0;j<arenaQueue.length;j++){
+      if (j===i) continue;
+      const b = arenaQueue[j];
+      if (!arenaClientOf(b.username)) continue;
+      const diff = Math.abs(a.rating-b.rating);
+      const allow = Math.min(900, 250 + Math.floor((now-a.joinedAt)/1000)*40
+        + Math.floor((now-b.joinedAt)/1000)*40);
+      if (diff <= allow && diff < bestDiff){ best = j; bestDiff = diff; }
+    }
+    if (best >= 0){
+      const b = arenaQueue[best];
+      const cb = arenaClientOf(b.username);
+      arenaQueue.splice(Math.max(i,best),1); arenaQueue.splice(Math.min(i,best),1);
+      startArenaMatch(ca, cb);
+      return true;
+    }
+  }
+  // 逾時 NPC 補位，確保隨時可打
+  for (let i=0;i<arenaQueue.length;i++){
+    const a = arenaQueue[i];
+    if (now - a.joinedAt >= ARENA.queueNpcMs){
+      const ca = arenaClientOf(a.username);
+      arenaQueue.splice(i,1);
+      if (ca) startArenaMatch(ca, null);
+      return true;
+    }
+  }
+  return false;
+}
+function arenaRewardFor(rankIdx, outcome, streak){
+  if (outcome === "win") return { gold:600+rankIdx*500+Math.min(1000,Math.max(0,streak-1)*200),
+    diamond:2+rankIdx*2, seal:2+rankIdx*2 };
+  if (outcome === "draw") return { gold:300+rankIdx*200, diamond:1, seal:1 };
+  return { gold:150+rankIdx*80, diamond:0, seal:1 };
+}
+function finishArena(m, winner, reason){
+  if (!m || m.finished) return;
+  m.finished = true; m.phase = "finished"; m.reason = reason;
+  m.winnerName = winner ? winner.name : null;
+  const [fa, fb] = m.fighters;
+  const now = Date.now();
+  const results = new Map();
+  for (const f of m.fighters){
+    if (f.npc || !f.client) continue;
+    const ch = f.client.char, opp = f===fa ? fb : fa;
+    migrateChar(ch);
+    const outcome = !winner ? "draw" : winner===f ? "win" : "lose";
+    const score = outcome==="win" ? 1 : outcome==="draw" ? 0.5 : 0;
+    const matches = ch.pvp.wins + ch.pvp.losses + ch.pvp.draws;
+    const oppKey = opp.npc ? "npc" : opp.username;
+    const recent = ch.pvp.recent[oppKey];
+    const repeat = recent && now-recent.lastAt < 3600000 ? recent.count : 0;
+    const before = ch.pvp.rating;
+    const delta = eloDelta(before, opp.rating, score,
+      { matches, repeat, npc:opp.npc });
+    ch.pvp.rating = Math.max(0, Math.min(3000, before+delta));
+    if (outcome==="win"){ ch.pvp.wins++; ch.pvp.seasonWins++;
+      ch.pvp.streak++; ch.pvp.bestStreak = Math.max(ch.pvp.bestStreak, ch.pvp.streak); }
+    else if (outcome==="lose"){ ch.pvp.losses++; ch.pvp.seasonLosses++; ch.pvp.streak = 0; }
+    else ch.pvp.streak = 0;
+    if (outcome==="draw") ch.pvp.draws++;
+    ch.pvp.weekMatches++;
+    ch.pvp.recent[oppKey] = { count:repeat+1, lastAt:now };
+    const rank = arenaRankOf(ch.pvp.rating);
+    const reward = arenaRewardFor(rank.index, outcome, ch.pvp.streak);
+    grantReward(ch, reward);
+    const result = { t:now, opponent:opp.name, opponentCls:opp.cls,
+      opponentRating:opp.rating, npc:!!opp.npc, outcome, reason,
+      delta, ratingBefore:before, rating:ch.pvp.rating,
+      rank:rank.name, rankIcon:rank.icon, reward, streak:ch.pvp.streak,
+      hpPct:Math.round(f.hp/f.maxHp*100), oppHpPct:Math.round(opp.hp/opp.maxHp*100) };
+    ch.pvp.lastResult = result;
+    ch.pvp.history.unshift({ t:now, opponent:opp.name, result:outcome==="win"?"win":outcome==="lose"?"lose":"draw",
+      delta, rating:ch.pvp.rating, reason, npc:!!opp.npc });
+    ch.pvp.history = ch.pvp.history.slice(0,20);
+    results.set(f.username, result);
+  }
+  const text = winner
+    ? `🏆 競技場【${winner.name}】獲勝！（${reason}）${fa.name} ${Math.ceil(fa.hp)}/${fa.maxHp} vs ${fb.name} ${Math.ceil(fb.hp)}/${fb.maxHp}`
+    : `🤝 競技場平手（${reason}）${fa.name} ${Math.ceil(fa.hp)}/${fa.maxHp} vs ${fb.name} ${Math.ceil(fb.hp)}/${fb.maxHp}`;
+  for (const c of arenaAudience(m)){
+    const r = results.get(c.username);
+    sendTo(c, { type:"event", kind:"arena-result", text:text + (r
+      ? `｜積分 ${r.delta>=0?"+":""}${r.delta} → ${r.rating}（${r.rankIcon}${r.rank}）獎勵 ${r.reward.gold}金${r.reward.diamond?`/${r.reward.diamond}鑽`:""}/${r.reward.seal}印章${r.streak>=2?`｜${r.streak} 連勝🔥`:""}`
+      : ""), result:r || null, matchId:m.id });
+  }
+  broadcast({ type:"event", kind:"arena-announce", text });
+  // 還原參賽者與觀眾位置/狀態（血魔回復至進場前，不扣死亡懲罰）
+  for (const f of m.fighters){
+    if (!f.client) continue;
+    const ret = f.client.arenaReturn || { x:WORLD.SAFE.x, y:WORLD.SAFE.y };
+    f.client.scope = null; f.client.arenaId = null; f.client.arenaReturn = null;
+    f.client.move = { dx:0, dy:0 };
+    f.client.char.x = ret.x; f.client.char.y = ret.y;
+    if (ret.zone != null) f.client.char.zone = ret.zone;
+    f.client.char.hp = Math.max(1, ret.hp ?? f.client.char.hp);
+    f.client.char.mp = ret.mp ?? f.client.char.mp;
+  }
+  for (const u of [...m.spectators]){
+    const c = arenaClientOf(u);
+    if (c && c.arenaSpectateId === m.id){
+      const ret = c.arenaReturn || { x:WORLD.SAFE.x, y:WORLD.SAFE.y };
+      c.scope = null; c.arenaSpectateId = null; c.arenaReturn = null;
+      c.char.x = ret.x; c.char.y = ret.y;
+      if (ret.zone != null) c.char.zone = ret.zone;
+    }
+  }
+  arenaMatches.delete(m.id);
+  save();
+}
+function arenaDealDamage(m, attacker, defender, mult, label, opts={}){
+  if (m.finished || m.phase !== "fighting") return;
+  const { dmg, crit } = arenaDamage(attacker, defender, mult, opts);
+  defender.hp = Math.max(0, defender.hp-dmg);
+  defender.flashUntil = Date.now()+140;
+  if (opts.stun) defender.stunUntil = Date.now()+ARENA.stunMs;
+  arenaSend(m, { type:"event", kind:"arena-damage", targetId:defender.id,
+    x:Math.round(defender.x), y:Math.round(defender.y), dmg, crit,
+    attacker:attacker.name,
+    text:`🏟️ ${attacker.name} ${label} ${defender.name} -${dmg}${crit?"（暴擊）":""}${opts.stun?" 💫暈眩1秒":""}` });
+  if (defender.client) defender.client.char.hp = defender.hp;
+  if (defender.hp <= 0) finishArena(m, attacker, "擊倒");
+}
+function arenaAttack(client){
+  const m = client.arenaId ? arenaMatches.get(client.arenaId) : null;
+  const f = arenaFighterOf(client);
+  if (!m || !f || m.phase !== "fighting" || f.atkCd > 0) return;
+  if (Date.now() < f.stunUntil) return eventTo(client,"arena","💫 暈眩中，無法行動");
+  const opp = m.fighters.find(x => x !== f);
+  if (Math.hypot(opp.x-f.x, opp.y-f.y) > f.range + 40)
+    return eventTo(client,"arena","目標太遠，靠近對手再攻擊");
+  f.atkCd = 0.9; f.face = opp.x >= f.x ? 1 : -1;
+  arenaDealDamage(m, f, opp, 1, "普攻");
+}
+function arenaCast(client, idx){
+  const m = client.arenaId ? arenaMatches.get(client.arenaId) : null;
+  const f = arenaFighterOf(client);
+  if (!m || !f || m.phase !== "fighting") return;
+  if (Date.now() < f.stunUntil) return eventTo(client,"arena","💫 暈眩中，無法施放技能");
+  const sk = CLASSES[f.cls].skills[idx]; if (!sk) return;
+  const [name, kind, mult, cost, cd] = sk;
+  if (f.skillCd[idx] > 0)
+    return eventTo(client,"arena",`⏳ ${name} 冷卻中 ${f.skillCd[idx].toFixed(0)} 秒（競技場冷卻 +25%）`);
+  if (f.mp < cost) return eventTo(client,"arena",`🔵 MP 不足，${name} 需 ${cost}`);
+  const opp = m.fighters.find(x => x !== f);
+  const pvpCd = Math.ceil(cd * ARENA.skillCdMul);
+  if (kind === "buff"){
+    f.mp -= cost; f.skillCd[idx] = pvpCd;
+    if (f.cls === "ranger"){ f.buffKind = "speed"; f.buffUntil = Date.now()+5000; }
+    else { f.buffKind = "def"; f.buffUntil = Date.now()+6000; }
+    client.char.mp = f.mp; client.char.skillCd = [...f.skillCd];
+    return arenaSend(m, { type:"event", kind:"arena",
+      text:`✨ ${f.name} 施放 ${name}（競技場效果調整）` });
+  }
+  if (kind === "heal"){
+    f.mp -= cost; f.skillCd[idx] = pvpCd;
+    const heal = Math.floor(f.maxHp*0.20); // 競技場回復 35%→20%
+    f.hp = Math.min(f.maxHp, f.hp+heal);
+    client.char.hp = f.hp; client.char.mp = f.mp; client.char.skillCd = [...f.skillCd];
+    return arenaSend(m, { type:"event", kind:"arena-heal", x:Math.round(f.x),
+      y:Math.round(f.y), dmg:-heal, text:`💛 ${f.name} ${name} 回復 ${heal} HP` });
+  }
+  const range = kind === "aoe" ? 230 : f.range + 60;
+  if (Math.hypot(opp.x-f.x, opp.y-f.y) > range)
+    return eventTo(client,"arena","目標太遠");
+  f.mp -= cost; f.skillCd[idx] = pvpCd; f.face = opp.x >= f.x ? 1 : -1;
+  client.char.mp = f.mp; client.char.skillCd = [...f.skillCd];
+  arenaDealDamage(m, f, opp, mult, "✨"+name,
+    { kind, stun:f.cls==="knight" && idx===0 });
+}
+function arenaPotion(client){
+  const m = client.arenaId ? arenaMatches.get(client.arenaId) : null;
+  const f = arenaFighterOf(client);
+  if (!m || !f) return false;
+  if (m.phase !== "fighting") return eventTo(client,"arena","🏟️ 倒數中，開打後才能喝藥水"), true;
+  if (f.potionsLeft <= 0)
+    return eventTo(client,"arena",`🧪 競技場藥水已用完（每場限 ${ARENA.potions} 瓶，不消耗背包藥水）`), true;
+  if (f.hp >= f.maxHp) return eventTo(client,"arena","HP 已滿"), true;
+  f.potionsLeft--;
+  const heal = Math.floor(f.maxHp*ARENA.potionHealPct);
+  f.hp = Math.min(f.maxHp, f.hp+heal);
+  client.char.hp = f.hp;
+  arenaSend(m, { type:"event", kind:"arena-heal", x:Math.round(f.x), y:Math.round(f.y),
+    dmg:-heal, text:`🧪 ${f.name} 使用競技藥水 +${heal} HP（剩 ${f.potionsLeft} 瓶）` });
+  return true;
+}
+function arenaNpcStep(m, npc, opp, dt, now){
+  if (now < npc.stunUntil) { npc.moving = false; return; }
+  const d = Math.hypot(opp.x-npc.x, opp.y-npc.y);
+  const want = npc.range > 100 ? npc.range*0.72 : npc.range*0.82;
+  npc.moving = false;
+  if (d > want || (npc.range > 100 && d < 105)){
+    const dir = d > want ? 1 : -1;
+    const strafe = Math.sin(now/900 + npc.aiStrafe) * 0.35;
+    let dx = (opp.x-npc.x)/(d||1)*dir - (opp.y-npc.y)/(d||1)*strafe;
+    let dy = (opp.y-npc.y)/(d||1)*dir + (opp.x-npc.x)/(d||1)*strafe;
+    const n = Math.hypot(dx,dy) || 1;
+    npc.x = Math.max(70, Math.min(890, npc.x + dx/n*npc.speed*0.92*dt));
+    npc.y = Math.max(90, Math.min(510, npc.y + dy/n*npc.speed*0.92*dt));
+    npc.face = opp.x >= npc.x ? 1 : -1; npc.moving = true;
+  }
+  if (npc.hp < npc.maxHp*0.35 && npc.potionsLeft > 0 && now >= npc.aiAt){
+    npc.potionsLeft--; npc.aiAt = now+2500;
+    const heal = Math.floor(npc.maxHp*ARENA.potionHealPct);
+    npc.hp = Math.min(npc.maxHp, npc.hp+heal);
+    arenaSend(m, { type:"event", kind:"arena-heal", x:Math.round(npc.x),
+      y:Math.round(npc.y), dmg:-heal,
+      text:`🧪 ${npc.name} 使用競技藥水 +${heal} HP（剩 ${npc.potionsLeft} 瓶）` });
+    return;
+  }
+  if (now < npc.aiAt) return;
+  // 技能優先：大招/控制/範圍在距離內且 MP 足夠時施放（同樣吃 PvP 調整）
+  const skills = CLASSES[npc.cls].skills;
+  for (const idx of [3,0,1,2]){
+    const [name,kind,mult,cost,cd] = skills[idx];
+    if (npc.skillCd[idx] > 0 || npc.mp < cost) continue;
+    if (kind === "buff"){
+      if (npc.hp > npc.maxHp*0.75 && idx !== 2) continue;
+      npc.mp -= cost; npc.skillCd[idx] = Math.ceil(cd*ARENA.skillCdMul);
+      npc.buffKind = npc.cls==="ranger" ? "speed" : "def";
+      npc.buffUntil = now + (npc.cls==="ranger" ? 5000 : 6000);
+      npc.aiAt = now+700;
+      arenaSend(m, { type:"event", kind:"arena", text:`✨ ${npc.name} 施放 ${name}` });
+      return;
+    }
+    if (kind === "heal"){
+      if (npc.hp > npc.maxHp*0.55) continue;
+      npc.mp -= cost; npc.skillCd[idx] = Math.ceil(cd*ARENA.skillCdMul);
+      const heal = Math.floor(npc.maxHp*0.20);
+      npc.hp = Math.min(npc.maxHp, npc.hp+heal); npc.aiAt = now+700;
+      arenaSend(m, { type:"event", kind:"arena-heal", x:Math.round(npc.x),
+        y:Math.round(npc.y), dmg:-heal, text:`💛 ${npc.name} ${name} 回復 ${heal} HP` });
+      return;
+    }
+    const range = kind === "aoe" ? 230 : npc.range+60;
+    if (d > range) continue;
+    if (idx === 3 && opp.hp > opp.maxHp*0.72 && Math.random() < 0.55) continue; // 大招留斬殺
+    npc.mp -= cost; npc.skillCd[idx] = Math.ceil(cd*ARENA.skillCdMul);
+    npc.aiAt = now+650; npc.face = opp.x >= npc.x ? 1 : -1;
+    arenaDealDamage(m, npc, opp, mult, "✨"+name,
+      { kind, stun:npc.cls==="knight" && idx===0 });
+    return;
+  }
+  if (d <= npc.range+40 && npc.atkCd <= 0){
+    npc.atkCd = 0.95; npc.aiAt = now+420; npc.face = opp.x >= npc.x ? 1 : -1;
+    arenaDealDamage(m, npc, opp, 1, "普攻");
+  }
+}
+function arenaTick(now=Date.now()){
+  tryArenaMatchmaking(now);
+  for (const m of [...arenaMatches.values()]){
+    if (m.finished) continue;
+    if (m.phase === "countdown" && now >= m.fightAt){
+      m.phase = "fighting";
+      arenaSend(m, { type:"event", kind:"arena", text:"⚔️ 開打！" });
+    }
+    if (m.phase === "fighting" && now >= m.endsAt){
+      const w = arenaWinnerByHp(m.fighters[0], m.fighters[1]);
+      finishArena(m, w, w ? "時間到，血量%較高" : "時間到，血量%相同");
+      continue;
+    }
+    for (const f of m.fighters){
+      f.atkCd -= 0.1;
+      f.skillCd = f.skillCd.map(v => v-0.1);
+      f.mp = Math.min(f.maxMp, f.mp + 0.45);
+      if (f.client){
+        f.x = f.client.char.x; f.y = f.client.char.y;
+        f.client.char.hp = f.hp; f.client.char.mp = f.mp;
+        f.client.char.skillCd = [...f.skillCd];
+        f.moving = !!(f.client.move.dx || f.client.move.dy);
+        if (f.moving) f.face = f.client.move.dx >= 0 ? 1 : -1;
+      }
+    }
+    if (m.phase === "fighting"){
+      const npc = m.fighters.find(f => f.npc);
+      if (npc) arenaNpcStep(m, npc, m.fighters.find(f => f !== npc), 0.1, now);
+    }
+  }
+}
+
 function newMonster(t, zone, boss=false, region="training"){
   const pos = boss ? { ...WORLD.BOSS } : spawnPoint(region);
   return { id:"m"+(++monSeq), name:boss?"★"+t[0]+"王":t[0], level:t[1]+(boss?3:0),
@@ -1017,12 +1565,16 @@ for (let i=0;i<ZONES.length;i++) spawnZone(i);
 function scopeOf(client){ return client.scope || ("zone:"+client.char.zone); }
 // 同場識別：副本以實例區分（不同隊伍/單人實例互不干擾），其餘同 scope
 function scopeKey(client){
-  return scopeOf(client) === "dungeon" ? "dungeon:"+(client.dungeonId||"none") : scopeOf(client);
+  if (scopeOf(client) === "dungeon") return "dungeon:"+(client.dungeonId||"none");
+  if (scopeOf(client) === "arena")
+    return "arena:"+((client.arenaId||client.arenaSpectateId)||"none");
+  return scopeOf(client);
 }
 function monstersOf(client){
   const s = scopeOf(client);
   if (s === "dungeon") return dungeons.get(client.dungeonId)?.monsters || [];
   if (s === "siege") return siege?.monsters || [];
+  if (s === "arena") return [];
   return fieldMonsters[client.char.zone];
 }
 const dungeonOf = client => client.dungeonId ? dungeons.get(client.dungeonId) : null;
@@ -1246,6 +1798,7 @@ function dealDamage(client, m, mult, label, stun=false){
   if (m.hp <= 0) killMonster(client, m);
 }
 function playerAttack(client, targetId){
+  if (scopeOf(client) === "arena") return arenaAttack(client);
   const ch = client.char, c = CLASSES[ch.cls];
   if (ch.atkCd > 0) return;
   const m = monstersOf(client).find(x => x.id === targetId);
@@ -1255,6 +1808,7 @@ function playerAttack(client, targetId){
   dealDamage(client, m, 1, "普攻");
 }
 function castSkill(client, idx, targetId){
+  if (scopeOf(client) === "arena") return arenaCast(client, idx);
   const ch = client.char, c = CLASSES[ch.cls];
   const sk = c.skills[idx]; if (!sk) return;
   const [name, kind, mult, cost, cd] = sk;
@@ -1295,21 +1849,31 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
   const dt = 0.1, now = Date.now();
   if (now - lastEconAt > 3600*1000){ lastEconAt = now; takeEconSnapshot(); save(); }
   eventTick();
+  arenaTick(now);
   for (const client of clients){
     const ch = client.char, c = CLASSES[ch.cls];
     ch.atkCd -= dt;
     ch.skillCd = ch.skillCd.map(v => v - dt);
     ch.mp = Math.min(maxMp(ch), ch.mp + dt*4.5);
-    const { dx, dy } = client.move, n = Math.hypot(dx, dy);
+    let { dx, dy } = client.move;
+    const arenaM = scopeOf(client)==="arena" ? arenaMatchOf(client) : null;
+    if (client.arenaSpectateId || (arenaM && arenaM.phase !== "fighting")){ dx = 0; dy = 0; }
+    const n = Math.hypot(dx, dy);
     if (n > 0){
       const weight = ch.inv.reduce((a,i)=>a+(i.weight||2),0), cap = 60+ch.level*4;
-      const speed = c.speed * (weight>cap?0.45:1) * (ch.buffKind==="speed"&&now<ch.buffUntil?1.4:1);
-      const small = scopeOf(client)==="dungeon" || scopeOf(client)==="siege";
+      const fighter = arenaM ? arenaFighterOf(client) : null;
+      const speed = (fighter ? fighter.speed : c.speed)
+        * (!fighter && weight>cap?0.45:1)
+        * ((fighter ? fighter.buffKind==="speed"&&now<fighter.buffUntil
+                     : ch.buffKind==="speed"&&now<ch.buffUntil) ? (fighter?1.3:1.4) : 1);
+      const small = scopeOf(client)==="dungeon" || scopeOf(client)==="siege" || scopeOf(client)==="arena";
       ch.x = Math.max(24, Math.min((small?WORLD.SW:WORLD.W)-24, ch.x + dx/n * speed * dt));
       ch.y = Math.max(24, Math.min((small?WORLD.SH:WORLD.H)-24, ch.y + dy/n * speed * dt));
     }
-    const fb = foodBuffOf(ch);
-    ch.hp = Math.min(maxHp(ch), ch.hp + dt*1.2 + (fb && fb.kind === "regen" ? maxHp(ch)*fb.pct/100*dt : 0));
+    if (scopeOf(client) !== "arena"){ // 競技場血魔由 fighter 狀態權威同步，不吃食物回復
+      const fb = foodBuffOf(ch);
+      ch.hp = Math.min(maxHp(ch), ch.hp + dt*1.2 + (fb && fb.kind === "regen" ? maxHp(ch)*fb.pct/100*dt : 0));
+    }
   }
   // 攻城流程
   if (siege){
@@ -1384,10 +1948,17 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
   for (const client of clients){
     const s = scopeOf(client);
     const here = [...clients].filter(c => scopeKey(c) === scopeKey(client));
+    const arenaM2 = s==="arena" ? arenaMatchOf(client) : null;
     sendTo(client, { type:"state", scope:s, zone:client.char.zone,
       zoneName: s==="dungeon" ? (DUNGEONS[dungeonOf(client)?.kind]?.name || "副本")
-        : s==="siege" ? "城邦攻城戰" : ZONES[client.char.zone].name,
-      players: here.map(c => pubChar(c.char)),
+        : s==="siege" ? "城邦攻城戰" : s==="arena" ? "🏟️ 競技場" : ZONES[client.char.zone].name,
+      players: arenaM2 ? arenaM2.fighters.map(arenaPubFighter)
+        : here.map(c => pubChar(c.char)),
+      arena: arenaSummary(arenaM2),
+      arenaQueue: arenaQueue.some(q=>q.username===client.username)
+        ? { size:arenaQueue.length,
+            waitSec:Math.floor((now-arenaQueue.find(q=>q.username===client.username).joinedAt)/1000) }
+        : null,
       monsters: monstersOf(client).map(m => ({ id:m.id, name:m.name, level:m.level, icon:m.icon,
         boss:!!m.boss, worldBoss:!!m.worldBoss, tower:!!m.tower, region:m.region||null,
         temper:m.temper||"aggro", state:m.state||"patrol", face:m.face||1, moving:!!m.moving,
@@ -1559,6 +2130,7 @@ function mePayload(ch){
       palettes:PALETTES.map(p=>({id:p.id,name:p.name,color:p.color,cost:p.cost,event:!!p.event,
         owned:ch.palettes.includes(p.id)})) },
     life: lifePayload(ch), home: homePayload(ch), pet: petPayload(ch), event: eventPayload(ch),
+    arena: arenaPayload(ch),
     enhanceRate: ch.weaponPlus<6 ? 1 : Math.max(0.35, 0.9-(ch.weaponPlus-6)*0.15),
     enhanceCost: 100 + ch.weaponPlus*80, version:VERSION };
 }
@@ -1894,8 +2466,10 @@ export function createServer(){
       const cfg = DUNGEONS[body.dungeon] || DUNGEONS.temple;
       const client = clientOf(user);
       if (!client) return json(res, 409, { error:"請先進入世界（WebSocket 連線）再進副本" });
-      if (scopeOf(client)==="dungeon" || scopeOf(client)==="siege")
-        return json(res, 400, { error:"已在副本/攻城中" });
+      if (scopeOf(client)==="dungeon" || scopeOf(client)==="siege" || scopeOf(client)==="arena")
+        return json(res, 400, { error:"已在副本/攻城/競技場中" });
+      if (arenaQueue.some(q=>q.username===user))
+        return json(res, 400, { error:"競技場匹配中，先取消匹配再進副本" });
       const pid = partyOf.get(user), party = pid && parties.get(pid);
       // 隊伍已有實例：同副本隊員加入同一實例（曾是成員者免費重進，不重扣次數）
       const existing = pid ? [...dungeons.values()].find(d => d.partyId === pid) : null;
@@ -2139,7 +2713,8 @@ export function createServer(){
     if (url.pathname === "/api/rankings")
       return json(res, 200, { rankings: Object.values(state.characters)
         .sort((a,b) => b.level-a.level || b.kills-a.kills).slice(0,50)
-        .map(c => ({ name:c.name, cls:c.cls, level:c.level, kills:c.kills })) });
+        .map(c => { migrateChar(c); return { name:c.name, cls:c.cls, level:c.level, kills:c.kills,
+          pvpRating:c.pvp.rating, pvpRank:arenaRankOf(c.pvp.rating).name }; }) });
 
 
 
@@ -2541,6 +3116,99 @@ export function createServer(){
         text:`🎆 煙火綻放！同地圖玩家都看得到（剩 ${ch.event.fireworks} 發）` });
     }
 
+
+    // ----- PvP 競技場（v3.0）：匹配/投降/觀戰/每週結算，伺服器權威 -----
+    if (url.pathname === "/api/arena" && req.method === "GET"){
+      if (need()) return;
+      return json(res, 200, { ok:true, arena:arenaPayload(ch) });
+    }
+    if (url.pathname === "/api/arena/queue" && req.method === "POST"){
+      if (need()) return;
+      const client = clientOf(user);
+      if (!client) return json(res, 409, { error:"請先進入世界（WebSocket 連線）再匹配競技場" });
+      if (ch.level < ARENA.minLevel)
+        return json(res, 400, { error:`競技場需 Lv.${ARENA.minLevel} 以上（目前 Lv.${ch.level}）` });
+      if (client.arenaId || client.arenaSpectateId)
+        return json(res, 400, { error:"已在競技場對戰/觀戰中" });
+      if (scopeOf(client) === "dungeon" || scopeOf(client) === "siege")
+        return json(res, 400, { error:"副本/攻城中不能匹配競技場" });
+      if (arenaQueue.some(q => q.username === user))
+        return json(res, 400, { error:"已在匹配佇列中" });
+      arenaQueue.push({ username:user, joinedAt:Date.now(), rating:ch.pvp.rating });
+      tryArenaMatchmaking();
+      save();
+      return ok({ queued:!client.arenaId, inMatch:!!client.arenaId,
+        text:client.arenaId ? "🏟️ 匹配成功，進入競技場！"
+          : `🏟️ 匹配中…依積分接近配對，${ARENA.queueNpcMs/1000} 秒無對手將由 NPC 守衛補位` });
+    }
+    if (url.pathname === "/api/arena/cancel" && req.method === "POST"){
+      if (need()) return;
+      const i = arenaQueue.findIndex(q => q.username === user);
+      if (i < 0) return json(res, 400, { error:"不在匹配佇列中" });
+      arenaQueue.splice(i,1); save();
+      return ok({ text:"🏟️ 已取消競技場匹配" });
+    }
+    if (url.pathname === "/api/arena/surrender" && req.method === "POST"){
+      if (need()) return;
+      const client = clientOf(user);
+      const m = client?.arenaId ? arenaMatches.get(client.arenaId) : null;
+      const f = client ? arenaFighterOf(client) : null;
+      if (!m || !f) return json(res, 400, { error:"不在競技場對戰中" });
+      const opp = m.fighters.find(x => x !== f);
+      finishArena(m, opp, `${f.name} 投降`);
+      return ok({ text:"🏳️ 你已投降，積分結算完成" });
+    }
+    if (url.pathname === "/api/arena/spectate" && req.method === "POST"){
+      if (need()) return;
+      const client = clientOf(user);
+      if (!client) return json(res, 409, { error:"請先進入世界再觀戰" });
+      if (client.arenaId) return json(res, 400, { error:"對戰中不能觀戰其他場次" });
+      if (scopeOf(client) === "dungeon" || scopeOf(client) === "siege")
+        return json(res, 400, { error:"副本/攻城中不能觀戰" });
+      const m = arenaMatches.get(String(body.matchId||""));
+      if (!m || m.finished) return json(res, 404, { error:"該對戰不存在或已結束" });
+      if (client.arenaSpectateId === m.id) return ok({ text:"👀 觀戰中" });
+      if (client.arenaSpectateId){
+        const old = arenaMatches.get(client.arenaSpectateId);
+        old?.spectators.delete(user);
+      } else {
+        client.arenaReturn = { zone:ch.zone, x:ch.x, y:ch.y, hp:ch.hp, mp:ch.mp };
+      }
+      const qi = arenaQueue.findIndex(q => q.username === user);
+      if (qi >= 0) arenaQueue.splice(qi,1);
+      client.arenaSpectateId = m.id; client.scope = "arena";
+      client.move = { dx:0, dy:0 };
+      ch.x = 480; ch.y = 520;
+      m.spectators.add(user);
+      arenaSend(m, { type:"event", kind:"arena",
+        text:`👀 ${ch.name} 進入觀眾席（目前 ${m.spectators.size} 人觀戰）` });
+      return ok({ text:`👀 觀戰【${m.fighters[0].name}】vs【${m.fighters[1].name}】（唯讀，競技面板可離開）` });
+    }
+    if (url.pathname === "/api/arena/leave-spectate" && req.method === "POST"){
+      if (need()) return;
+      const client = clientOf(user);
+      if (!client?.arenaSpectateId) return json(res, 400, { error:"不在觀戰中" });
+      const m = arenaMatches.get(client.arenaSpectateId);
+      m?.spectators.delete(user);
+      const ret = client.arenaReturn || { x:WORLD.SAFE.x, y:WORLD.SAFE.y };
+      client.scope = null; client.arenaSpectateId = null; client.arenaReturn = null;
+      ch.x = ret.x; ch.y = ret.y; if (ret.zone != null) ch.zone = ret.zone;
+      return ok({ text:"👀 已離開觀眾席" });
+    }
+    if (url.pathname === "/api/arena/weekly/claim" && req.method === "POST"){
+      if (need()) return;
+      migrateChar(ch);
+      if (ch.pvp.weekMatches <= 0)
+        return json(res, 400, { error:"本週尚未打競技場，打滿 1 場即可依段位領每週結算獎勵" });
+      if (ch.pvp.weeklyClaimed)
+        return json(res, 400, { error:"本週競技場結算獎勵已領取，下週一（台灣時間）重置" });
+      const rank = arenaRankOf(ch.pvp.rating);
+      ch.pvp.weeklyClaimed = true;
+      grantReward(ch, rank.weekly); save();
+      return ok({ reward:rank.weekly,
+        text:`🏟️ 每週結算（${rank.icon}${rank.name} ${ch.pvp.rating} 分）：+${rank.weekly.gold} 金、+${rank.weekly.diamond} 鑽、+${rank.weekly.seal} 印章` });
+    }
+
     // ----- GM 後台 API（全部需 X-Admin-Token；未設 ADMIN_TOKEN 時停用）-----
     if (url.pathname === "/api/admin/status")
       return json(res, 200, { enabled:adminEnabled(), version:VERSION });
@@ -2742,6 +3410,19 @@ export function createServer(){
     broadcast({ type:"event", kind:"join", text:`👋 ${ch.name} 進入世界` });
     let closed = false;
     const onClose = () => { if (closed) return; closed = true;
+      // 競技場：排隊中移除；對戰中斷線判負；觀戰中離席（先結算再刪 client）
+      { const qi = arenaQueue.findIndex(q => q.username === username);
+        if (qi >= 0) arenaQueue.splice(qi,1);
+        if (client.arenaSpectateId){
+          arenaMatches.get(client.arenaSpectateId)?.spectators.delete(username);
+          client.arenaSpectateId = null; client.scope = null;
+        }
+        if (client.arenaId){
+          const m = arenaMatches.get(client.arenaId);
+          const f = m?.fighters.find(x => x.username === username);
+          const opp = m?.fighters.find(x => x !== f);
+          if (m && f && opp) finishArena(m, opp, `${ch.name} 斷線判負`);
+        } }
       clients.delete(client);
       if (client.dungeonId){ const d = dungeons.get(client.dungeonId);
         client.scope = null; client.dungeonId = null;
@@ -2762,21 +3443,25 @@ export function createServer(){
       }
       else if (msg.type === "zone"){
         const zi = Math.max(0, Math.min(ZONES.length-1, +msg.zone||0));
-        if (scopeOf(client).startsWith("zone:")){
+        if (scopeOf(client) === "arena") eventTo(client,"arena","🏟️ 競技場中不能切換地圖（投降或打完再離開）");
+        else if (scopeOf(client).startsWith("zone:")){
           ch.zone = zi; ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y; spawnZone(zi);
           eventTo(client,"zone",`🗺️ 前往 ${ZONES[zi].name}（${ZONES[zi].lv}）${ch.level<ZONES[zi].rec?" ⚠️ 等級低於建議":""}`);
           save();
         }
       }
       else if (msg.type === "potion"){
-        if (ch.potions > 0 && ch.hp < maxHp(ch)){
+        if (scopeOf(client) === "arena" && client.arenaId) arenaPotion(client);
+        else if (scopeOf(client) === "arena") eventTo(client,"arena","👀 觀戰中不能使用藥水");
+        else if (ch.potions > 0 && ch.hp < maxHp(ch)){
           ch.potions--;
           ch.hp = Math.min(maxHp(ch), ch.hp + Math.floor(maxHp(ch)*0.45));
           eventTo(client,"potion",`🧪 使用藥水，剩 ${ch.potions} 瓶`); save();
         }
       }
       else if (msg.type === "teleport"){
-        if (scopeOf(client).startsWith("zone:") && ch.scrolls > 0){
+        if (scopeOf(client) === "arena") eventTo(client,"arena","🏟️ 競技場中禁用瞬移卷");
+        else if (scopeOf(client).startsWith("zone:") && ch.scrolls > 0){
           ch.scrolls--; ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y;
           ch.hp = Math.min(maxHp(ch), ch.hp+50);
           eventTo(client,"teleport","🌀 瞬間移動回村莊安全區"); save();

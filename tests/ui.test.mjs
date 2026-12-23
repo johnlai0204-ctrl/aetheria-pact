@@ -12,9 +12,9 @@ const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const game = readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/server.mjs", import.meta.url), "utf8");
 
-test("v2.9.1 version everywhere and ui.js loaded before game logic", () => {
-  assert.match(server, /export const VERSION = "2\.9\.1"/);
-  assert.match(index, /v2\.9\.1/); assert.match(online, /v2\.9\.1/);
+test("v3.0 version everywhere and ui.js loaded before game logic", () => {
+  assert.match(server, /export const VERSION = "3\.0"/);
+  assert.match(index, /v3\.0/); assert.match(online, /v3\.0/);
   assert.ok(index.indexOf("src/ui.js") < index.indexOf("src/game.js"));
   assert.ok(online.indexOf("src/ui.js") < online.indexOf("const $="));
   assert.match(server, /"\/src\/ui\.js":"src\/ui\.js"/); // 伺服器託管 ui.js
@@ -22,7 +22,7 @@ test("v2.9.1 version everywhere and ui.js loaded before game logic", () => {
 
 test("menu IA v2.9.1: category rail buttons, one drawer at a time, no resident panels", () => {
   for (const cat of ["battle", "char", "bag", "quest", "social", "life",
-                     "home", "pet", "event", "settings"])
+                     "home", "pet", "event", "arena", "settings"])
     assert.ok(ui.includes(`["${cat}"`), `cat ${cat}`);
   assert.match(ui, /id = "cat-rail"/);
   assert.match(ui, /id = "drawer-backdrop"/);
@@ -42,7 +42,7 @@ test("menu IA v2.9.1: category rail buttons, one drawer at a time, no resident p
   assert.ok(!ui.includes('id = "side-tabs"'), "side-tabs must not be created");
   assert.match(css, /#tabbar,#quickbar,#side-tabs,\.group-head\{display:none!important\}/);
   // 卡片分類歸屬：家園/寵物/活動/設定各自獨立分類
-  assert.match(ui, /CAT_BY_ID = \{ life:"life", home:"home", pet:"pet", event:"event"/);
+  assert.match(ui, /CAT_BY_ID = \{ life:"life", home:"home", pet:"pet", event:"event", arena:"arena"/);
   assert.match(ui, /settingsCard\.dataset\.cat = "settings"/);
 });
 

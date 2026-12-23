@@ -1,4 +1,4 @@
-/* 蒼穹盟約 v2.9.1 — 分類小按鈕列＋抽屜面板（單機/多人共用）
+/* 蒼穹盟約 v3.0 — 分類小按鈕列＋抽屜面板（單機/多人共用）
    v2.9.1：功能列表不再常駐擋畫面——右緣小圖示按鈕點開單一分類抽屜，
    可收合/自動淡化；面板懶渲染（只渲染開啟分類）、長列表分段、紅點節流。
    選單資訊架構（功能分組＋桌面側欄分頁＋快捷列＋紅點統一）、
@@ -30,10 +30,11 @@
   var CATS = [
     ["battle","⚔️","戰鬥"],["char","👤","角色"],["bag","🎒","背包"],
     ["quest","📜","任務"],["social","🩸","社交"],["life","🌿","生活"],
-    ["home","🏡","家園"],["pet","🐾","寵物"],["event","🎆","活動"],["settings","⚙️","設定"]
+    ["home","🏡","家園"],["pet","🐾","寵物"],["event","🎆","活動"],
+    ["arena","🏟️","競技"],["settings","⚙️","設定"]
   ];
   var CAT_TAB = { battle:"battle", char:"char", bag:"bag", quest:"quest",
-    social:"social", life:"more", home:"more", pet:"more", event:"quest", settings:"more" };
+    social:"social", life:"more", home:"more", pet:"more", event:"quest", arena:"social", settings:"more" };
   var CAT_TITLE = {};
   CATS.forEach(function(c){ CAT_TITLE[c[0]] = c[1] + " " + c[2]; });
 
@@ -78,7 +79,7 @@
   if (aside) aside.appendChild(settingsCard);
 
   /* ---------- v2.9.1 卡片分類歸屬（抽屜一次只顯示一個分類） ---------- */
-  var CAT_BY_ID = { life:"life", home:"home", pet:"pet", event:"event",
+  var CAT_BY_ID = { life:"life", home:"home", pet:"pet", event:"event", arena:"arena",
     rank:"social", log:"social" };
   if (aside) aside.querySelectorAll(".card").forEach(function(card){
     if (card.dataset.cat) return;
@@ -87,7 +88,8 @@
       if (!found && card.querySelector("#" + id)) found = CAT_BY_ID[id]; });
     if (!found){
       var h = (card.querySelector("h2") || {}).textContent || "";
-      if (/節慶|活動|跨年/.test(h)) found = "event";
+      if (/競技場|PvP/.test(h)) found = "arena";
+      else if (/節慶|活動|跨年/.test(h)) found = "event";
       else if (/家園/.test(h)) found = "home";
       else if (/寵物/.test(h)) found = "pet";
       else if (/生活/.test(h)) found = "life";
@@ -319,7 +321,7 @@
 
   /* ---------- 紅點（小按鈕上；遊戲邏輯以 setBadgeCounts 餵入，節流更新） ---------- */
   var LS_HOME_SEEN = "aetheria-home-msg-seen";
-  var badgeCounts = null; // {quest,event,home,social}
+  var badgeCounts = null; // {quest,event,home,social,arena}
   var lastBadgeSig = "";
   function homeMsgCount(){
     var el = $("home"); if (!el) return 0;
@@ -339,10 +341,11 @@
   }
   function setBadgeCounts(counts){ badgeCounts = counts || null; syncBadges(); }
   function syncBadges(){
-    var questN, eventN, homeNew, socialN;
+    var questN, eventN, homeNew, socialN, arenaN;
     if (badgeCounts){
       questN = badgeCounts.quest || 0; eventN = badgeCounts.event || 0;
       socialN = badgeCounts.social || 0;
+      arenaN = badgeCounts.arena || 0;
       var seen0 = 0;
       try { seen0 = parseInt(localStorage.getItem(LS_HOME_SEEN) || "0", 10) || 0; } catch(e){}
       homeNew = badgeCounts.home != null
@@ -357,16 +360,18 @@
       homeNew = Math.max(0, homeMsgCount() - seen);
       var party = $("party");
       socialN = party && /邀請你組隊/.test(party.textContent) ? 1 : 0;
+      arenaN = 0;
     }
     if (openCatState === "home" && homeNew){ markHomeSeen(); homeNew = 0; }
-    var sig = [questN, eventN, homeNew, socialN].join("|");
+    var sig = [questN, eventN, homeNew, socialN, arenaN].join("|");
     if (sig === lastBadgeSig) return; // 未變不碰 DOM
     lastBadgeSig = sig;
     setBadge("quest", questN);
     setBadge("event", eventN);
     setBadge("home", homeNew);
     setBadge("social", socialN);
-    var total = questN + eventN + homeNew + socialN;
+    setBadge("arena", arenaN);
+    var total = questN + eventN + homeNew + socialN + arenaN;
     var rb = $("rail-badge");
     if (rb){ rb.hidden = !total; rb.textContent = total > 9 ? "9+" : (total || ""); }
     var menuBtn = $("immersive-menu");
@@ -573,7 +578,7 @@
     ["🧭 移動", "手機左下搖桿、電腦 WASD／方向鍵移動；點地面走過去，點小地圖開大地圖再點目標自動走路。"],
     ["⚔️ 攻擊與技能", "點怪物鎖定攻擊，空白鍵普攻、1–4 技能；⚠紅名是主動攻擊怪，靠近會追你，小心！"],
     ["🧪 藥水與快捷", "E 或右下藥水鈕喝水回復；🤖 自動狩獵會自動索敵（範圍與喝水門檻可在 ⚙️ 設定調整）。"],
-    ["🧭 分類按鈕", "右邊一排小按鈕：點哪個開哪個分類（角色/背包/任務/社交/生活/家園/寵物/活動/設定），再點一次或點畫面就關閉；最上方 › 可收合整排。紅點＝有獎勵可領或新留言。"]
+    ["🧭 分類按鈕", "右邊一排小按鈕：點哪個開哪個分類（角色/背包/任務/社交/生活/家園/寵物/活動/競技/設定），再點一次或點畫面就關閉；最上方 › 可收合整排。紅點＝有獎勵可領或新留言。"]
   ];
   var tutorial = document.createElement("div");
   tutorial.id = "tutorial"; tutorial.hidden = true;

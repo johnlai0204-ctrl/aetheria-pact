@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v2.9.1</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v3.0</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.9.1（分類按鈕抽屜＋蒼穹跨年祭）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.0（PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -25,6 +25,8 @@
     <div class="nameplate" id="nameplate">尚未登入</div>
     <canvas id="minimap" width="160" height="100"></canvas>
     <div id="lowhp"></div>
+    <div id="arena-hud" hidden></div>
+    <div id="arena-result" hidden></div>
     <div id="joy"><div id="joy-knob"></div></div>
     <div class="fab-col">
       <button class="fab" id="fab-auto" aria-label="自動狩獵">🤖</button>
@@ -114,6 +116,7 @@
     <button id="btn-siege-quit">撤退</button>
     <button id="btn-tax">領取城邦稅收</button></div>
 
+  <div class="card" data-group="social"><h2>🏟️ PvP 競技場（1v1 段位戰）</h2><div id="arena">登入後顯示段位、匹配與排行榜</div></div>
   <div class="card" data-group="more"><h2>🎣 生活系統（釣魚／採集／烹飪）</h2><div id="life">—</div></div>
   <div class="card" data-group="more"><h2>🏡 家園（家具／種植／拜訪）</h2><div id="home">—</div></div>
   <div class="card" data-group="more"><h2>🐾 寵物（孵化／餵食／跟隨）</h2><div id="pet">—</div></div>
@@ -130,7 +133,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v2.9.1（節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v3.0（PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -145,6 +148,7 @@ let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:
 let heroFace=1, heroAtkAt=0;
 let lifeNodes=[], fishing=null; // 生活系統：節點（伺服器同步）/ 釣魚小遊戲狀態
 let eventInfo=null; // v2.9 節慶活動狀態（伺服器同步，村莊佈置/倒數）
+let arenaInfo=null, arenaQueueInfo=null; // v3.0 競技場對戰/匹配狀態（伺服器同步）
 let homeSelFurn=null, homeVisit=null, homeVisitName="", homeMsgText="", petRename={};
 const petPos=new Map(); // 寵物跟隨位置（每位玩家一隻，落後主人身後）
 const Iso=Art.Iso; let cam=null, lastRegionId="", regionToast=null; // v2.6 大世界鏡頭跟隨
@@ -173,7 +177,7 @@ const MAINQUESTS=[["初入試煉平原","擊敗任意怪物 5 隻",5,"kills"],["
   ["花園巡禮","在雲端花園擊敗怪物 30 隻",30,"cloudKills"],
   ["星空溫泉鄉","通關副本「星空溫泉鄉」1 次",1,"onsenClears"]];
 const GUARDIANS=[["小火龍","🦎",3],["水精靈","🧚",3],["風妖精","🦋",6],["石巨人","🗿",6],["暗影貓","🐈‍⬛",12],["蒼穹龍","🐲",25]];
-const ACHIEVEMENTS=[["k100","百人斬"],["k500","千錘百鍊"],["lv20","嶄露頭角"],["siege1","攻城先鋒"],["card6","收藏家"],["wb1","屠龍者"],["cloud50","雲端漫步者"],["onsen3","溫泉達人"]];
+const ACHIEVEMENTS=[["k100","百人斬"],["k500","千錘百鍊"],["lv20","嶄露頭角"],["siege1","攻城先鋒"],["card6","收藏家"],["wb1","屠龍者"],["cloud50","雲端漫步者"],["onsen3","溫泉達人"],["arena10","競技新星"],["arenaGold","黃金鬥士"]];
 $("server").value=localStorage.getItem("aetheria-server")||
   (location.protocol.startsWith("http")?location.origin:"http://localhost:8080");
 $("user").value=localStorage.getItem("aetheria-user")||"";
@@ -219,10 +223,20 @@ const nearestMonster=()=>{const my=myPlayer(); if(!my||!monsters.length)return n
   return near.reduce((a,b)=>score(b)<score(a)?b:a);};
 const lockedMonster=()=>monsters.find(m=>m.id===lockedId)||nearestMonster();
 function send(o){ if(ws&&ws.readyState===1)ws.send(JSON.stringify(o)); }
-function attack(){ const m=lockedMonster(); if(!m)return; lockedId=m.id;
+const arenaOpponent=()=>scope==="arena"&&arenaInfo
+  ? arenaInfo.fighters.find(f=>!me||f.name!==me.name)||null : null;
+function attack(){
+  if(scope==="arena"){ const opp=arenaOpponent(); if(!opp)return;
+    heroAtkAt=Date.now(); const my=myPlayer(); if(my)heroFace=opp.x>=my.x?1:-1;
+    send({type:"attack",targetId:opp.id}); return; }
+  const m=lockedMonster(); if(!m)return; lockedId=m.id;
   heroAtkAt=Date.now(); const my=myPlayer(); if(my)heroFace=m.x>=my.x?1:-1;
   send({type:"attack",targetId:m.id}); }
-function cast(idx){ const m=lockedMonster();
+function cast(idx){
+  if(scope==="arena"){ const opp=arenaOpponent();
+    heroAtkAt=Date.now(); AU.SFX.skill(me?me.cls:"knight",idx);
+    send({type:"skill",idx,targetId:opp?opp.id:""}); return; }
+  const m=lockedMonster();
   heroAtkAt=Date.now(); AU.SFX.skill(me?me.cls:"knight",idx);
   const aoeIdx={knight:[1],ranger:[1],warlock:[1,3],monarch:[2]}[me?me.cls:"knight"]||[];
   if(aoeIdx.includes(idx)){ const my=myPlayer();
@@ -246,8 +260,9 @@ function connectWs(){
   ws=new WebSocket(base.replace(/^http/,"ws")+"/ws?token="+token);
   ws.onmessage=e=>{ const m=JSON.parse(e.data);
     if(m.type==="state"){players=m.players;monsters=m.monsters;scope=m.scope;zoneIdx=m.zone;
-      siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;lifeNodes=m.lifeNodes||[];eventInfo=m.event||eventInfo;updateLifeFab();
-      AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"?"siege":scope==="dungeon"?"dungeon":null,
+      siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;lifeNodes=m.lifeNodes||[];eventInfo=m.event||eventInfo;
+      arenaInfo=m.arena||null;arenaQueueInfo=m.arenaQueue||null;updateLifeFab();updateArenaHud();
+      AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"||scope==="arena"?"siege":scope==="dungeon"?"dungeon":null,
         !!(wbInfo.active&&monsters.some(x=>x.worldBoss)),dungeonInfo?dungeonInfo.kind:null));
       {const ht="已連線 · "+m.zoneName; if($("hud").textContent!==ht)$("hud").textContent=ht;} renderBars();}
     else if(m.type==="chat")log(`💬 ${m.from}：${m.text}`);
@@ -298,6 +313,16 @@ function onEvent(m){
   if(m.kind==="countdown"){ const my=myPlayer();
     if(my)floater(my.x,my.y-120,"🎆 倒數 "+m.seconds,"#f4c95d",34);
     AU.SFX.quest(); }
+  if(m.kind==="arena-damage"&&m.x!=null){
+    floater(m.x,m.y-40,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?26:18);
+    slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#f87171"});
+    if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
+      if(m.crit){Feel.hitStop(70);if(UI.settings.shake)shakeUntil=Date.now()+260;}}
+    else AU.SFX.hurt();
+  }
+  if(m.kind==="arena-heal"&&m.x!=null){floater(m.x,m.y-44,"+"+Math.abs(m.dmg),"#7fc86e",17);SFX.potion();}
+  if(m.kind==="arena-result"){ showArenaResult(m.result); AU.SFX.victory(); refreshMe(); }
+  if(m.kind==="arena"||m.kind==="arena-announce")refreshMe();
   if(m.kind==="festival"||m.kind==="event")refreshMe();
   if(m.kind==="death")SFX.death();
   if(m.kind==="boss")SFX.boss();
@@ -306,10 +331,12 @@ function onEvent(m){
 let barsSig="";
 function renderBars(){
   const p=myPlayer(); if(!p)return;
-  const sig=[p.title,p.name,p.level,p.gold,p.diamond,p.seal,p.potions,
+  const sig=[scope,p.title,p.name,p.level,p.gold,p.diamond,p.seal,p.potions,p.rating,p.potionsLeft,
     p.hp,p.maxHp,p.mp,p.maxMp,p.exp,p.expNeed].join("|");
   if(sig!==barsSig){ barsSig=sig; // v2.9.1：狀態同步 10Hz，未變不碰 DOM
-    $("nameplate").textContent=`${p.title?"【"+p.title+"】":""}${p.name}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`;
+    $("nameplate").textContent=scope==="arena"
+      ?`${p.rankIcon||"🏟️"} ${p.name}（${CLSNAME[p.cls]}）Lv.${p.level}　${p.rating} 分 ${p.rank||""}　🧪x${p.potionsLeft}`
+      :`${p.title?"【"+p.title+"】":""}${p.name}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`;
     $("hpbar").style.width=(100*p.hp/p.maxHp)+"%"; $("hptext").textContent=`HP ${p.hp} / ${p.maxHp}`;
     $("mpbar").style.width=(100*p.mp/p.maxMp)+"%"; $("mptext").textContent=`MP ${p.mp} / ${p.maxMp}`;
     $("expbar").style.width=(100*p.exp/p.expNeed)+"%"; $("exptext").textContent=`EXP ${p.exp} / ${p.expNeed}`;
@@ -363,7 +390,8 @@ function renderPanels(){
       badge.textContent=questClaim+eventClaim||"";}
     if(UI)UI.setBadgeCounts({quest:questClaim,event:eventClaim,
       home:meData.home&&meData.home.messages?meData.home.messages.length:null,
-      social:meData.partyInvite?1:0});
+      social:meData.partyInvite?1:0,
+      arena:meData.arena&&meData.arena.weeklyClaimable?1:0});
   }
   if(open==="char")$("me").innerHTML=`${esc(me.name)}（${CLSNAME[me.cls]}）Lv.${me.level}｜${ZONES[me.zone].name}<br>`+
     `攻擊 ${meData.atk}｜防禦 ${meData.def}｜擊殺 ${me.kills}<br>`+
@@ -473,6 +501,7 @@ function renderPanels(){
     const ap=meData.pet&&meData.pet.pets.find(x=>x.id===meData.pet.activeId);
     if(ap)buffs.push({icon:ap.icon,text:ap.name+" Lv."+ap.lv,label:"寵物跟隨加成"});
     UI.setBuffs(buffs); }
+  if(open==="arena")renderArena();
   if(open==="event")renderEvent();
   if(open==="life")renderLife();
   if(open==="home")renderHome();
@@ -480,6 +509,106 @@ function renderPanels(){
   renderSkillbar();
 }
 
+
+/* ===== v3.0 PvP 競技場 UI：HUD / 結算 / 面板 ===== */
+let arenaHudSig="";
+function updateArenaHud(){
+  const el=$("arena-hud"); if(!el)return;
+  if(scope!=="arena"||!arenaInfo){ if(!el.hidden)el.hidden=true; arenaHudSig=""; return; }
+  const [a,b]=arenaInfo.fighters;
+  const mine=me?arenaInfo.fighters.find(f=>f.name===me.name):null;
+  const left=mine||a, right=mine?(arenaInfo.fighters.find(f=>f!==mine)||b):b;
+  const timer=arenaInfo.phase==="countdown"
+    ? "⏳ "+arenaInfo.countdownLeft
+    : Math.floor(arenaInfo.leftSec/60)+":"+String(arenaInfo.leftSec%60).padStart(2,"0");
+  const sig=[arenaInfo.id,arenaInfo.phase,timer,left.hp,right.hp,left.potionsLeft,
+    arenaInfo.spectators].join("|");
+  if(sig===arenaHudSig&&!el.hidden)return; arenaHudSig=sig;
+  const side=(f,cls)=>`<div class="ah-side ${cls}">
+    <div class="ah-name">${f.rankIcon} ${esc(f.name)}（${CLSNAME[f.cls]||f.cls} Lv.${f.level}）${f.npc?" 🤖":""}</div>
+    <div class="ah-bar"><div class="ah-fill" style="width:${Math.max(0,100*f.hp/f.maxHp)}%"></div></div>
+    <div class="ah-sub">${f.hp}/${f.maxHp}｜${f.rating} 分 ${esc(f.rank)}｜🧪x${f.potionsLeft}</div></div>`;
+  el.innerHTML=`<div class="ah-top"><span>🏟️ 競技場${mine?"":" 👀觀戰"}</span>
+    <span class="ah-timer">${timer}</span><span>👀 ${arenaInfo.spectators}</span></div>
+    <div class="ah-bars">${side(left,"left")}<div class="ah-vs">VS</div>${side(right,"right")}</div>
+    <div class="ah-sub">${arenaInfo.phase==="countdown"?"準備開打…屬性已壓制、藥水限 2 瓶、寵物/食物增益失效"
+      :"擊倒或時間到血量%高者勝｜技能冷卻 +25%、控制 1 秒｜投降在🏟️競技面板"}</div>`;
+  el.hidden=false;
+}
+function showArenaResult(r){
+  const el=$("arena-result"); if(!el)return;
+  if(!r){ el.innerHTML=`<div class="ar-card"><div class="ar-title">🏆 對戰結束</div>
+    <button id="arena-result-close">關閉</button></div>`; }
+  else{
+    const title=r.outcome==="win"?"🏆 勝利！":r.outcome==="draw"?"🤝 平手":"💀 敗北";
+    el.innerHTML=`<div class="ar-card"><div class="ar-title">${title}</div>
+      <div class="ar-line">對手【${esc(r.opponent)}】（${CLSNAME[r.opponentCls]||""} ${r.opponentRating} 分${r.npc?"・NPC 守衛":""}）</div>
+      <div class="ar-line">${esc(r.reason)}｜我方血量 ${r.hpPct}% vs 對方 ${r.oppHpPct}%</div>
+      <div class="ar-delta" style="color:${r.delta>=0?"#3f9c4e":"#c0392b"}">
+        積分 ${r.delta>=0?"+":""}${r.delta} → ${r.rating}（${r.rankIcon} ${esc(r.rank)}）</div>
+      <div class="ar-line">獎勵：💰${r.reward.gold}${r.reward.diamond?` 💎${r.reward.diamond}`:""} 🔖${r.reward.seal}
+        ${r.streak>=2?`｜🔥 ${r.streak} 連勝`:""}</div>
+      <button id="arena-result-close">確認</button>
+      <button id="arena-result-again">🏟️ 再來一場</button></div>`;
+  }
+  el.hidden=false;
+  const close=$("arena-result-close");
+  if(close)close.onclick=()=>{el.hidden=true;};
+  const again=$("arena-result-again");
+  if(again)again.onclick=async()=>{el.hidden=true;await act("/api/arena/queue",{});};
+  setTimeout(()=>{el.hidden=true;},15000);
+}
+function renderArena(){
+  const el=$("arena"); if(!el||!me||!meData||!meData.arena)return;
+  const A=meData.arena;
+  const queued=A.queued||!!arenaQueueInfo;
+  const waitSec=arenaQueueInfo?arenaQueueInfo.waitSec:A.queueWaitSec;
+  el.innerHTML=
+    `<div class="arena-rank">${A.rankIcon} ${esc(A.rank)}｜積分 <b>${A.rating}</b>`+
+    (A.nextRank?`（距 ${A.nextRank.icon}${esc(A.nextRank.name)} 還差 ${A.nextRank.need} 分）`:"（最高段位）")+
+    (A.myRank?`｜全服第 ${A.myRank} 名`:"")+`</div>`+
+    `戰績：${A.wins} 勝 ${A.losses} 敗 ${A.draws} 和｜目前連勝 ${A.streak}🔥（最佳 ${A.bestStreak}）<br>`+
+    `賽季 ${esc(A.season)}：${A.seasonWins} 勝 ${A.seasonLosses} 敗（每月重置，積分向 1000 回歸一半）<br>`+
+    (A.inMatch?`<b>🏟️ 對戰進行中</b> <button data-arena="surrender">🏳️ 投降</button><br>`
+      :A.spectating?`<b>👀 觀戰中（唯讀）</b> <button data-arena="leave-spectate">離開觀眾席</button><br>`
+      :queued?`<b>⏳ 匹配中…已等待 ${waitSec} 秒</b>（佇列 ${A.queueSize} 人，8 秒無對手 NPC 補位） `+
+        `<button data-arena="cancel">取消匹配</button><br>`
+      :`<button data-arena="queue">🏟️ 開始匹配（Lv.${A.rules.minLevel}+，1v1 段位戰）</button><br>`)+
+    `每週結算獎勵（${A.rankIcon}${esc(A.rank)}）：💰${A.weeklyReward.gold} 💎${A.weeklyReward.diamond} 🔖${A.weeklyReward.seal}`+
+    (A.weeklyClaimable?` <button data-arena="weekly">🎁 領取本週獎勵</button>`
+      :A.weeklyClaimed?`（本週已領，下週一重置）`
+      :`（本週打滿 1 場可領，目前 ${A.weekMatches} 場）`)+`<br>`+
+    `<b>進行中對戰（可觀戰）</b>：`+(A.activeMatches.length
+      ?A.activeMatches.map(m=>`<br>${m.fighters.map(f=>
+          `${esc(f.name)}（${CLSNAME[f.cls]||f.cls} ${f.rating}分 ${f.hp}/${f.maxHp}）`).join(" vs ")}`+
+          `｜剩 ${m.leftSec} 秒｜👀${m.spectators}`+
+          (A.inMatch||A.spectating?"":` <button data-spectate="${m.id}">👀 觀戰</button>`)).join("")
+      :"（目前沒有對戰）")+`<br>`+
+    `<b>🏆 競技排行榜 TOP 50</b>`+(A.leaderboard.length
+      ?`<table class="arena-board"><tr><th>#</th><th>角色</th><th>段位</th><th>積分</th><th>勝/敗</th><th>連勝</th></tr>`+
+        A.leaderboard.map((r,i)=>`<tr class="${me&&r.name===me.name?"arena-me":""}">
+          <td>${i+1}</td><td>${esc(r.name)}（${CLSNAME[r.cls]||r.cls} Lv.${r.level}）</td>
+          <td>${r.rankIcon}${esc(r.rank)}</td><td>${r.rating}</td>
+          <td>${r.wins}/${r.losses}</td><td>${r.streak}🔥</td></tr>`).join("")+`</table>`
+      :"（尚無紀錄）")+
+    `<b>最近對戰</b>：`+(A.history.length
+      ?A.history.map(h=>`<br>${h.result==="win"?"🏆勝":h.result==="lose"?"💀敗":"🤝和"} vs ${esc(h.opponent)}${h.npc?"（NPC）":""}｜積分 ${h.delta>=0?"+":""}${h.delta} → ${h.rating}｜${esc(h.reason)}`).join("")
+      :"（還沒打過，來一場吧）")+
+    `<br><small>規則：3 分鐘限時，擊倒或時間到血量%高者勝（相同平手）；依積分接近匹配，8 秒無對手由 NPC 守衛補位（NPC 場積分折半封頂）。`+
+    `平衡：競技場屬性壓制封頂（裝備/等級差距壓縮）、寵物/食物/家園/血盟/收藏增益失效、技能冷卻 +25%、暈眩 1 秒、回復技 20%、藥水限 2 瓶（不耗背包）、禁用瞬移。`+
+    `防刷：同對手 1 小時內重複對戰積分遞減；投降/斷線判負；勝負與積分全由伺服器判定。段位：🥉青銅 0／🥈白銀 1100／🥇黃金 1400／💠白金 1700／💎鑽石 1900／👑蒼穹王者 2100。</small>`;
+  el.querySelectorAll("[data-arena]").forEach(b=>b.onclick=async()=>{
+    const a=b.dataset.arena;
+    if(a==="surrender"&&!confirm("確定投降？將判負並扣積分。"))return;
+    const d=await act("/api/arena/"+(a==="weekly"?"weekly/claim":a),{});
+    if(a==="queue"&&d&&!d.inMatch&&UI&&!UI.isOpen("arena"))UI.toggleCat("arena");
+  });
+  el.querySelectorAll("[data-spectate]").forEach(b=>b.onclick=async()=>{
+    await act("/api/arena/spectate",{matchId:b.dataset.spectate});
+    if(UI)UI.closeDrawer();
+  });
+}
+setInterval(()=>{ if(UI&&UI.isOpen("arena")&&meData&&meData.arena&&(meData.arena.queued||arenaQueueInfo))refreshMe(); },2000);
 function fmtEventLeft(ms){
   if(ms<=0)return "已結束";
   const s=Math.floor(ms/1000), d=Math.floor(s/86400), h=Math.floor(s%86400/3600),
@@ -848,18 +977,23 @@ cv.addEventListener("pointerdown",e=>{
   // 怪物以螢幕座標命中（精靈身體在地面投影點上方）；地面點擊用逆投影
   const m=monsters.find(m=>{const p=Iso.project(m.x,m.y,cam);
     return Math.hypot(p.x-sx,(p.y-26)-sy)<50;});
+  if(scope==="arena"){ const opp=arenaOpponent();
+    if(opp){ const op=Iso.project(opp.x,opp.y,cam);
+      if(Math.hypot(op.x-sx,(op.y-26)-sy)<56){moveTarget=null;attack();return;} }
+    const w=Iso.unproject(sx,sy,cam);
+    moveTarget=Iso.clampWorld(w.x,w.y,true); return; }
   if(m){lockedId=m.id;moveTarget={x:m.x,y:m.y};attack();}
   else{const w=Iso.unproject(sx,sy,cam);
-    moveTarget=Iso.clampWorld(w.x,w.y,scope==="dungeon"||scope==="siege");}
+    moveTarget=Iso.clampWorld(w.x,w.y,scope==="dungeon"||scope==="siege"||scope==="arena");}
 });
 document.addEventListener("aetheria:mapgo",e=>{ // v2.8 大地圖點擊自動走路
-  moveTarget=Iso.clampWorld(e.detail.x,e.detail.y,scope==="dungeon"||scope==="siege");
+  moveTarget=Iso.clampWorld(e.detail.x,e.detail.y,scope==="dungeon"||scope==="siege"||scope==="arena");
   const rg=Iso.regionAt(moveTarget.x,moveTarget.y);
   log(`🧭 自動前往${scope.startsWith("zone:")?rg.icon+rg.name:"目標點"}（手動移動可取消）`);});
 $("minimap").addEventListener("pointerdown",e=>{ // 點擊小地圖開大地圖（ui.js 攔截）
   const r=e.currentTarget.getBoundingClientRect();
   const mx=(e.clientX-r.left)*160/r.width, my=(e.clientY-r.top)*100/r.height;
-  moveTarget=Iso.minimapToWorld(mx,my,scope==="dungeon"||scope==="siege");
+  moveTarget=Iso.minimapToWorld(mx,my,scope==="dungeon"||scope==="siege"||scope==="arena");
   const rg=Iso.regionAt(moveTarget.x,moveTarget.y);
   log(`🧭 自動前往${scope.startsWith("zone:")?rg.icon+rg.name:"目標點"}（手動移動可取消）`);});
 const joy=$("joy"),knob=$("joy-knob");let joyId=null;
@@ -881,7 +1015,12 @@ setInterval(()=>{
   const my=myPlayer();
   if(!dx&&!dy&&my){
     let goal=null;
-    if(auto){const m=nearestMonster();
+    if(auto&&scope==="arena"){const opp=arenaOpponent();
+      if(opp&&arenaInfo&&arenaInfo.phase==="fighting"){
+        const d=Math.hypot(opp.x-my.x,opp.y-my.y);
+        if(d>(CLSRANGE[my.cls]||60)*0.85)goal=opp; else attack();
+        if(UI.settings.autoPotion>0&&my.hp<my.maxHp*UI.settings.autoPotion/100)send({type:"potion"});}}
+    else if(auto){const m=nearestMonster();
       if(m){lockedId=m.id;const d=Math.hypot(m.x-my.x,m.y-my.y);
         if(d>(CLSRANGE[my.cls]||60)*0.85)goal=m; else attack();
         if(UI.settings.autoPotion>0&&my.hp<my.maxHp*UI.settings.autoPotion/100)send({type:"potion"});}}
@@ -900,13 +1039,13 @@ setInterval(refreshMe,6000);
   try{
     const my=myPlayer();
     const myR=my?lerpEnt("p:"+my.name,my.x,my.y):null;
-    const small=scope==="dungeon"||scope==="siege";
+    const small=scope==="dungeon"||scope==="siege"||scope==="arena";
     cam=Iso.cameraFor(myR?myR.x:Iso.SAFE.x,myR?myR.y:Iso.SAFE.y,cam,{fit:small});
     if(myR)UI.setSelf(myR.x,myR.y,small,ZONES[zoneIdx].name,zoneIdx);
     const P=(x,y)=>Iso.project(x,y,cam);
     ctx.save();
     if(UI.settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
-    const mode=scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null;
+    const mode=scope==="arena"?"arena":scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null;
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
     Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now);
     if(eventInfo&&eventInfo.active&&scope.startsWith("zone:"))Art.drawFestival(ctx,cam,now);
@@ -916,7 +1055,7 @@ setInterval(refreshMe,6000);
     ctx.textAlign="center";
     ctx.fillStyle="#7a5c33";ctx.font="bold 17px sans-serif";
     ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
-    const title=scope==="siege"?"🏰 城邦攻城戰":scope==="dungeon"?`${dungeonInfo&&dungeonInfo.kind==="onsen"?"♨️":"🛕"} ${dungeonInfo?dungeonInfo.name:"副本"} 第 ${dungeonInfo?dungeonInfo.floor:1} 層`
+    const title=scope==="arena"?"🏟️ PvP 競技場":scope==="siege"?"🏰 城邦攻城戰":scope==="dungeon"?`${dungeonInfo&&dungeonInfo.kind==="onsen"?"♨️":"🛕"} ${dungeonInfo?dungeonInfo.name:"副本"} 第 ${dungeonInfo?dungeonInfo.floor:1} 層`
       :`${ZONES[zoneIdx].name}（${ZONES[zoneIdx].lv}）${myR?" · "+Iso.regionAt(myR.x,myR.y).icon+Iso.regionAt(myR.x,myR.y).name:""}`;
     ctx.strokeText(title,480,28);ctx.fillText(title,480,28);ctx.lineWidth=1;
     if(!small&&myR){ const rg=Iso.regionAt(myR.x,myR.y);
@@ -925,10 +1064,10 @@ setInterval(refreshMe,6000);
     if(regionToast&&now<regionToast.until){ ctx.font="bold 26px sans-serif";
       ctx.fillStyle="#7a5c33"; ctx.strokeStyle="rgba(255,250,238,.95)"; ctx.lineWidth=5;
       ctx.strokeText(regionToast.text,480,86); ctx.fillText(regionToast.text,480,86); ctx.lineWidth=1; }
-    const sv=P(small?480:Iso.SAFE.x,small?520:Iso.SAFE.y);
-    ctx.fillStyle="#a9744f";ctx.font="bold 14px sans-serif";
-    ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
-    ctx.strokeText("🏠 村莊安全區",sv.x,sv.y+58);ctx.fillText("🏠 村莊安全區",sv.x,sv.y+58);ctx.lineWidth=1;
+    if(scope!=="arena"){ const sv=P(small?480:Iso.SAFE.x,small?520:Iso.SAFE.y);
+      ctx.fillStyle="#a9744f";ctx.font="bold 14px sans-serif";
+      ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
+      ctx.strokeText("🏠 村莊安全區",sv.x,sv.y+58);ctx.fillText("🏠 村莊安全區",sv.x,sv.y+58);ctx.lineWidth=1; }
     if(siegeInfo&&siegeInfo.crown){const cp=P(siegeInfo.crown.x,siegeInfo.crown.y);
       ctx.font="40px serif";ctx.fillText("👑",cp.x,cp.y);}
     if(scope==="siege"&&siegeInfo){
@@ -959,7 +1098,7 @@ setInterval(refreshMe,6000);
     for(const sc of Art.isoScenery(ZONES[zoneIdx],mode)){if(Iso.inView(P(sc.x,sc.y),170))ents.push({d:Iso.depth(sc.x,sc.y),sc});}
     for(const m of monsters){if(Iso.inView(P(m.x,m.y),170))ents.push({d:Iso.depth(m.x,m.y),m});}
     for(const p of players){if(Iso.inView(P(p.x,p.y),170))ents.push({d:Iso.depth(p.x,p.y),p});
-      if(p.pet){ let pp=petPos.get(p.name);
+      if(p.pet&&scope!=="arena"){ let pp=petPos.get(p.name);
         if(!pp){pp={x:p.x-36,y:p.y+18};petPos.set(p.name,pp);}
         const tx=p.x-38, ty=p.y+20, dd=Math.hypot(tx-pp.x,ty-pp.y);
         if(dd>260){pp.x=tx;pp.y=ty;}
@@ -1004,10 +1143,12 @@ setInterval(refreshMe,6000);
         if(mine){ctx.strokeStyle="#f4c95d";ctx.lineWidth=2.6;
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,30,15,0,0,7);ctx.stroke();ctx.lineWidth=1;}
         Art.drawHero(ctx,sp.x,sp.y,p.cls,Math.sin(now/160+r.x)*2.5,
-          mine?heroFace:1,{weaponRar:p.weaponRar,weaponPlus:p.weaponPlus,color:p.paletteColor,atkAt:mine?heroAtkAt:0});
+          mine?heroFace:(p.face||1),{weaponRar:p.weaponRar,weaponPlus:p.weaponPlus,color:p.paletteColor,atkAt:mine?heroAtkAt:0});
         ctx.font="bold 13px sans-serif";ctx.fillStyle=mine?"#d99a2b":"#5b4636";
         ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
-        const label=`${p.name} Lv.${p.level}${p.weaponPlus?" +"+p.weaponPlus:""}`;
+        const label=scope==="arena"
+          ?`${p.rankIcon||""} ${p.name} Lv.${p.level}｜${p.rating}分`
+          :`${p.name} Lv.${p.level}${p.weaponPlus?" +"+p.weaponPlus:""}`;
         ctx.strokeText(label,sp.x,sp.y-68);ctx.fillText(label,sp.x,sp.y-68);ctx.lineWidth=1;
         if(p.title){ctx.font="bold 11px sans-serif";ctx.fillStyle="#d99a2b";
           ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
@@ -1018,7 +1159,9 @@ setInterval(refreshMe,6000);
       }
     }
     for(const id of [...renderPos.keys()])if(!seen.has(id))renderPos.delete(id);
-    UI.setTarget(monsters.find(m=>m.id===lockedId)||null); // v2.8 DOM 目標資訊窗
+    UI.setTarget(scope==="arena"&&arenaOpponent()
+      ? {...arenaOpponent(),max:arenaOpponent().maxHp,temper:"aggro",state:"chase",alert:true}
+      : monsters.find(m=>m.id===lockedId)||null); // v2.8 DOM 目標資訊窗
     slashes=slashes.filter(sl=>now-sl.t<240);
     for(const sl of slashes){const age=(now-sl.t)/240;const sp=P(sl.x,sl.y+24);
       ctx.save();ctx.translate(sp.x,sp.y-26);ctx.scale(sl.dir,1);
@@ -1051,7 +1194,7 @@ setInterval(refreshMe,6000);
     ctx.fillText("簡易顯示模式（瀏覽器相容）",480,28);
   }
   const mm=$("minimap").getContext("2d"); // 全圖縮圖：分區色塊/道路/安全區/BOSS/隊友/自己
-  const small2=scope==="dungeon"||scope==="siege";
+  const small2=scope==="dungeon"||scope==="siege"||scope==="arena";
   mm.fillStyle="rgba(253,246,227,.94)";mm.fillRect(0,0,160,100);
   if(!small2){ const M=(x,y)=>Iso.worldToMinimap(x,y,false);
     mm.fillStyle="rgba(244,160,90,.35)"; const e0=M(1450,0); mm.fillRect(e0.x,0,160-e0.x,100);

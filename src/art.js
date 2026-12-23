@@ -116,7 +116,11 @@ const ISO_PALETTES={
   // 攻城＝夕陽城堡
   siege:{sky:["#f2b48a","#fbd0a8","#fdeeda"],sun:"#ffd9a0",hills:["#c99a7a","#b07a5e","#8f6248"],
     tile:"#b5c47e",tile2:"#a4b46e",wash:["#cde0a0","#a8c686","#e0d8a8"],path:"#e8dcc0",
-    edge:"#9a7a52",edge2:"#7d6242",accent:"#d94f4f",detail:"grass"}};
+    edge:"#9a7a52",edge2:"#7d6242",accent:"#d94f4f",detail:"grass"},
+  // 競技場＝水彩圓形競技場：暖砂場地、觀眾席、彩旗（v3.0）
+  arena:{sky:["#f6c98f","#fde3b8","#fff6dd"],sun:"#ffe9a8",hills:["#d9a878","#c48f5e","#a97a4e"],
+    tile:"#e3c493",tile2:"#d8b67e",wash:["#efd3a4","#f7e3bc","#e8c48d"],path:"#f3e2bc",
+    edge:"#a97a4e",edge2:"#8a6240",accent:"#d94f4f",detail:"grass"}};
 function isoPoly(c,pts,fill,stroke){ c.beginPath();
   pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y)); c.closePath();
   if(fill){c.fillStyle=fill;c.fill();}
@@ -129,7 +133,7 @@ const ISO_GROUND_OFF={x:0,y:0}; // 相容舊呼叫
 function cellRand(seed){ let x=(seed%2147483646)+1;
   return ()=>{ x=(x*1103515245+12345)%2147483648; return x/2147483648; }; }
 function drawGround(c,z,mode,cam,now=Date.now()){
-  const key=mode==="siege"?"siege":mode==="onsen"?"onsen":mode==="dungeon"?"dungeon":z.id;
+  const key=mode==="arena"?"arena":mode==="siege"?"siege":mode==="onsen"?"onsen":mode==="dungeon"?"dungeon":z.id;
   const pal=ISO_PALETTES[key]||ISO_PALETTES.plain;
   const small=!!(cam&&cam.fit), WW=small?Iso.SW:Iso.W, HH=small?Iso.SH:Iso.H;
   const P=(x,y)=>Iso.project(x,y,cam), t=now/1000;
@@ -201,8 +205,35 @@ function drawGround(c,z,mode,cam,now=Date.now()){
     c.strokeStyle="rgba(201,168,106,.85)"; c.lineWidth=2.4; c.setLineDash([8,6]);
     c.beginPath(); c.ellipse(sv.x,sv.y,168,84,0,0,7); c.stroke(); c.setLineDash([]);
   }
+  if(key==="arena"){
+    // 圓形競技場：暖砂場心、雙色邊界環、中央盟約徽記、兩端出生點
+    const ctr=P(480,300);
+    ell(c,ctr.x,ctr.y,392,196,"rgba(243,226,188,.92)",1);
+    c.strokeStyle="#c2553c"; c.lineWidth=7; c.globalAlpha=0.85;
+    c.beginPath(); c.ellipse(ctr.x,ctr.y,392,196,0,0,7); c.stroke();
+    c.strokeStyle="#f4c95d"; c.lineWidth=3;
+    c.beginPath(); c.ellipse(ctr.x,ctr.y,368,184,0,0,7); c.stroke(); c.globalAlpha=1;
+    ell(c,ctr.x,ctr.y,118,59,"rgba(255,250,238,.55)",1);
+    c.strokeStyle="rgba(201,168,106,.8)"; c.lineWidth=2.4;
+    c.beginPath(); c.ellipse(ctr.x,ctr.y,118,59,0,0,7); c.stroke();
+    c.save(); c.translate(ctr.x,ctr.y); c.scale(1,0.5); c.rotate(Math.PI/4);
+    c.strokeStyle="rgba(194,85,60,.65)"; c.lineWidth=5;
+    c.strokeRect(-52,-52,104,104); c.restore();
+    circ(c,ctr.x,ctr.y,9,"#d94f4f",0.85); circ(c,ctr.x,ctr.y,4,"#fff3c9",0.95);
+    for(const sx of [300,660]){ const sp=P(sx,300);
+      c.strokeStyle="rgba(94,158,196,.85)"; c.lineWidth=3; c.setLineDash([7,6]);
+      c.beginPath(); c.ellipse(sp.x,sp.y,42,21,0,0,7); c.stroke(); c.setLineDash([]); }
+    // 場邊彩旗串（隨風輕擺）
+    const flagCols=["#f49a9a","#f7c48d","#f7e38d","#a5dd82","#8fd0f0","#c4b0e8"];
+    for(let i=0;i<26;i++){ const a=i/26*Math.PI*2;
+      const fx=ctr.x+Math.cos(a)*404, fy=ctr.y+Math.sin(a)*202-26+Math.sin(t*2+i)*2;
+      if(fy>ctr.y+120)continue;
+      c.fillStyle=flagCols[i%6]; c.globalAlpha=0.92; c.beginPath();
+      c.moveTo(fx-8,fy); c.lineTo(fx+8,fy); c.lineTo(fx,fy+15); c.closePath(); c.fill(); }
+    c.globalAlpha=1;
+  }
   // 道路（連接村莊↔練功/菁英/BOSS；小場景單條主路）
-  const roads=small?[[[480,600],[480,90]]]
+  const roads=key==="arena"?[]:small?[[[480,600],[480,90]]]
     :[[[1070,1300],[1070,240]],[[220,760],[1930,760]],[[1070,760],[560,1010]],[[1070,760],[1620,1010]]];
   c.lineCap="round"; c.lineJoin="round";
   for(const road of roads){
@@ -226,9 +257,9 @@ function drawGround(c,z,mode,cam,now=Date.now()){
 const drawIsoGround=drawGround; // 相容舊名（新簽名 drawGround(ctx,z,mode,cam)）
 let isoSceneryCache={key:"",list:[]};
 function isoScenery(z,mode){
-  const key=mode==="siege"?"siege":mode==="onsen"?"onsen":mode==="dungeon"?"dungeon":z.id;
+  const key=mode==="arena"?"arena":mode==="siege"?"siege":mode==="onsen"?"onsen":mode==="dungeon"?"dungeon":z.id;
   if(isoSceneryCache.key===key)return isoSceneryCache.list;
-  const small=key==="siege"||key==="onsen"||key==="dungeon";
+  const small=key==="arena"||key==="siege"||key==="onsen"||key==="dungeon";
   const WW=small?Iso.SW:Iso.W, HH=small?Iso.SH:Iso.H;
   const rnd=seededRand(key.length*613+(z.rec||7)*197+31);
   const kinds={plain:["tree","tree","oak","house","tower","rock"],
@@ -238,9 +269,20 @@ function isoScenery(z,mode){
     cloud:["flowerbed","cloudpuff","tree","flowerbed","floatisland"],
     dungeon:["pillar","crystal","coral","wall"],
     onsen:["hotspring","lanternpost","bamboo","rock","lanternpost"],
-    siege:["chevaux","flag","chevaux","wall","tower"]}[key]||["tree"];
+    siege:["chevaux","flag","chevaux","wall","tower"],
+    arena:["banner","lamp","banner","tree"]}[key]||["tree"];
   const list=[];
   if(small){
+    if(key==="arena"){
+      // 觀眾席階梯（北側三排）＋入口拱門＋旗幟，場心留空對戰
+      list.push({x:240,y:86,kind:"stand",s:1.25,seed:0.2},{x:480,y:64,kind:"stand",s:1.45,seed:0.5},
+        {x:720,y:86,kind:"stand",s:1.25,seed:0.8},
+        {x:120,y:210,kind:"stand",s:0.95,seed:0.35},{x:840,y:210,kind:"stand",s:0.95,seed:0.65},
+        {x:480,y:548,kind:"gate",s:1.15,seed:0.4},
+        {x:150,y:430,kind:"banner",s:1,seed:0.15},{x:810,y:430,kind:"banner",s:1,seed:0.55},
+        {x:150,y:150,kind:"lamp",s:1,seed:0.25},{x:810,y:150,kind:"lamp",s:1,seed:0.75});
+      isoSceneryCache={key,list}; return list;
+    }
     if(key==="siege")list.push({x:480,y:120,kind:"tower",s:1.5});
     if(key==="onsen"){ list.push({x:300,y:170,kind:"hotspring",s:1.5});
       list.push({x:670,y:190,kind:"hotspring",s:1.25});
@@ -411,6 +453,43 @@ function drawIsoScenery(ctx,item,cam,alpha=1){
     ctx.beginPath(); ctx.moveTo(-34,4); ctx.lineTo(-10,-3); ctx.lineTo(8,5); ctx.lineTo(32,-2); ctx.stroke();
     for(let i=0;i<3;i++){ const ph=(t*0.5+i/3+seed*0.1)%1;
       circ(ctx,-18+i*18,-6-ph*26,2+ph*2,"rgba(255,176,102,.8)",0.8*(1-ph)); }
+  }else if(kind==="stand"){ // 觀眾席階梯：三層看台＋歡呼小觀眾（跳動）
+    for(let row=0;row<3;row++){
+      const w=118-row*22, y=-row*21;
+      isoPoly(ctx,[{x:-w,y:y},{x:w,y:y},{x:w-14,y:y+20},{x:-w+14,y:y+20}],
+        ["#c98a72","#d9a878","#e8c48d"][row],INK);
+      const cols=["#f49a9a","#8fd0f0","#f7e38d","#a5dd82","#c4b0e8","#ffb36b"];
+      for(let i=0;i<7-row;i++){ const gx=-w+24+i*(w*2-48)/Math.max(1,6-row);
+        const bounce=Math.abs(Math.sin(t*3.2+seed*9+i*1.7+row))*4;
+        circ(ctx,gx,y+2-bounce,6.4,cols[(i+row*2)%6],0.96);
+        circ(ctx,gx,y-5-bounce,4.6,"#ffdcb8",0.98);
+        wline(ctx,gx-5,y-bounce,gx-9,y-10-bounce,cols[(i+row)%6],2.6,0.9);
+        wline(ctx,gx+5,y-bounce,gx+9,y-10-bounce,cols[(i+row)%6],2.6,0.9); } }
+    wline(ctx,-96,-58,-96,-96,"#8a5a3b",3.4); wline(ctx,96,-58,96,-96,"#8a5a3b",3.4);
+    const wv=Math.sin(t*3+seed)*3;
+    ctx.fillStyle="#d94f4f"; ctx.beginPath();
+    ctx.moveTo(-96,-96); ctx.quadraticCurveTo(-78,-94+wv,-64,-88+wv);
+    ctx.quadraticCurveTo(-80,-84,-96,-84); ctx.closePath(); ctx.fill(); softStroke(ctx,1.1);
+    ctx.fillStyle="#5e9ec4"; ctx.beginPath();
+    ctx.moveTo(96,-96); ctx.quadraticCurveTo(78,-94-wv,64,-88-wv);
+    ctx.quadraticCurveTo(80,-84,96,-84); ctx.closePath(); ctx.fill(); softStroke(ctx,1.1);
+  }else if(kind==="banner"){ // 競技旗幟柱
+    wline(ctx,0,2,0,-86,"#8a5a3b",4.6);
+    circ(ctx,0,-90,5,"#f4c95d");
+    const wv=Math.sin(t*2.6+seed)*4;
+    ctx.fillStyle=seed>0.4?"#5e9ec4":"#d94f4f"; ctx.beginPath();
+    ctx.moveTo(0,-86); ctx.quadraticCurveTo(20,-84+wv,38,-76+wv);
+    ctx.quadraticCurveTo(20,-70,0,-66); ctx.closePath(); ctx.fill(); softStroke(ctx,1.2);
+    circ(ctx,13,-76+wv*0.6,4,"#fff3c9",0.95);
+    ctx.fillStyle="#b08968"; rr(ctx,-14,-4,28,8,3); ctx.fill(); softStroke(ctx,1.2);
+  }else if(kind==="gate"){ // 競技場入口拱門＋燈籠
+    for(const gx of [-52,52]){ ctx.fillStyle="#c98a72"; rr(ctx,gx-9,-74,18,76,5);
+      ctx.fill(); softStroke(ctx,1.6);
+      circ(ctx,gx,-82,11,"rgba(255,217,160,.45)",0.9);
+      ctx.fillStyle="#ffe9a8"; rr(ctx,gx-7,-90,14,17,5); ctx.fill(); softStroke(ctx,1.4); }
+    ctx.fillStyle="#a9744f"; rr(ctx,-68,-96,136,15,6); ctx.fill(); softStroke(ctx,1.6);
+    ctx.fillStyle="#fff6dd"; ctx.font="bold 13px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("🏟️ 競技場",0,-85);
   }else if(kind==="lamp"){ // 木燈柱＋暖光暈（黃昏石鎮/晨霧濕地）
     wline(ctx,0,2,0,-52,"#8a5a3b",4.6);
     wline(ctx,0,-52,13,-52,"#8a5a3b",3.6);

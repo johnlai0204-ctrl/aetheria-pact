@@ -14,7 +14,7 @@
 </head>
 <body data-tab="battle">
 <header>
-  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v2.9.1 分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩</small></h1>
+  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v3.0 PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩</small></h1>
   <div class="hud" id="hud"></div>
 </header>
 <main>
@@ -24,6 +24,8 @@
       <div class="nameplate" id="nameplate">—</div>
       <canvas id="minimap" width="160" height="100"></canvas>
       <div id="lowhp"></div>
+      <div id="arena-hud" hidden></div>
+      <div id="arena-result" hidden></div>
       <div id="joy"><div id="joy-knob"></div></div>
       <div class="fab-col">
         <button class="fab" id="fab-auto" aria-label="自動狩獵">🤖</button>
@@ -103,6 +105,7 @@
       <div class="bar-wrap exp"><div id="passbar"></div><span id="passtext">—</span></div>
       <button id="btn-pass-claim">領取通行證獎勵</button></div>
     <div class="card"><h2>🃏 怪物圖鑑</h2><div id="codex"></div></div>
+    <div class="card"><h2>🏟️ PvP 競技場（1v1 段位戰）</h2><div id="arena">—</div></div>
     <div class="card"><h2>🎣 生活系統（釣魚／採集／烹飪）</h2><div id="life">—</div></div>
     <div class="card"><h2>🏡 家園（家具／種植／拜訪）</h2><div id="home">—</div></div>
     <div class="card"><h2>🐾 寵物（孵化／餵食／跟隨）</h2><div id="pet">—</div></div>

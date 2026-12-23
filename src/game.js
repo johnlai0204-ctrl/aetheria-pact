@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.9.1（分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v3.0（PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -76,7 +76,7 @@ const $ = id => document.getElementById(id);
 const cv = $("game"), ctx = cv.getContext("2d");
 let S, monsters = [], keys = {}, last = performance.now(), saveTimer = 0;
 let floaters = [], particles = [], selectedInv = -1, joyVec = {dx:0,dy:0};
-let allies = [], siege = null, dungeonRun = null, marketListings = [];
+let allies = [], siege = null, dungeonRun = null, arenaRun = null, marketListings = [];
 let slashes = [], heroFace = 1, heroAtkAt = 0, shakeUntil = 0;
 const Iso=Art.Iso; let cam=null, lastRegionId="", regionToast=null; // v2.6 大世界鏡頭跟隨
 const AFFIXES=[["atk","攻擊"],["def","防禦"],["crit","暴擊率"],["hp","生命"]];
@@ -101,7 +101,9 @@ const ACHIEVEMENTS=[
  {id:"card6",name:"收藏家",desc:"收集 6 種怪物卡",test:()=>Object.keys(S.cards).length>=6,reward:{seal:8}},
  {id:"wb1",name:"屠龍者",desc:"擊敗世界 BOSS 1 次",test:()=>S.worldBossKills>=1,reward:{diamond:15}},
  {id:"cloud50",name:"雲端漫步者",desc:"雲端花園擊殺 50",test:()=>(S.cloudKills||0)>=50,reward:{diamond:10,seal:8}},
- {id:"onsen3",name:"溫泉達人",desc:"星空溫泉鄉通關 3 次",test:()=>(S.onsenClears||0)>=3,reward:{diamond:15,seal:10}}]; // siege: {phase:'tower'|'crown'|'hold', holdUntil, endsAt, waveAt}
+ {id:"onsen3",name:"溫泉達人",desc:"星空溫泉鄉通關 3 次",test:()=>(S.onsenClears||0)>=3,reward:{diamond:15,seal:10}},
+ {id:"arena10",name:"競技新星",desc:"競技場勝場 10",test:()=>(S.pvp?.wins||0)>=10,reward:{diamond:10,seal:8}},
+ {id:"arenaGold",name:"黃金鬥士",desc:"競技場積分達 1400",test:()=>(S.pvp?.rating||0)>=1400,reward:{diamond:20,seal:15}}]; // siege: {phase:'tower'|'crown'|'hold', holdUntil, endsAt, waveAt}
 const MATERIALS={iron:{name:"鐵片",icon:"🔩"},steel:{name:"精鋼",icon:"⚙️"},
   mithril:{name:"秘銀",icon:"✨"},dragonscale:{name:"龍鱗片",icon:"🐉"}};
 const DISMANTLE_YIELD={white:{iron:2},green:{iron:4,steel:1},blue:{steel:4,mithril:1},
@@ -121,7 +123,9 @@ const TITLES=[
  {id:"craft10",name:"宗師鍛造師",desc:"合成裝備成功 10 次",test:()=>(S.crafts||0)>=10},
  {id:"lv45",name:"雲端旅人",desc:"等級 45",test:()=>S.level>=45},
  {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:()=>!!(S.guild&&S.castleOwner===S.guild.name)},
- {id:"newyear2027",name:"跨年星火使者",desc:"蒼穹跨年祭限定兌換",test:()=>(S.event?.exchanged||[]).includes("title")}];
+ {id:"newyear2027",name:"跨年星火使者",desc:"蒼穹跨年祭限定兌換",test:()=>(S.event?.exchanged||[]).includes("title")},
+ {id:"arenaGold",name:"黃金鬥士",desc:"競技場積分達 1400（黃金段位）",test:()=>(S.pvp?.rating||0)>=1400},
+ {id:"arenaKing",name:"蒼穹王者",desc:"競技場積分達 2100（蒼穹王者）",test:()=>(S.pvp?.rating||0)>=2100}];
 const PALETTES=[
  {id:"default",name:"職業原色",color:null,cost:0},
  {id:"crimson",name:"緋紅",color:"#dc2626",cost:2000},
@@ -130,6 +134,73 @@ const PALETTES=[
  {id:"violet",name:"紫晶",color:"#7c3aed",cost:5000},
  {id:"golden",name:"鎏金",color:"#d97706",cost:10000},
  {id:"starlight",name:"跨年星火",color:"#f59e0b",cost:0,event:true}];
+
+// ===== PvP 競技場 v3.0（單機 NPC 對手版，規則與多人版一致）=====
+const ARENA_RANKS=[
+ {name:"青銅",icon:"🥉",min:0,weekly:{gold:1000,diamond:2,seal:2}},
+ {name:"白銀",icon:"🥈",min:1100,weekly:{gold:2000,diamond:4,seal:4}},
+ {name:"黃金",icon:"🥇",min:1400,weekly:{gold:4000,diamond:8,seal:8}},
+ {name:"白金",icon:"💠",min:1700,weekly:{gold:7000,diamond:14,seal:14}},
+ {name:"鑽石",icon:"💎",min:1900,weekly:{gold:12000,diamond:24,seal:24}},
+ {name:"蒼穹王者",icon:"👑",min:2100,weekly:{gold:20000,diamond:40,seal:40}}];
+function arenaRankOf(rating=1000){ let cur=ARENA_RANKS[0],idx=0;
+  ARENA_RANKS.forEach((r,i)=>{ if(rating>=r.min){cur=r;idx=i;} });
+  const next=ARENA_RANKS[idx+1]||null;
+  return {...cur,index:idx,next:next?{...next,need:next.min-rating}:null}; }
+const eloExpected=(a,b)=>1/(1+Math.pow(10,(b-a)/400));
+function eloDelta(rating,oppRating,score,opts={}){
+  const k=(opts.matches||0)<10?40:32;
+  let d=k*(score-eloExpected(rating,oppRating));
+  if(opts.repeat)d*=Math.max(0.35,1-opts.repeat*0.18);
+  if(opts.npc)d=Math.max(-8,Math.min(12,d*0.5));
+  d=Math.round(d);
+  if(score===1&&d<1)d=1; if(score===0&&d>-1)d=-1;
+  return d; }
+const ARENA_CLASS={knight:{hp:1.12,atk:0.95,def:1.1},ranger:{hp:0.94,atk:1.0,def:0.92},
+  warlock:{hp:0.90,atk:1.06,def:0.88},monarch:{hp:1.04,atk:0.94,def:1.02}};
+function arenaStatsFor(src){ // 屬性壓制：等級/裝備/詞綴封頂，不吃寵物食物等增益
+  const c=CLASSES[src.cls],m=ARENA_CLASS[src.cls];
+  const lv=Math.max(1,Math.min(60,src.level|0||1)),gear=src.gear||{},aff=src.affix||{};
+  const hp=Math.round(Math.max(900,Math.min(1700,(850+lv*10+Math.min(180,aff.hp||0))*m.hp)));
+  return {hp,maxHp:hp,
+    atk:Math.round(Math.max(35,Math.min(145,(c.atk+lv*2.2+
+      Math.min(55,(gear.weapon||0)+(gear.accessory||0)/2)+Math.min(20,aff.atk||0))*m.atk))),
+    def:Math.round(Math.max(8,Math.min(65,(c.def+lv*0.45+
+      Math.min(35,gear.armor||0)+Math.min(15,aff.def||0))*m.def))),
+    crit:Math.min(0.25,0.12+Math.min(13,aff.crit||0)/100),
+    range:c.range,speed:c.speed*60,maxMp:c.mp+Math.min(60,lv)*9}; }
+function arenaDamageCalc(attacker,defender,mult,kind="single"){
+  let mm=mult; if(kind==="aoe")mm*=0.78;
+  if(mm>2.6)mm=2.6+(mm-2.6)*0.35;
+  const crit=Math.random()<(attacker.crit??0.12);
+  const defMul=defender.buffKind==="def"&&Date.now()<(defender.buffUntil||0)?1.3:1;
+  return {crit,dmg:Math.max(1,Math.floor(attacker.atk*mm*0.72*
+    (100/(100+defender.def*defMul*1.35))*(0.88+Math.random()*0.24)*(crit?1.45:1)))}; }
+const ARENA_NPC_NAMES=["影刃・夜嵐","白銀騎士・洛恩","疾風・小滿","焰術士・紅蓮",
+  "蒼藍遊俠・澪","鐵壁・巴頓","星詠者・希爾","狂戰士・雷克斯","月影・朧","聖騎士・艾琳"];
+const ARENA_LADDER=[["蒼穹王者・無雙","monarch",60,2280],["鑽石・夜刃","ranger",58,2010],
+  ["白金・紅蓮","warlock",55,1810],["白金・鐵壁","knight",53,1740],
+  ["黃金・小滿","ranger",48,1520],["黃金・洛恩","knight",46,1440],
+  ["白銀・澪","warlock",40,1240],["白銀・巴頓","knight",36,1150],
+  ["青銅・阿土","knight",28,980],["青銅・小草","ranger",24,900]];
+function ensurePvp(){ // 賽季（台灣自然月）/每週結算重置，與多人版一致
+  S.pvp=S.pvp&&typeof S.pvp==="object"?S.pvp:{};
+  const pv=S.pvp;
+  pv.rating=Math.max(0,Math.min(3000,Math.round(+pv.rating||1000)));
+  for(const k of ["wins","losses","draws","streak","bestStreak","seasonWins","seasonLosses","weekMatches"])
+    pv[k]=Math.max(0,pv[k]|0);
+  if(typeof pv.season!=="string")pv.season="";
+  if(typeof pv.weekKey!=="string")pv.weekKey="";
+  pv.weeklyClaimed=!!pv.weeklyClaimed;
+  pv.history=(Array.isArray(pv.history)?pv.history:[]).slice(0,20);
+  pv.recent=pv.recent&&typeof pv.recent==="object"?pv.recent:{};
+  const season=seasonKeyOf();
+  if(!pv.season)pv.season=season;
+  else if(pv.season!==season){ pv.rating=Math.round(1000+(pv.rating-1000)*0.5);
+    pv.season=season; pv.seasonWins=0; pv.seasonLosses=0; pv.streak=0; }
+  const wk=weekKeyOf();
+  if(pv.weekKey!==wk){ pv.weekKey=wk; pv.weekMatches=0; pv.weeklyClaimed=false; }
+  return pv; }
 
 // ===== 生活系統 v2.4（釣魚/採集/烹飪，規則與多人版一致）=====
 const LIFE_SKILLS={fish:{name:"釣魚",icon:"🎣"},gather:{name:"採集",icon:"🧺"},cook:{name:"烹飪",icon:"🍳"}};
@@ -436,7 +507,10 @@ function fresh(cls="knight"){
     seeds:{},homeBuff:null,pets:[],petActive:null,petEggs:0,
     event:{coins:0,totalEarned:0,progress:{},claimed:[],dailyDate:"",dailyProgress:{},
       dailyClaimed:[],loginDate:"",exchanged:[],fireworks:0,newYearGiftClaimed:false},
-    npcHomeState:{}};
+    npcHomeState:{},
+    pvp:{rating:1000,wins:0,losses:0,draws:0,streak:0,bestStreak:0,season:"",
+      seasonWins:0,seasonLosses:0,weekKey:"",weekMatches:0,weeklyClaimed:false,
+      history:[],recent:{},lastResult:null}};
 }
 function save(){ localStorage.setItem("aetheria-save", JSON.stringify(S)); }
 function load(){
@@ -505,6 +579,7 @@ function load(){
       out.event.fireworks=Math.max(0,out.event.fireworks|0);
       out.event.newYearGiftClaimed=!!out.event.newYearGiftClaimed;
       if(!out.npcHomeState||typeof out.npcHomeState!=="object")out.npcHomeState={};
+      { const keepS=S; S=out; ensurePvp(); S=keepS; } // 競技場 migration（v3.0）
       if(out.worldVer!==2){ out.x=out.tx=Iso.SAFE.x; out.y=out.ty=Iso.SAFE.y; out.worldVer=2; }
       else { const cl=Iso.clampWorld(+out.x||Iso.SAFE.x,+out.y||Iso.SAFE.y,false);
         out.x=out.tx=cl.x; out.y=out.ty=cl.y; }
@@ -512,8 +587,10 @@ function load(){
   return fresh();
 }
 const expNeed = lv => Math.floor(60 * Math.pow(lv, 1.9)); // 平衡模擬後調整，見 tools/balance-sim.mjs
-const maxHp = () => Math.floor((CLASSES[S.cls].hp + (S.level-1)*28 + affixSum("hp")) * petMul("hp"));
-const maxMp = () => CLASSES[S.cls].mp + (S.level-1)*9;
+const maxHp = () => arenaRun&&arenaRun.me ? arenaRun.me.maxHp
+  : Math.floor((CLASSES[S.cls].hp + (S.level-1)*28 + affixSum("hp")) * petMul("hp"));
+const maxMp = () => arenaRun&&arenaRun.me ? arenaRun.me.maxMp
+  : CLASSES[S.cls].mp + (S.level-1)*9;
 const gearBonus = slot => { const it = S.equipped[slot]; if(!it) return 0;
   const rar = RARITIES.find(r=>r[0]===it.rar) || RARITIES[0];
   return rar[4] + (slot==="weapon" ? S.weaponPlus*4 : 0); };
@@ -537,7 +614,7 @@ const SFX={atk:()=>AU.SFX.attack(S.cls),skill:()=>{},
   levelup:()=>AU.SFX.levelup(),potion:()=>AU.SFX.potion(),equip:()=>AU.SFX.equip(),
   coin:()=>AU.SFX.coin()};
 function syncTrack(){
-  AU.setTrack(AU.trackFor(S.zone,siege?"siege":dungeonRun?"dungeon":null,
+  AU.setTrack(AU.trackFor(S.zone,siege||arenaRun?"siege":dungeonRun?"dungeon":null,
     monsters.some(m=>m.worldBoss),dungeonRun?dungeonRun.kind:null)); }
 const SPAWN_AREAS={training:{n:14,x:[140,1380],y:[480,1240]},
   elite:{n:7,x:[1500,2020],y:[180,1240]},boss:{n:3,x:[760,1380],y:[120,400]}};
@@ -678,6 +755,7 @@ const nearest = () => { let best=null,bs=1e9; // 大世界只鎖附近怪；自�
     const score=d+(m.temper==="coward"?260:0)+(m.state==="flee"?400:0)+(m.boss?120:0);
     if(score<bs){bs=score;best=m;} } return best; };
 function cast(idx){
+  if(arenaRun)return arenaCast(idx);
   const sk = CLASSES[S.cls].skills[idx]; if(!sk) return;
   const [name,kind,mult,cost,cd] = sk;
   if(S.skillCd[idx]>0){ log(`⏳ ${name} 冷卻中 ${S.skillCd[idx].toFixed(0)} 秒`); return; }
@@ -696,10 +774,12 @@ function cast(idx){
     [...monsters].filter(x=>Math.hypot(x.x-S.x,x.y-S.y)<210).forEach(x=>damage(x,mult,name)); }
   else damage(m,mult,"✨"+name, S.cls==="knight"&&idx===0);
 }
-function potion(){ if(S.potions>0 && S.hp<maxHp()){ S.potions--;
+function potion(){ if(arenaRun)return arenaPotion();
+  if(S.potions>0 && S.hp<maxHp()){ S.potions--;
   const heal=Math.floor(maxHp()*0.45); S.hp=Math.min(maxHp(),S.hp+heal);
   floater(S.x,S.y-50,"+"+heal,"#4ade80",20); SFX.potion(); log("🧪 使用藥水回復"); renderPanels(); } }
 function teleport(){
+  if(arenaRun)return log("🏟️ 競技場中禁用瞬移卷（投降或打完再離開）");
   if(S.scrolls<=0){ log("🌀 沒有瞬移卷了，去村莊商人買（20金）"); return; }
   S.scrolls--; S.x=S.tx=Iso.SAFE.x; S.y=S.ty=Iso.SAFE.y; S.target=null;
   S.hp=Math.min(maxHp(),S.hp+50); AU.SFX.teleport(); log("🌀 瞬間移動回村莊安全區"); renderPanels();
@@ -747,6 +827,7 @@ function dungeonFloorSpawn(){
     log(`${cfg.icon} 最終層：${cfg.boss[0]}出現！`); beep(110,.6,"sawtooth",.07,55); }
 }
 function startDungeon(kind="temple"){
+  if(arenaRun) return log("競技場匹配/對戰中不能進副本");
   if(siege||dungeonRun) return log("已在攻城/副本中");
   const cfg=DUNGEONS[kind]||DUNGEONS.temple;
   const today=new Date().toDateString();
@@ -784,6 +865,7 @@ function exitDungeon(reason){
   S.x=S.tx=Iso.SAFE.x; S.y=S.ty=Iso.SAFE.y; spawn(); syncTrack(); log(cfg.icon+" "+reason); save(); renderPanels();
 }
 function summonWorldBoss(){
+  if(arenaRun) return log("競技場中不能挑戰世界 BOSS");
   if(siege||dungeonRun) return log("攻城/副本中不能挑戰世界 BOSS");
   if(monsters.some(m=>m.worldBoss)) return log("🐲 世界 BOSS 已在場上");
   if(Date.now()<S.worldBossAt) return log(`🐲 世界 BOSS 冷卻中，約 ${Math.ceil((S.worldBossAt-Date.now())/60000)} 分鐘後刷新（測試版）`);
@@ -883,6 +965,7 @@ function siegeWave(n){
   log(`⚔️ 守城軍增援 ${n} 名！`);
 }
 function startSiege(){
+  if(arenaRun){ log("競技場匹配/對戰中不能攻城"); return; }
   if(siege){ log("已在攻城中"); return; }
   if(!S.guild){ log("🏰 先加入或創立血盟才能攻城（可用傭兵身分？本測試版需血盟）"); return; }
   siege={phase:"tower", crown:null, holdUntil:0, endsAt:Date.now()+5*60*1000, waveAt:Date.now()+25000};
@@ -918,7 +1001,369 @@ function updateSiege(dt){
   }
   if(siege.phase==="hold" && now>=siege.holdUntil) return endSiege(true);
 }
+
+// ===== PvP 競技場執行期（v3.0 單機 NPC 對手版）=====
+function makeArenaMe(){
+  const st=arenaStatsFor({cls:S.cls,level:S.level,
+    gear:{weapon:gearBonus("weapon"),armor:gearBonus("armor"),accessory:gearBonus("accessory")},
+    affix:{atk:affixSum("atk"),def:affixSum("def"),crit:affixSum("crit"),hp:affixSum("hp")}});
+  return {name:"你",cls:S.cls,level:S.level,rating:S.pvp.rating,npc:false,
+    x:300,y:300,face:1,hp:st.hp,maxHp:st.maxHp,mp:st.maxMp,maxMp:st.maxMp,
+    atk:st.atk,def:st.def,crit:st.crit,range:st.range,speed:st.speed,
+    atkCd:0,skillCd:[0,0,0,0],buffKind:"",buffUntil:0,stunUntil:0,
+    potionsLeft:2,weaponRar:S.equipped.weapon?.rar||null,weaponPlus:S.weaponPlus,
+    paletteColor:paletteColorOf()};
+}
+function makeArenaNpc(){
+  const classes=Object.keys(CLASSES);
+  const cls=classes[Math.floor(Math.random()*classes.length)];
+  const level=Math.max(5,Math.min(60,S.level+Math.floor(Math.random()*7)-3));
+  const rating=Math.max(700,Math.min(2400,S.pvp.rating+Math.floor(Math.random()*161)-80));
+  const gearV=Math.max(0,Math.min(50,(rating-800)/22));
+  const st=arenaStatsFor({cls,level,gear:{weapon:gearV,armor:gearV*0.8,accessory:gearV*0.5},
+    affix:{atk:gearV*0.3,def:gearV*0.25,crit:gearV*0.15,hp:gearV*2.4}});
+  return {name:ARENA_NPC_NAMES[Math.floor(Math.random()*ARENA_NPC_NAMES.length)],
+    cls,level,rating,npc:true,arenaNpc:true,x:660,y:300,face:-1,moving:false,
+    hp:st.hp,maxHp:st.maxHp,max:st.maxHp,mp:st.maxMp,maxMp:st.maxMp,atk:st.atk,def:st.def,
+    crit:st.crit,range:st.range,speed:st.speed,atkCd:0,skillCd:[0,0,0,0],
+    buffKind:"",buffUntil:0,stunUntil:0,flashUntil:0,potionsLeft:2,aiAt:0,
+    weaponRar:rating>=1700?"purple":rating>=1300?"blue":"green",weaponPlus:0,
+    temper:"aggro",state:"chase",boss:false,icon:"🏟️"};
+}
+function startArenaQueue(){
+  ensurePvp();
+  if(arenaRun) return log(arenaRun.phase==="queue"?"⏳ 競技場匹配中…":"🏟️ 已在競技場對戰中");
+  if(siege||dungeonRun) return log("副本/攻城中不能匹配競技場");
+  if(S.level<5) return log(`競技場需 Lv.5 以上（目前 Lv.${S.level}）`);
+  arenaRun={phase:"queue",queueUntil:Date.now()+1600,me:null,opp:null,spectators:0};
+  log("🏟️ 競技場匹配中…依積分接近配對（單機版由 NPC 守衛應戰）");
+  renderPanels();
+}
+function cancelArenaQueue(){
+  if(!arenaRun||arenaRun.phase!=="queue")return log("不在匹配佇列中");
+  arenaRun=null; log("🏟️ 已取消競技場匹配"); renderPanels();
+}
+function startArenaMatch(){
+  const me=makeArenaMe(), opp=makeArenaNpc();
+  arenaRun={phase:"countdown",me,opp,fightAt:Date.now()+3000,
+    endsAt:Date.now()+3000+180000,spectators:12+Math.floor(Math.random()*40),
+    ret:{zone:S.zone,x:S.x,y:S.y,hp:S.hp,mp:S.mp}};
+  monsters=[]; allies=[]; S.target=opp; S.auto=false;
+  S.x=S.tx=me.x; S.y=S.ty=me.y; S.hp=me.hp; S.mp=me.mp; S.skillCd=[0,0,0,0];
+  const r=arenaRankOf(opp.rating);
+  log(`🏟️ 競技場對戰開始！對手【${opp.name}】${r.icon}${r.name} ${opp.rating} 分（${CLASSES[opp.cls].name} Lv.${opp.level}），3 秒後開打，限時 3 分鐘、藥水限 2 瓶`);
+  AU.SFX.horn(); syncTrack(); renderPanels();
+}
+function arenaRewardFor(rankIdx,outcome,streak){
+  if(outcome==="win")return{gold:600+rankIdx*500+Math.min(1000,Math.max(0,streak-1)*200),
+    diamond:2+rankIdx*2,seal:2+rankIdx*2};
+  if(outcome==="draw")return{gold:300+rankIdx*200,diamond:1,seal:1};
+  return{gold:150+rankIdx*80,diamond:0,seal:1};
+}
+function finishArena(winner,reason){
+  if(!arenaRun||arenaRun.phase==="queue")return;
+  const {me,opp,ret}=arenaRun, now=Date.now();
+  ensurePvp();
+  const outcome=!winner?"draw":winner===me?"win":"lose";
+  const score=outcome==="win"?1:outcome==="draw"?0.5:0;
+  const matches=S.pvp.wins+S.pvp.losses+S.pvp.draws;
+  const recent=S.pvp.recent.npc;
+  const repeat=recent&&now-recent.lastAt<3600000?recent.count:0;
+  const before=S.pvp.rating;
+  const delta=eloDelta(before,opp.rating,score,{matches,repeat,npc:true});
+  S.pvp.rating=Math.max(0,Math.min(3000,before+delta));
+  if(outcome==="win"){S.pvp.wins++;S.pvp.seasonWins++;S.pvp.streak++;
+    S.pvp.bestStreak=Math.max(S.pvp.bestStreak,S.pvp.streak);}
+  else if(outcome==="lose"){S.pvp.losses++;S.pvp.seasonLosses++;S.pvp.streak=0;}
+  else {S.pvp.draws++;S.pvp.streak=0;}
+  S.pvp.weekMatches++;
+  S.pvp.recent.npc={count:repeat+1,lastAt:now};
+  const rank=arenaRankOf(S.pvp.rating);
+  const reward=arenaRewardFor(rank.index,outcome,S.pvp.streak);
+  grantReward(reward);
+  const result={t:now,opponent:opp.name,opponentCls:opp.cls,opponentRating:opp.rating,
+    npc:true,outcome,reason,delta,ratingBefore:before,rating:S.pvp.rating,
+    rank:rank.name,rankIcon:rank.icon,reward,streak:S.pvp.streak,
+    hpPct:Math.round(me.hp/me.maxHp*100),oppHpPct:Math.round(opp.hp/opp.maxHp*100)};
+  S.pvp.lastResult=result;
+  S.pvp.history.unshift({t:now,opponent:opp.name,
+    result:outcome==="win"?"win":outcome==="lose"?"lose":"draw",
+    delta,rating:S.pvp.rating,reason,npc:true});
+  S.pvp.history=S.pvp.history.slice(0,20);
+  log(`${outcome==="win"?"🏆 競技場勝利！":outcome==="draw"?"🤝 競技場平手":"💀 競技場敗北"}（${reason}）積分 ${delta>=0?"+":""}${delta} → ${S.pvp.rating}（${rank.icon}${rank.name}），獎勵 ${reward.gold}金${reward.diamond?"/"+reward.diamond+"鑽":""}/${reward.seal}印章${S.pvp.streak>=2?"，"+S.pvp.streak+" 連勝🔥":""}`);
+  arenaRun=null;
+  S.zone=ret.zone; S.x=S.tx=ret.x; S.y=S.ty=ret.y;
+  S.hp=Math.max(1,ret.hp); S.mp=ret.mp; S.target=null; S.skillCd=[0,0,0,0];
+  syncAllies(); spawn(); syncTrack(); save();
+  showArenaResult(result); renderPanels();
+}
+function showArenaResult(r){
+  const el=$("arena-result"); if(!el||!r)return;
+  const title=r.outcome==="win"?"🏆 勝利！":r.outcome==="draw"?"🤝 平手":"💀 敗北";
+  el.innerHTML=`<div class="ar-card"><div class="ar-title">${title}</div>
+    <div class="ar-line">對手【${r.opponent}】（${CLASSES[r.opponentCls].name} ${r.opponentRating} 分・NPC 守衛）</div>
+    <div class="ar-line">${r.reason}｜我方血量 ${r.hpPct}% vs 對方 ${r.oppHpPct}%</div>
+    <div class="ar-delta" style="color:${r.delta>=0?"#3f9c4e":"#c0392b"}">
+      積分 ${r.delta>=0?"+":""}${r.delta} → ${r.rating}（${r.rankIcon} ${r.rank}）</div>
+    <div class="ar-line">獎勵：💰${r.reward.gold}${r.reward.diamond?` 💎${r.reward.diamond}`:""} 🔖${r.reward.seal}
+      ${r.streak>=2?`｜🔥 ${r.streak} 連勝`:""}</div>
+    <button id="arena-result-close">確認</button>
+    <button id="arena-result-again">🏟️ 再來一場</button></div>`;
+  el.hidden=false;
+  $("arena-result-close").onclick=()=>{el.hidden=true;};
+  $("arena-result-again").onclick=()=>{el.hidden=true;startArenaQueue();};
+  setTimeout(()=>{el.hidden=true;},15000);
+  AU.SFX.victory();
+}
+function arenaDeal(attacker,defender,mult,label,kind="single",stun=false){
+  if(!arenaRun||arenaRun.phase!=="fighting")return;
+  const {dmg,crit}=arenaDamageCalc(attacker,defender,mult,kind);
+  defender.hp=Math.max(0,defender.hp-dmg);
+  defender.flashUntil=Date.now()+140;
+  if(stun){defender.stunUntil=Date.now()+1000;
+    floater(defender.x,defender.y-58,"💫 暈眩1秒","#93c5fd",15);}
+  floater(defender.x,defender.y-40,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?26:18);
+  slashes.push({x:defender.x,y:defender.y-24,dir:attacker.face||heroFace,t:Date.now(),
+    color:attacker===arenaRun.me?"#fde68a":"#f87171"});
+  if(attacker===arenaRun.me){heroAtkAt=Date.now();
+    if(crit){SFX.crit();Feel.hitStop(70);shakeUntil=Date.now()+260;}
+    else {SFX.atk();AU.SFX.hit();}}
+  else {AU.SFX.hurt();Feel.hurtFrom(Math.atan2(attacker.y-defender.y,attacker.x-defender.x));}
+  log(`🏟️ ${attacker.name} ${label} ${defender.name} -${dmg}${crit?"（暴擊）":""}`);
+  if(defender===arenaRun.me)S.hp=defender.hp;
+  if(defender.hp<=0)finishArena(attacker,"擊倒");
+}
+function arenaAttack(){
+  if(!arenaRun||arenaRun.phase!=="fighting")return;
+  const {me,opp}=arenaRun, now=Date.now();
+  if(now<me.stunUntil)return log("💫 暈眩中，無法行動");
+  if(me.atkCd>0)return;
+  if(Math.hypot(opp.x-me.x,opp.y-me.y)>me.range+40)
+    return log("目標太遠，靠近對手再攻擊");
+  me.atkCd=0.9; heroFace=opp.x>=me.x?1:-1; me.face=heroFace;
+  arenaDeal(me,opp,1,"普攻");
+}
+function arenaCast(idx){
+  if(!arenaRun||arenaRun.phase!=="fighting")return;
+  const {me,opp}=arenaRun, now=Date.now();
+  if(now<me.stunUntil)return log("💫 暈眩中，無法施放技能");
+  const [name,kind,mult,cost,cd]=CLASSES[me.cls].skills[idx];
+  if(me.skillCd[idx]>0)return log(`⏳ ${name} 冷卻中 ${me.skillCd[idx].toFixed(0)} 秒（競技場冷卻 +25%）`);
+  if(me.mp<cost)return log(`🔵 MP 不足，${name} 需 ${cost}`);
+  const pvpCd=Math.ceil(cd*1.25);
+  if(kind==="buff"){ me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
+    if(me.cls==="ranger"){me.buffKind="speed";me.buffUntil=now+5000;}
+    else {me.buffKind="def";me.buffUntil=now+6000;}
+    S.mp=me.mp; S.skillCd=[...me.skillCd];
+    floater(me.x,me.y-50,"✨ "+name,"#93c5fd",18); log(`✨ 施放 ${name}（競技場效果調整）`); return; }
+  if(kind==="heal"){ me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
+    const heal=Math.floor(me.maxHp*0.20);
+    me.hp=Math.min(me.maxHp,me.hp+heal); S.hp=me.hp; S.mp=me.mp; S.skillCd=[...me.skillCd];
+    floater(me.x,me.y-50,"+"+heal,"#4ade80",20); log(`💛 ${name} 回復 ${heal} HP（競技場 20%）`); return; }
+  const range=kind==="aoe"?230:me.range+60;
+  if(Math.hypot(opp.x-me.x,opp.y-me.y)>range)return log("目標太遠");
+  me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
+  S.mp=me.mp; S.skillCd=[...me.skillCd]; heroFace=opp.x>=me.x?1:-1; me.face=heroFace;
+  if(kind==="aoe")Feel.telegraph(me.x,me.y,150,420,me.cls==="warlock"?"#c084fc":"#f87171");
+  arenaDeal(me,opp,mult,"✨"+name,kind,me.cls==="knight"&&idx===0);
+}
+function arenaPotion(){
+  if(!arenaRun||arenaRun.phase==="queue")return false;
+  const me=arenaRun.me;
+  if(arenaRun.phase!=="fighting"){log("🏟️ 倒數中，開打後才能喝藥水");return true;}
+  if(me.potionsLeft<=0){log("🧪 競技場藥水已用完（每場限 2 瓶，不消耗背包藥水）");return true;}
+  if(me.hp>=me.maxHp){log("HP 已滿");return true;}
+  me.potionsLeft--;
+  const heal=Math.floor(me.maxHp*0.25);
+  me.hp=Math.min(me.maxHp,me.hp+heal); S.hp=me.hp;
+  floater(me.x,me.y-50,"+"+heal,"#4ade80",20); SFX.potion();
+  log(`🧪 使用競技藥水 +${heal} HP（剩 ${me.potionsLeft} 瓶）`); renderPanels();
+  return true;
+}
+function surrenderArena(){
+  if(!arenaRun||arenaRun.phase==="queue")return log("不在競技場對戰中");
+  finishArena(arenaRun.opp,"你投降");
+}
+function claimArenaWeekly(){
+  ensurePvp();
+  if(S.pvp.weekMatches<=0)return log("本週尚未打競技場，打滿 1 場即可依段位領每週結算獎勵");
+  if(S.pvp.weeklyClaimed)return log("本週競技場結算獎勵已領取，下週一（台灣時間）重置");
+  const rank=arenaRankOf(S.pvp.rating);
+  S.pvp.weeklyClaimed=true; grantReward(rank.weekly);
+  log(`🏟️ 每週結算（${rank.icon}${rank.name} ${S.pvp.rating} 分）：+${rank.weekly.gold} 金、+${rank.weekly.diamond} 鑽、+${rank.weekly.seal} 印章`);
+  AU.SFX.quest(); save(); renderPanels();
+}
+function updateArena(dt){
+  const now=Date.now();
+  if(arenaRun.phase==="queue"){
+    if(now>=arenaRun.queueUntil)startArenaMatch();
+    return;
+  }
+  const {me,opp}=arenaRun;
+  if(arenaRun.phase==="countdown"&&now>=arenaRun.fightAt){
+    arenaRun.phase="fighting"; log("⚔️ 開打！"); AU.SFX.horn();
+  }
+  if(arenaRun.phase==="fighting"&&now>=arenaRun.endsAt){
+    const pa=me.hp/me.maxHp,pb=opp.hp/opp.maxHp;
+    finishArena(Math.abs(pa-pb)<0.001?null:pa>pb?me:opp,
+      Math.abs(pa-pb)<0.001?"時間到，血量%相同":"時間到，血量%較高");
+    return;
+  }
+  for(const f of [me,opp]){
+    f.atkCd-=dt; f.skillCd=f.skillCd.map(v=>v-dt);
+    f.mp=Math.min(f.maxMp,f.mp+dt*4.5);
+  }
+  S.skillCd=[...me.skillCd];
+  // 玩家移動（倒數/暈眩不能動；競技場不吃負重/食物/寵物）
+  let sdx=joyVec.dx,sdy=joyVec.dy;
+  if(keys["a"]||keys["arrowleft"])sdx-=1; if(keys["d"]||keys["arrowright"])sdx+=1;
+  if(keys["w"]||keys["arrowup"])sdy-=1; if(keys["s"]||keys["arrowdown"])sdy+=1;
+  const wv=Iso.screenVecToWorld(sdx,sdy);
+  let dx=wv.dx,dy=wv.dy;
+  if(sdx)heroFace=sdx>0?1:-1;
+  const speed=me.speed*(me.buffKind==="speed"&&now<me.buffUntil?1.3:1);
+  if(arenaRun.phase==="fighting"&&now>=me.stunUntil){
+    if(dx||dy){const n=Math.hypot(dx,dy);me.x+=dx/n*speed*dt;me.y+=dy/n*speed*dt;
+      S.tx=me.x;S.ty=me.y;}
+    else if(S.auto){
+      const d=Math.hypot(opp.x-me.x,opp.y-me.y);
+      if(d>me.range*0.85){me.x+=(opp.x-me.x)/d*speed*dt;me.y+=(opp.y-me.y)/d*speed*dt;}
+      else arenaAttack();
+      if(window.AetheriaUI&&AetheriaUI.settings.autoPotion>0&&
+         me.hp<me.maxHp*AetheriaUI.settings.autoPotion/100)arenaPotion();
+    } else if(Math.hypot(S.tx-me.x,S.ty-me.y)>8){
+      const d=Math.hypot(S.tx-me.x,S.ty-me.y);
+      me.x+=(S.tx-me.x)/d*speed*dt;me.y+=(S.ty-me.y)/d*speed*dt;
+    }
+  }
+  const cl=Iso.clampWorld(me.x,me.y,true); me.x=cl.x; me.y=cl.y;
+  S.x=me.x; S.y=me.y; S.hp=me.hp; S.mp=me.mp; me.face=heroFace;
+  if(arenaRun.phase!=="fighting")return;
+  // NPC AI：走位/技能/藥水（同多人版規則）
+  if(now<opp.stunUntil){opp.moving=false;return;}
+  const d=Math.hypot(me.x-opp.x,me.y-opp.y);
+  const want=opp.range>100?opp.range*0.72:opp.range*0.82;
+  opp.moving=false;
+  if(d>want||(opp.range>100&&d<105)){
+    const dir=d>want?1:-1, strafe=Math.sin(now/900)*0.35;
+    let mx=(me.x-opp.x)/(d||1)*dir-(me.y-opp.y)/(d||1)*strafe;
+    let my=(me.y-opp.y)/(d||1)*dir+(me.x-opp.x)/(d||1)*strafe;
+    const n=Math.hypot(mx,my)||1;
+    opp.x=Math.max(70,Math.min(890,opp.x+mx/n*opp.speed*0.92*dt));
+    opp.y=Math.max(90,Math.min(510,opp.y+my/n*opp.speed*0.92*dt));
+    opp.face=me.x>=opp.x?1:-1; opp.moving=true;
+  }
+  if(opp.hp<opp.maxHp*0.35&&opp.potionsLeft>0&&now>=opp.aiAt){
+    opp.potionsLeft--; opp.aiAt=now+2500;
+    const heal=Math.floor(opp.maxHp*0.25);
+    opp.hp=Math.min(opp.maxHp,opp.hp+heal);
+    floater(opp.x,opp.y-50,"+"+heal,"#4ade80",17);
+    log(`🧪 ${opp.name} 使用競技藥水 +${heal} HP（剩 ${opp.potionsLeft} 瓶）`); return;
+  }
+  if(now<opp.aiAt)return;
+  const skills=CLASSES[opp.cls].skills;
+  for(const idx of [3,0,1,2]){
+    const [name,kind,mult,cost,cd]=skills[idx];
+    if(opp.skillCd[idx]>0||opp.mp<cost)continue;
+    if(kind==="buff"){
+      if(opp.hp>opp.maxHp*0.75&&idx!==2)continue;
+      opp.mp-=cost; opp.skillCd[idx]=Math.ceil(cd*1.25);
+      opp.buffKind=opp.cls==="ranger"?"speed":"def";
+      opp.buffUntil=now+(opp.cls==="ranger"?5000:6000); opp.aiAt=now+700;
+      floater(opp.x,opp.y-50,"✨ "+name,"#93c5fd",16);
+      log(`✨ ${opp.name} 施放 ${name}`); return;
+    }
+    if(kind==="heal"){
+      if(opp.hp>opp.maxHp*0.55)continue;
+      opp.mp-=cost; opp.skillCd[idx]=Math.ceil(cd*1.25);
+      const heal=Math.floor(opp.maxHp*0.20);
+      opp.hp=Math.min(opp.maxHp,opp.hp+heal); opp.aiAt=now+700;
+      floater(opp.x,opp.y-50,"+"+heal,"#4ade80",17);
+      log(`💛 ${opp.name} ${name} 回復 ${heal} HP`); return;
+    }
+    const range=kind==="aoe"?230:opp.range+60;
+    if(d>range)continue;
+    if(idx===3&&me.hp>me.maxHp*0.72&&Math.random()<0.55)continue;
+    opp.mp-=cost; opp.skillCd[idx]=Math.ceil(cd*1.25);
+    opp.aiAt=now+650; opp.face=me.x>=opp.x?1:-1;
+    arenaDeal(opp,me,mult,"✨"+name,kind,opp.cls==="knight"&&idx===0);
+    return;
+  }
+  if(d<=opp.range+40&&opp.atkCd<=0){
+    opp.atkCd=0.95; opp.aiAt=now+420; opp.face=me.x>=opp.x?1:-1;
+    arenaDeal(opp,me,1,"普攻");
+  }
+}
+let arenaHudSig="";
+function updateArenaHud(){
+  const el=$("arena-hud"); if(!el)return;
+  if(!arenaRun||arenaRun.phase==="queue"){if(!el.hidden)el.hidden=true;arenaHudSig="";return;}
+  const {me,opp}=arenaRun, now=Date.now();
+  const timer=arenaRun.phase==="countdown"
+    ?"⏳ "+Math.max(0,Math.ceil((arenaRun.fightAt-now)/1000))
+    :(()=>{const s=Math.max(0,Math.ceil((arenaRun.endsAt-now)/1000));
+      return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");})();
+  const sig=[arenaRun.phase,timer,Math.ceil(me.hp),Math.ceil(opp.hp),me.potionsLeft].join("|");
+  if(sig===arenaHudSig&&!el.hidden)return; arenaHudSig=sig;
+  const side=(f,cls)=>{const r=arenaRankOf(f.rating);
+    return `<div class="ah-side ${cls}">
+    <div class="ah-name">${r.icon} ${f.name}（${CLASSES[f.cls].name} Lv.${f.level}）${f.npc?" 🤖":""}</div>
+    <div class="ah-bar"><div class="ah-fill" style="width:${Math.max(0,100*f.hp/f.maxHp)}%"></div></div>
+    <div class="ah-sub">${Math.ceil(f.hp)}/${f.maxHp}｜${f.rating} 分 ${r.name}｜🧪x${f.potionsLeft}</div></div>`;};
+  el.innerHTML=`<div class="ah-top"><span>🏟️ 競技場</span>
+    <span class="ah-timer">${timer}</span><span>👀 ${arenaRun.spectators}</span></div>
+    <div class="ah-bars">${side(me,"left")}<div class="ah-vs">VS</div>${side(opp,"right")}</div>
+    <div class="ah-sub">${arenaRun.phase==="countdown"?"準備開打…屬性已壓制、藥水限 2 瓶、寵物/食物增益失效"
+      :"擊倒或時間到血量%高者勝｜技能冷卻 +25%、控制 1 秒｜投降在🏟️競技面板"}</div>`;
+  el.hidden=false;
+}
+function renderArena(){
+  const el=$("arena"); if(!el)return;
+  ensurePvp();
+  const pv=S.pvp, rank=arenaRankOf(pv.rating);
+  const ladder=[...ARENA_LADDER.map(([name,cls,level,rating])=>
+      ({name,cls,level,rating,me:false})),
+    {name:"你",cls:S.cls,level:S.level,rating:pv.rating,me:true}]
+    .sort((a,b)=>b.rating-a.rating);
+  const myRank=ladder.findIndex(r=>r.me)+1;
+  el.innerHTML=
+    `<div class="arena-rank">${rank.icon} ${rank.name}｜積分 <b>${pv.rating}</b>`+
+    (rank.next?`（距 ${rank.next.icon}${rank.next.name} 還差 ${rank.next.need} 分）`:"（最高段位）")+
+    `｜天梯第 ${myRank} 名</div>`+
+    `戰績：${pv.wins} 勝 ${pv.losses} 敗 ${pv.draws} 和｜目前連勝 ${pv.streak}🔥（最佳 ${pv.bestStreak}）<br>`+
+    `賽季 ${pv.season}：${pv.seasonWins} 勝 ${pv.seasonLosses} 敗（每月重置，積分向 1000 回歸一半）<br>`+
+    (arenaRun&&arenaRun.phase==="queue"
+      ?`<b>⏳ 匹配中…</b>（依積分接近配對，NPC 守衛應戰） <button data-arena="cancel">取消匹配</button><br>`
+      :arenaRun?`<b>🏟️ 對戰進行中</b> <button data-arena="surrender">🏳️ 投降</button><br>`
+      :`<button data-arena="queue">🏟️ 開始匹配（Lv.5+，1v1 段位戰）</button><br>`)+
+    `每週結算獎勵（${rank.icon}${rank.name}）：💰${rank.weekly.gold} 💎${rank.weekly.diamond} 🔖${rank.weekly.seal}`+
+    (pv.weekMatches>0&&!pv.weeklyClaimed?` <button data-arena="weekly">🎁 領取本週獎勵</button>`
+      :pv.weeklyClaimed?`（本週已領，下週一重置）`
+      :`（本週打滿 1 場可領，目前 ${pv.weekMatches} 場）`)+`<br>`+
+    `<b>🏆 競技天梯（NPC 高手＋你）</b>`+
+    `<table class="arena-board"><tr><th>#</th><th>角色</th><th>段位</th><th>積分</th></tr>`+
+    ladder.map((r,i)=>{const rr=arenaRankOf(r.rating);
+      return `<tr class="${r.me?"arena-me":""}"><td>${i+1}</td>
+        <td>${r.name}（${CLASSES[r.cls].name} Lv.${r.level}）</td>
+        <td>${rr.icon}${rr.name}</td><td>${r.rating}</td></tr>`;}).join("")+`</table>`+
+    `<b>最近對戰</b>：`+(pv.history.length
+      ?pv.history.slice(0,10).map(h=>`<br>${h.result==="win"?"🏆勝":h.result==="lose"?"💀敗":"🤝和"} vs ${h.opponent}（NPC）｜積分 ${h.delta>=0?"+":""}${h.delta} → ${h.rating}｜${h.reason}`).join("")
+      :"（還沒打過，來一場吧）")+
+    `<br><small>規則：3 分鐘限時，擊倒或時間到血量%高者勝（相同平手）；單機版由積分接近的 NPC 守衛應戰（NPC 場積分折半封頂），多人版為真人匹配＋逾時 NPC 補位。`+
+    `平衡：競技場屬性壓制封頂（裝備/等級差距壓縮）、寵物/食物/家園/血盟/收藏增益失效、夥伴不參戰、技能冷卻 +25%、暈眩 1 秒、回復技 20%、藥水限 2 瓶（不耗背包）、禁用瞬移。`+
+    `防刷：同對手 1 小時內重複對戰積分遞減；投降判負。段位：🥉青銅 0／🥈白銀 1100／🥇黃金 1400／💠白金 1700／💎鑽石 1900／👑蒼穹王者 2100。</small>`;
+  el.querySelectorAll("[data-arena]").forEach(b=>b.onclick=()=>{
+    const a=b.dataset.arena;
+    if(a==="queue")startArenaQueue();
+    else if(a==="cancel")cancelArenaQueue();
+    else if(a==="weekly")claimArenaWeekly();
+    else if(a==="surrender"&&confirm("確定投降？將判負並扣積分。"))surrenderArena();
+  });
+}
 function update(dt){
+  if(arenaRun){ updateArena(dt); updateArenaHud();
+    saveTimer+=dt; if(saveTimer>2){saveTimer=0;renderPanels();} return; }
+  updateArenaHud();
   const c=CLASSES[S.cls], now=Date.now();
   S.atkCd-=dt; S.skillCd=S.skillCd.map(v=>v-dt);
   S.mp=Math.min(maxMp(),S.mp+dt*4.5);
@@ -1011,14 +1456,14 @@ function update(dt){
 // ===== v2.1 吉卜力風美術共用 src/art.js（等角地面/造景/角色/怪物）=====
 function draw(){
   const z=ZONES[S.zone], now=Date.now();
-  cam=Iso.cameraFor(S.x,S.y,cam,{fit:!!(siege||dungeonRun)});
+  cam=Iso.cameraFor(S.x,S.y,cam,{fit:!!(siege||dungeonRun||arenaRun)});
   const P=(x,y)=>Iso.project(x,y,cam);
-  const mode=siege?"siege":dungeonRun?(dungeonRun.kind==="onsen"?"onsen":"dungeon"):null;
+  const mode=arenaRun?"arena":siege?"siege":dungeonRun?(dungeonRun.kind==="onsen"?"onsen":"dungeon"):null;
   ctx.save();
   if((!window.AetheriaUI||AetheriaUI.settings.shake)&&now<shakeUntil)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);
   ctx.fillStyle="#cdeef7"; ctx.fillRect(0,0,960,600);
   Art.drawGround(ctx,z,mode,cam,now);
-  if(eventActive()&&!siege&&!dungeonRun)Art.drawFestival(ctx,cam,now);
+  if(eventActive()&&!siege&&!dungeonRun&&!arenaRun)Art.drawFestival(ctx,cam,now);
   Feel.drawTelegraphs(ctx,now,P);
   { const hr=new Date().getHours(); // 依真實時間的晨昏色調
     const tint=hr<6||hr>=19?"rgba(90,110,180,.14)":hr<9?"rgba(255,200,140,.10)":hr>=17?"rgba(255,170,110,.12)":"rgba(255,248,214,.05)";
@@ -1030,17 +1475,17 @@ function draw(){
     ctx.globalAlpha=0.35+0.4*Math.abs(Math.sin(now/500+i));
     ctx.beginPath(); ctx.arc(px,py,1.8,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
-  const sv=P(siege||dungeonRun?480:Iso.SAFE.x,siege||dungeonRun?520:Iso.SAFE.y);
-  ctx.fillStyle="#a9744f"; ctx.font="bold 14px sans-serif"; ctx.textAlign="center";
-  ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
-  ctx.strokeText("🏠 村莊安全區（商人在右側面板）",sv.x,sv.y+58);
-  ctx.fillText("🏠 村莊安全區（商人在右側面板）",sv.x,sv.y+58); ctx.lineWidth=1;
+  if(!arenaRun){ const sv=P(siege||dungeonRun?480:Iso.SAFE.x,siege||dungeonRun?520:Iso.SAFE.y);
+    ctx.fillStyle="#a9744f"; ctx.font="bold 14px sans-serif"; ctx.textAlign="center";
+    ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
+    ctx.strokeText("🏠 村莊安全區（商人在右側面板）",sv.x,sv.y+58);
+    ctx.fillText("🏠 村莊安全區（商人在右側面板）",sv.x,sv.y+58); ctx.lineWidth=1; }
   ctx.fillStyle="#7a5c33"; ctx.font="bold 17px sans-serif";
   ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
-  const rg0=(!siege&&!dungeonRun)?Iso.regionAt(S.x,S.y):null;
+  const rg0=(!siege&&!dungeonRun&&!arenaRun)?Iso.regionAt(S.x,S.y):null;
   if(rg0&&rg0.id!==lastRegionId){ if(lastRegionId)regionToast={text:`${rg0.icon} ${z.name} · ${rg0.name}`,until:now+2400};
     lastRegionId=rg0.id; }
-  const ttl=siege?"🏰 城邦攻城戰":dungeonRun?`${DUNGEONS[dungeonRun.kind].icon} ${DUNGEONS[dungeonRun.kind].name} 第 ${dungeonRun.floor} 層`:`${z.name}（${z.lv}） · ${rg0.icon}${rg0.name}`;
+  const ttl=arenaRun?"🏟️ PvP 競技場":siege?"🏰 城邦攻城戰":dungeonRun?`${DUNGEONS[dungeonRun.kind].icon} ${DUNGEONS[dungeonRun.kind].name} 第 ${dungeonRun.floor} 層`:`${z.name}（${z.lv}） · ${rg0.icon}${rg0.name}`;
   ctx.strokeText(ttl,480,28); ctx.fillText(ttl,480,28); ctx.lineWidth=1;
   if(regionToast&&now<regionToast.until){ ctx.font="bold 26px sans-serif";
     ctx.fillStyle="#7a5c33"; ctx.strokeStyle="rgba(255,250,238,.95)"; ctx.lineWidth=5;
@@ -1050,7 +1495,7 @@ function draw(){
     ctx.strokeStyle="#facc15"; ctx.beginPath();
     ctx.ellipse(cp.x,cp.y+4,34+4*Math.sin(now/200),17+2*Math.sin(now/200),0,0,7); ctx.stroke(); }
   // 深度排序：造景＋怪物＋夥伴＋玩家（遮擋正確，玩家被擋時造景半透明）
-  if(!siege&&!dungeonRun)for(const n of LIFE_NODES[S.zone]){const np=P(n.x,n.y); if(!Iso.inView(np,80))continue;
+  if(!siege&&!dungeonRun&&!arenaRun)for(const n of LIFE_NODES[S.zone]){const np=P(n.x,n.y); if(!Iso.inView(np,80))continue;
     const ready=nodeReadyIn(n);
     ctx.fillStyle=n.kind==="fish"?"rgba(140,210,240,.55)":"rgba(255,250,238,.65)";
     ctx.beginPath();ctx.ellipse(np.x,np.y,30,15,0,0,7);ctx.fill();
@@ -1066,8 +1511,9 @@ function draw(){
   const ents=[];
   for(const sc of Art.isoScenery(z,mode)){if(Iso.inView(P(sc.x,sc.y),170))ents.push({d:Iso.depth(sc.x,sc.y),sc});}
   for(const m of monsters){if(Iso.inView(P(m.x,m.y),170))ents.push({d:Iso.depth(m.x,m.y),m});}
-  for(const a of allies)ents.push({d:Iso.depth(a.x,a.y),a});
-  { const pet=activePetOf();
+  if(arenaRun&&arenaRun.opp)ents.push({d:Iso.depth(arenaRun.opp.x,arenaRun.opp.y),opp:arenaRun.opp});
+  if(!arenaRun)for(const a of allies)ents.push({d:Iso.depth(a.x,a.y),a});
+  { const pet=arenaRun?null:activePetOf();
     if(pet){ if(!petFollow)petFollow={x:S.x-38,y:S.y+20};
       const tx=S.x-38,ty=S.y+20,dd=Math.hypot(tx-petFollow.x,ty-petFollow.y);
       if(dd>260){petFollow.x=tx;petFollow.y=ty;}
@@ -1102,6 +1548,20 @@ function draw(){
         hg.addColorStop(0,"#e86a5e"); hg.addColorStop(1,"#f49a6e");
         ctx.fillStyle=hg; Art.rr(ctx,sp.x-bw/2,sp.y+10,bw*Math.max(0,m.hp/m.max),6,3); ctx.fill(); }
       continue; }
+    if(e.opp){ const o=e.opp, sp=P(o.x,o.y);
+      ctx.strokeStyle="#e86a5e"; ctx.lineWidth=2; ctx.beginPath();
+      ctx.ellipse(sp.x,sp.y+2,34,17,0,0,7); ctx.stroke(); ctx.lineWidth=1;
+      ctx.fillStyle="#e86a5e"; ctx.font="14px sans-serif"; ctx.fillText("▼",sp.x,sp.y-84);
+      Art.drawHero(ctx,sp.x,sp.y,o.cls,Math.sin(now/160+o.x)*2.5,o.face,
+        {weaponRar:o.weaponRar,weaponPlus:o.weaponPlus});
+      const orr=arenaRankOf(o.rating);
+      ctx.font="bold 12px sans-serif"; ctx.fillStyle="#d94f4f";
+      ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
+      const olabel=`${orr.icon} ${o.name} Lv.${o.level}｜${o.rating}分`;
+      ctx.strokeText(olabel,sp.x,sp.y-68); ctx.fillText(olabel,sp.x,sp.y-68); ctx.lineWidth=1;
+      ctx.fillStyle="rgba(255,250,238,.88)"; Art.rr(ctx,sp.x-31,sp.y+9,62,8,4); ctx.fill();
+      ctx.fillStyle="#e86a5e"; Art.rr(ctx,sp.x-30,sp.y+10,60*Math.max(0,o.hp/o.maxHp),6,3); ctx.fill();
+      continue; }
     if(e.a){ const a=e.a, sp=P(a.x,a.y);
       Art.drawHero(ctx,sp.x,sp.y,a.role==="healer"?"warlock":a.role==="archer"?"ranger":"knight",Math.sin(now/170+a.x)*2.2);
       ctx.font="bold 12px sans-serif"; ctx.fillStyle="#4e9cc9";
@@ -1133,7 +1593,9 @@ function draw(){
       ctx.strokeText("【"+tn+"】",myP.x,myP.y-82);
       ctx.fillText("【"+tn+"】",myP.x,myP.y-82); ctx.lineWidth=1; }
   }
-  if(window.AetheriaUI)AetheriaUI.setTarget(S.target&&monsters.includes(S.target)?S.target:null); // v2.8 DOM 目標資訊窗
+  if(window.AetheriaUI)AetheriaUI.setTarget(arenaRun&&arenaRun.opp
+    ? {...arenaRun.opp,max:arenaRun.opp.maxHp,temper:"aggro",state:"chase",alert:true}
+    : S.target&&monsters.includes(S.target)?S.target:null); // v2.8 DOM 目標資訊窗
   if(siege){ ctx.fillStyle="rgba(255,250,238,.9)"; ctx.fillRect(230,44,500,34);
     ctx.fillStyle="#a9744f"; ctx.font="bold 16px sans-serif";
     const left=Math.max(0,Math.ceil((siege.endsAt-now)/1000));
@@ -1171,7 +1633,7 @@ function draw(){
   ctx.globalAlpha=1; ctx.lineWidth=1;
   $("lowhp").style.opacity = S.hp<maxHp()*0.3 ? String(0.55+0.35*Math.sin(now/180)) : "0";
   const mm=$("minimap").getContext("2d"); // 全圖縮圖：分區/道路/安全區/BOSS/夥伴/自己
-  const small=!!(siege||dungeonRun);
+  const small=!!(siege||dungeonRun||arenaRun);
   mm.fillStyle="rgba(253,246,227,.94)"; mm.fillRect(0,0,160,100);
   if(!small){ const M=(x,y)=>Iso.worldToMinimap(x,y,false);
     mm.fillStyle="rgba(244,160,90,.35)"; const e0=M(1450,0); mm.fillRect(e0.x,0,160-e0.x,100);
@@ -1189,6 +1651,9 @@ function draw(){
     mm.fillStyle=m.boss?"#f4c95d":"#e86a5e";
     mm.beginPath(); mm.arc(q.x,q.y,m.boss?4:2,0,7); mm.fill();
     if(m.boss){mm.strokeStyle="#a9744f";mm.stroke();} }
+  if(arenaRun&&arenaRun.opp){ const q=Iso.worldToMinimap(arenaRun.opp.x,arenaRun.opp.y,small);
+    mm.fillStyle="#e86a5e"; mm.beginPath(); mm.arc(q.x,q.y,3.5,0,7); mm.fill();
+    mm.strokeStyle="#7a5c33"; mm.stroke(); }
   for(const a of allies){ const q=Iso.worldToMinimap(a.x,a.y,small);
     mm.fillStyle="#60a5fa"; mm.beginPath(); mm.arc(q.x,q.y,3,0,7); mm.fill(); }
   { const q=Iso.worldToMinimap(S.x,S.y,small);
@@ -1235,7 +1700,9 @@ function craftItem(rar,slot){
 function renderPanels(){
   const c=CLASSES[S.cls], weight=S.inv.reduce((a,i)=>a+(i.weight||2),0), cap=60+S.level*4;
   $("hud").textContent=`Lv.${S.level}　💰 ${S.gold} 金　💎 ${S.diamond} 鑽　🔖 ${S.seal} 印章　🧪 x${S.potions}　🌀 x${S.scrolls}`;
-  $("nameplate").textContent=`${titleNameOf()?"【"+titleNameOf()+"】":""}${c.name} Lv.${S.level}　💰${S.gold} 💎${S.diamond} 🔖${S.seal} 🧪x${S.potions}`;
+  $("nameplate").textContent=arenaRun&&arenaRun.me
+    ?`${arenaRankOf(S.pvp.rating).icon} ${c.name} Lv.${S.level}　${S.pvp.rating} 分 ${arenaRankOf(S.pvp.rating).name}　🧪x${arenaRun.me.potionsLeft}`
+    :`${titleNameOf()?"【"+titleNameOf()+"】":""}${c.name} Lv.${S.level}　💰${S.gold} 💎${S.diamond} 🔖${S.seal} 🧪x${S.potions}`;
   $("hpbar").style.width=(100*S.hp/maxHp())+"%"; $("hptext").textContent=`HP ${Math.floor(S.hp)} / ${maxHp()}`;
   $("mpbar").style.width=(100*S.mp/maxMp())+"%"; $("mptext").textContent=`MP ${Math.floor(S.mp)} / ${maxMp()}`;
   $("expbar").style.width=(100*S.exp/expNeed(S.level))+"%"; $("exptext").textContent=`EXP ${S.exp} / ${expNeed(S.level)}`;
@@ -1249,8 +1716,10 @@ function renderPanels(){
     const eventClaim=eventReadyCount();
     const badge=$("quest-badge");
     if(badge){badge.hidden=!(questClaim+eventClaim);badge.textContent=questClaim+eventClaim||"";}
+    ensurePvp();
     if(window.AetheriaUI)AetheriaUI.setBadgeCounts({quest:questClaim,event:eventClaim,
-      home:(S.home&&S.home.messages||[]).length,social:0});
+      home:(S.home&&S.home.messages||[]).length,social:0,
+      arena:S.pvp.weekMatches>0&&!S.pvp.weeklyClaimed?1:0});
   }
   if(open==="char")$("char").innerHTML=`職業：${c.name}｜攻擊 ${atk()}｜防禦 ${def()}${S.buffKind&&Date.now()<S.buffUntil?"（增益中）":""}<br>擊殺 ${S.kills}｜負重 ${weight} / ${cap}${weight>cap?' <b style="color:#f87171">超重！移速下降</b>':""}<br>`+
     Object.entries(LIFE_SKILLS).map(([id,sk])=>`${sk.icon}${sk.name} Lv.${S.life[id].lv}`).join("｜")+
@@ -1386,7 +1855,8 @@ function renderPanels(){
     const pb=petBonusOf();
     if(pb)buffs.push({icon:pb.species.icon,text:pb.pet.name+" Lv."+pb.pet.lv,label:"寵物跟隨加成"});
     AetheriaUI.setBuffs(buffs);
-    AetheriaUI.setSelf(S.x,S.y,!!(siege||dungeonRun),ZONES[S.zone].name,S.zone); }
+    AetheriaUI.setSelf(S.x,S.y,!!(siege||dungeonRun||arenaRun),arenaRun?"🏟️ 競技場":ZONES[S.zone].name,S.zone); }
+  if(open==="arena")renderArena();
   if(open==="event")renderEvent();
   if(open==="life")renderLife();
   if(open==="home")renderHome();
@@ -1724,21 +2194,23 @@ function loop(now){ const dt=Math.min(0.05,(now-last)/1000)*Feel.timeScale(); la
 
 cv.addEventListener("pointerdown",e=>{
   const r=cv.getBoundingClientRect(), sx=(e.clientX-r.left)*960/r.width, sy=(e.clientY-r.top)*600/r.height;
+  if(arenaRun&&arenaRun.opp){ const op=Iso.project(arenaRun.opp.x,arenaRun.opp.y,cam);
+    if(Math.hypot(op.x-sx,(op.y-26)-sy)<56){S.tx=S.x;S.ty=S.y;arenaAttack();return;} }
   const m=monsters.find(m=>{const p=Iso.project(m.x,m.y,cam);
     return Math.hypot(p.x-sx,(p.y-26)-sy)<50;});
   if(m){ S.target=m; log(`🎯 鎖定 ${m.name}`); }
   else { const w=Iso.unproject(sx,sy,cam); S.target=null;
-    { const cl=Iso.clampWorld(w.x,w.y,!!(siege||dungeonRun)); S.tx=cl.x; S.ty=cl.y; } }
+    { const cl=Iso.clampWorld(w.x,w.y,!!(siege||dungeonRun||arenaRun)); S.tx=cl.x; S.ty=cl.y; } }
 });
 document.addEventListener("aetheria:mapgo",e=>{ // v2.8 大地圖點擊自動走路
-  const cl=Iso.clampWorld(e.detail.x,e.detail.y,!!(siege||dungeonRun));
+  const cl=Iso.clampWorld(e.detail.x,e.detail.y,!!(siege||dungeonRun||arenaRun));
   S.target=null; S.tx=cl.x; S.ty=cl.y;
   if(!siege&&!dungeonRun){ const rg=Iso.regionAt(cl.x,cl.y);
     log(`🧭 自動前往${rg.icon}${rg.name}（手動移動可取消）`); } });
 $("minimap").addEventListener("pointerdown",e=>{ // 點擊小地圖自動走路（直線移動）
   const r=e.currentTarget.getBoundingClientRect();
   const w=Iso.minimapToWorld((e.clientX-r.left)*160/r.width,(e.clientY-r.top)*100/r.height,
-    !!(siege||dungeonRun));
+    !!(siege||dungeonRun||arenaRun));
   S.target=null; S.tx=w.x; S.ty=w.y;
   if(!siege&&!dungeonRun){ const rg=Iso.regionAt(w.x,w.y);
     log(`🧭 自動前往${rg.icon}${rg.name}（手動移動可取消）`); } });
@@ -1748,7 +2220,7 @@ addEventListener("keydown",e=>{
   if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k)) e.preventDefault();
   if(k>="1"&&k<="4") cast(+k-1);
   if(k==="e") potion(); if(k==="t") teleport();
-  if(k===" "){ const m=nearest(); if(m)S.target=m; }
+  if(k===" "){ if(arenaRun)arenaAttack(); else { const m=nearest(); if(m)S.target=m; } }
 });
 addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
 // 虛擬搖桿
@@ -1770,11 +2242,13 @@ document.addEventListener("click",e=>{
   const b=e.target.closest("button");
   if(b&&!["btn-bgm","btn-sound"].includes(b.id))AU.SFX.click();});
 $("zone").innerHTML=ZONES.map((z,i)=>`<option value="${i}">${z.name}（${z.lv}）</option>`).join("");
-$("zone").onchange=e=>{ S.zone=+e.target.value; S.target=null; S.x=S.tx=Iso.SAFE.x; S.y=S.ty=Iso.SAFE.y; cam=null; spawn(); syncTrack();
+$("zone").onchange=e=>{ if(arenaRun){log("🏟️ 競技場中不能切換地圖");e.target.value=String(S.zone);return;}
+  S.zone=+e.target.value; S.target=null; S.x=S.tx=Iso.SAFE.x; S.y=S.ty=Iso.SAFE.y; cam=null; spawn(); syncTrack();
   const z=ZONES[S.zone];
   log(`🗺️ 前往 ${z.name}（${z.lv}）${S.level<z.rec?" ⚠️ 等級低於建議，先練等或帶滿藥水":""}`);
   renderPanels(); };
-$("btn-new").onclick=()=>{ S=fresh($("cls").value); selectedInv=-1; spawn(); save(); renderPanels();
+$("btn-new").onclick=()=>{ if(arenaRun)return log("競技場中不能建立新角色");
+  S=fresh($("cls").value); selectedInv=-1; spawn(); save(); renderPanels();
   log("✨ 新角色建立："+CLASSES[S.cls].name+"，先跟主線任務走。"); };
 $("btn-mainclaim").onclick=()=>{
   const mq=MAINQUESTS[S.mainIdx]; if(!mq){ log("主線已全部完成"); return; }
@@ -1988,5 +2462,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v2.9.1（分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。活動期間完成任務收集星火幣兌換限定獎勵！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v3.0（PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);
