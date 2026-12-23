@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v4.9（邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v5.0（寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "4.9";
+export const VERSION = "5.0";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -478,16 +478,35 @@ export const PET_SPECIES = [
   {id:"fox",name:"小狐狸",icon:"🦊",weight:9,bonus:"crit",desc:"暴擊率加成"},
   {id:"cloudsheep",name:"雲朵羊寶寶",icon:"🐑",weight:5,bonus:"def",desc:"防禦加成"},
 ];
+// v5.0 寵物進化：Lv10 一階、Lv20 二階，進化消耗金幣＋星淵碎片，加成倍率 1/1.5/2
+export const PET_EVOLUTIONS = {
+  cat:[["影爪貓","🐈‍⬛"],["月影靈貓","🌙"]],
+  dog:[["忠誠獵犬","🐕"],["蒼穹守衛犬","🦮"]],
+  bird:[["疾風隼","🦅"],["蒼穹鳳凰","🔥"]],
+  slime:[["水晶史萊姆","💎"],["星核史萊姆王","👑"]],
+  fox:[["三尾靈狐","🦊"],["九尾天狐","✨"]],
+  cloudsheep:[["彩虹雲羊","🌈"],["蒼穹聖羊","☁️"]],
+};
+export const PET_EVOLVE_COST = [ {lv:10, gold:20000, shards:5}, {lv:20, gold:80000, shards:20} ];
+export function petStageName(kind, stage){
+  const sp = PET_SPECIES.find(x=>x.id===kind); if (!sp) return "";
+  return stage>0 && PET_EVOLUTIONS[kind]?.[stage-1] ? PET_EVOLUTIONS[kind][stage-1][0] : sp.name;
+}
+export function petStageIcon(kind, stage){
+  const sp = PET_SPECIES.find(x=>x.id===kind); if (!sp) return "🐾";
+  return stage>0 && PET_EVOLUTIONS[kind]?.[stage-1] ? PET_EVOLUTIONS[kind][stage-1][1] : sp.icon;
+}
 export const PET_EGG_PRICE = 800;
 export const PET_MAX_LV = 20;
 export const petExpNeed = lv => Math.floor(30 * Math.pow(lv, 1.4));
 // 加成隨等級成長、克制上限：atk/exp/hp/def 3%->5%，gold 5%->10%（拾取），crit 1.5%->3.5%
-export function petBonusPct(speciesId, lv){
+export function petBonusPct(speciesId, lv, stage=0){
   const sp = PET_SPECIES.find(x=>x.id===speciesId); if (!sp) return 0;
   const t = Math.min(1, Math.max(0,(lv-1)/(PET_MAX_LV-1)));
-  if (sp.bonus==="gold") return +(5 + t*5).toFixed(1);
-  if (sp.bonus==="crit") return +(1.5 + t*2).toFixed(1);
-  return +(3 + t*2).toFixed(1);
+  const mul = [1, 1.5, 2][Math.min(2, stage||0)];
+  if (sp.bonus==="gold") return +((5 + t*5)*mul).toFixed(1);
+  if (sp.bonus==="crit") return +((1.5 + t*2)*mul).toFixed(1);
+  return +((3 + t*2)*mul).toFixed(1);
 }
 
 // ---------- 節慶活動系統（v2.9）：伺服器權威，台灣時間排程 ----------
@@ -949,7 +968,7 @@ const homeBuffOf = ch => (ch.homeBuff && Date.now() < ch.homeBuff.until) ? ch.ho
 const activePetOf = ch => (ch.pets||[]).find(p=>p.id===ch.petActive) || null;
 function petBonusOf(ch){ const p = activePetOf(ch); if (!p) return null;
   const sp = PET_SPECIES.find(x=>x.id===p.kind); if (!sp) return null;
-  return { kind:sp.bonus, pct:petBonusPct(p.kind, p.lv), pet:p, species:sp }; }
+  return { kind:sp.bonus, pct:petBonusPct(p.kind, p.lv, p.stage), pet:p, species:sp }; }
 const petMul = (ch,kind) => { const b = petBonusOf(ch);
   return b && b.kind===kind ? 1 + b.pct/100 : 1; };
 const comfortOf = ch => (ch.home?.furniture||[]).filter(f=>f.x!=null)
@@ -2331,8 +2350,11 @@ function petPayload(ch){
       bonusPctAtLv1:petBonusPct(sp.id,1), bonusPctMax:petBonusPct(sp.id,PET_MAX_LV) })),
     eggPrice:PET_EGG_PRICE, eggs:ch.petEggs, activeId:ch.petActive,
     pets:ch.pets.map(p=>{ const sp=PET_SPECIES.find(x=>x.id===p.kind);
-      return { ...p, speciesName:sp.name, icon:sp.icon, bonus:sp.bonus, bonusDesc:sp.desc,
-        bonusPct:petBonusPct(p.kind,p.lv),
+      return { ...p, stage:p.stage||0, speciesName:petStageName(p.kind,p.stage||0),
+        icon:petStageIcon(p.kind,p.stage||0), bonus:sp.bonus, bonusDesc:sp.desc,
+        evolveCost:(p.stage||0)<2 ? PET_EVOLVE_COST[p.stage||0] : null,
+        nextForm:(p.stage||0)<2 ? PET_EVOLUTIONS[p.kind][p.stage||0][0] : null,
+        bonusPct:petBonusPct(p.kind,p.lv,p.stage),
         expNeed:p.lv>=PET_MAX_LV ? null : petExpNeed(p.lv) }; }) };
 }
 function publicHome(ch){
@@ -3487,6 +3509,21 @@ export function createServer(){
       ch.petActive = pet.id; save();
       const sp = PET_SPECIES.find(x=>x.id===pet.kind);
       return ok({ pet, text:`${sp.icon} 【${pet.name}】出戰跟隨（${sp.desc} +${petBonusPct(pet.kind,pet.lv)}%）` });
+    }
+    if (url.pathname === "/api/pet/evolve" && req.method === "POST"){
+      if (need()) return;
+      const pet = ch.pets.find(p=>p.id===body.petId);
+      if (!pet) return json(res, 404, { error:"找不到這隻寵物" });
+      const stage = pet.stage||0;
+      if (stage >= 2) return json(res, 400, { error:"已是最高進化形態" });
+      const cost = PET_EVOLVE_COST[stage];
+      if (pet.lv < cost.lv) return json(res, 400, { error:`需要寵物 Lv${cost.lv} 才能進化（目前 Lv${pet.lv}）` });
+      if (ch.gold < cost.gold) return json(res, 400, { error:`金幣不足，需要 ${cost.gold.toLocaleString()}` });
+      if ((ch.riftShards||0) < cost.shards) return json(res, 400, { error:`星淵碎片不足，需要 ${cost.shards}（星淵裂隙掉落）` });
+      ch.gold -= cost.gold; ch.riftShards -= cost.shards;
+      ledger(ch.id,"gold",-cost.gold,"pet:evolve");
+      pet.stage = stage + 1; save();
+      return ok({ pet, text:`🌟 進化成功！【${pet.name}】進化為 ${petStageIcon(pet.kind,pet.stage)} ${petStageName(pet.kind,pet.stage)}，加成提升至 ${petBonusPct(pet.kind,pet.lv,pet.stage)}%` });
     }
     if (url.pathname === "/api/pet/rename" && req.method === "POST"){
       if (need()) return;

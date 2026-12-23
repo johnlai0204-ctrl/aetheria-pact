@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v4.9 邀請推廣</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v5.0 寵物進化</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.9 邀請推廣（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v5.0 寵物進化（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -177,7 +177,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v4.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v5.0（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -318,7 +318,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="4.9";
+const CLIENT_VERSION="5.0";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -1128,6 +1128,7 @@ function renderPets(){
       (P.activeId===p.id?" <b>出戰中</b>":` <button data-petactive="${p.id}">出戰</button>`)+
       `<br><input data-petname="${p.id}" placeholder="新名字" size="8" value="${esc(petRename[p.id]||"")}">`+
       `<button data-petrename="${p.id}">改名</button>`+
+      (p.evolveCost?` <button data-petevolve="${p.id}">🌟 進化為${esc(p.nextForm)}（Lv${p.evolveCost.lv}・${p.evolveCost.gold.toLocaleString()}金＋${p.evolveCost.shards}碎片）</button>`:" ✨最高形態")+
       (foods.length?` 餵食：`+[...new Map(foods.map(f=>[f.name,f])).values()]
         .map(f=>`<button data-petfeed="${p.id}:${f.id}">${f.icon}${esc(f.name)}</button>`).join("")
         :"（生活背包沒有魚/食物可餵）")+"</div>").join("")
@@ -1142,6 +1143,9 @@ function renderPets(){
     inp.oninput=()=>{petRename[inp.dataset.petname]=inp.value;});
   document.querySelectorAll("[data-petrename]").forEach(b=>b.onclick=()=>
     act("/api/pet/rename",{petId:b.dataset.petrename,name:petRename[b.dataset.petrename]||""}));
+  document.querySelectorAll("[data-petevolve]").forEach(b=>b.onclick=()=>{
+    if(confirm("確定讓寵物進化？將消耗金幣與星淵碎片。"))
+      act("/api/pet/evolve",{petId:b.dataset.petevolve}); });
   document.querySelectorAll("[data-petfeed]").forEach(b=>b.onclick=()=>{
     const [petId,itemId]=b.dataset.petfeed.split(":");
     act("/api/pet/feed",{petId,itemId}); });
