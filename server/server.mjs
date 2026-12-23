@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v3.10（介面優化：目標追蹤/紅點/公告浮字；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v4.0（無盡深淵爬塔；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -15,7 +15,7 @@ export { Weather };
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "3.10";
+export const VERSION = "4.0";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -359,7 +359,20 @@ export const DUNGEONS = {
     floors:[["溫泉小精靈","🧚"],["星屑守衛","⭐"],["燈籠妖","🏮"]],boss:["月見溫泉女王","🌙"],
     hpMul:1.9,atkMul:1.45,expMul:2.2,passExp:50,purpleRate:0.55,
     reward:{gold:8000,diamond:20,seal:12},mats:{mithril:3,dragonscale:1}},
+  abyss:{id:"abyss",name:"無盡深淵",icon:"🕳️",rec:60,daily:2,countKey:"abyssCount",dateKey:"abyssDate",
+    floors:[["深淵爬行者","🕷️"],["深淵祭司","🧙"],["深淵騎士","♞"]],boss:["深淵守門人","👹"],
+    hpMul:2.6,atkMul:1.9,expMul:3,passExp:60,purpleRate:0.6,
+    reward:{gold:0,diamond:0,seal:0},mats:null},
 };
+// v4.0 無盡深淵：每層數值 +6%，每 5 層 BOSS，結算深淵幣
+export const abyssFloorMul = floor => Math.pow(1.06, floor-1);
+export const ABYSS_SHOP = [
+  {id:"diamond",name:"鑽石 x10",coins:50,shards:0,reward:{diamond:10}},
+  {id:"potions",name:"藥水 x20",coins:30,shards:0,reward:{potions:20}},
+  {id:"scrolls",name:"瞬移卷 x10",coins:30,shards:5,reward:{scrolls:10}},
+  {id:"gear",name:"星淵裝備（紫裝保底）",coins:200,shards:20,reward:{gear:true}},
+  {id:"seal",name:"印章 x20",coins:80,shards:10,reward:{seal:20}},
+];
 
 // ---------- 生活系統（v2.4）：釣魚/採集/烹飪 ----------
 // 經濟平衡：生活產出期望收益約同級打怪的 60-80%（魚價/材料價依地圖分級，見下方表）
@@ -697,7 +710,7 @@ function migrateChar(ch){
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
     passPremium:false, passPremiumClaimed:[],
     mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
-    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, onsenClears:0, onsenDate:"", onsenCount:0,
+    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, abyssCoins:0, abyssBest:0, abyssWeek:"", abyssWeekBest:0, abyssCount:0, abyssDate:"", onsenClears:0, onsenDate:"", onsenCount:0,
     palettes:["default"], crafts:0, dailyLife:0, lifeInv:[], foodBuff:null,
     life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
     home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
@@ -1701,6 +1714,29 @@ function partyMembersOnline(username){
 }
 function dungeonFloorSpawn(d){
   const cfg = DUNGEONS[d.kind] || DUNGEONS.temple;
+  if (d.kind === "abyss"){ // v4.0 無盡深淵無限層數
+    const present = dungeonPresent(d);
+    const lv = Math.max(60, ...present.map(c=>c.char.level));
+    const scale = 1 + 0.6*Math.max(0, present.length-1);
+    const mul = abyssFloorMul(d.floor), bossFloor = d.floor % 5 === 0;
+    d.monsters = [];
+    const n = bossFloor ? 1 : 4 + Math.min(6, d.floor);
+    for (let i=0;i<n;i++){
+      const mob = bossFloor ? cfg.boss : cfg.floors[i % cfg.floors.length];
+      const hp = Math.floor((bossFloor ? 9000+lv*320 : 1400+lv*90) * mul * scale);
+      d.monsters.push({ id:"m"+(++monSeq), name:mob[0]+(bossFloor?`・第${d.floor}層`:""),
+        level:lv+d.floor, hp, max:hp, atk:(30+lv*2.4)*mul*(bossFloor?1.5:1),
+        exp:Math.floor((500+lv*40)*mul), icon:mob[1], zone:-1, boss:bossFloor,
+        dungeon:true, temper:"aggro", x:bossFloor?480:120+Math.random()*720,
+        y:bossFloor?150:80+Math.random()*300, cd:0, stunUntil:0, flashUntil:0,
+        atkAt:0, participants:new Set() });
+      const dm = d.monsters[d.monsters.length-1];
+      dm.homeX = dm.x; dm.homeY = dm.y; initMonsterAI(dm);
+    }
+    for (const c of present) eventTo(c, bossFloor?"boss":"dungeon",
+      `🕳️ 無盡深淵 第 ${d.floor} 層${bossFloor?"：深淵守門人出現！":"：擊敗全部守衛"}`);
+    return;
+  }
   const present = dungeonPresent(d);
   const lv = Math.max(cfg.rec, ...present.map(c=>c.char.level), 10);
   const scale = 1 + 0.6*Math.max(0, present.length-1); // 人多怪血量等比提升
@@ -1853,7 +1889,19 @@ function killMonster(client, m){
   // 副本進層 / 通關（組隊實例：在場隊員各得一份獎勵，rewarded 防重領）
   if (scope === "dungeon"){
     const d = dungeonOf(client);
-    if (d && d.monsters.length === 0){
+    if (d && d.kind === "abyss" && d.monsters.length === 0){
+      const present = dungeonPresent(d);
+      const coins = d.floor * 2 + (d.floor % 5 === 0 ? 20 : 0);
+      for (const c of present){
+        ensureAbyssWeek(c.char);
+        c.char.abyssCoins = (c.char.abyssCoins||0) + coins;
+        c.char.abyssBest = Math.max(c.char.abyssBest||0, d.floor);
+        c.char.abyssWeekBest = Math.max(c.char.abyssWeekBest||0, d.floor);
+        c.char.hp = Math.min(maxHp(c.char), c.char.hp + maxHp(c.char)*0.2);
+        eventTo(c,"dungeon",`🕳️ 深淵第 ${d.floor} 層突破！+${coins} 深淵幣（持有 ${c.char.abyssCoins}），回復 20% HP，前往第 ${d.floor+1} 層`);
+      }
+      d.floor++; dungeonFloorSpawn(d); save();
+    } else if (d && d.monsters.length === 0){
       const cfg = DUNGEONS[d.kind] || DUNGEONS.temple;
       const present = dungeonPresent(d);
       if (d.floor >= 3){
@@ -2266,6 +2314,17 @@ export function checkReturnReward(ch, prevLoginAt, now = Date.now()){
   ch.lastReturnAt = now; ch.returnPending = reward;
   return reward;
 }
+export function ensureAbyssWeek(ch){
+  const wk = weekKeyOf();
+  if (ch.abyssWeek !== wk){ ch.abyssWeek = wk; ch.abyssWeekBest = 0; }
+}
+export function abyssLeaderboard(){
+  return Object.values(state.characters)
+    .map(c => { ensureAbyssWeek(c);
+      return { name:c.name, level:c.level, weekBest:c.abyssWeekBest||0, best:c.abyssBest||0 }; })
+    .filter(x => x.weekBest > 0)
+    .sort((a,b) => b.weekBest - a.weekBest).slice(0, 10);
+}
 // v3.8 資料備份＋DB 期限防護：Render 免費 PostgreSQL 90 天到期刪庫
 export function backupStatus(now = Date.now()){
   const envCreated = Date.parse(process.env.DB_CREATED_AT || "");
@@ -2296,6 +2355,9 @@ function mePayload(ch){
     guilds: Object.values(state.guilds).map(g=>({ id:g.id, name:g.name, level:g.level, members:g.members.length })),
     atk:atkOf(ch), def:defOf(ch), maxHp:maxHp(ch), maxMp:maxMp(ch), expNeed:expNeed(ch.level),
     retention: retentionPayload(ch), tutorial: tutorialPayload(ch), returnPending: ch.returnPending || null,
+    abyss: (()=>{ ensureAbyssWeek(ch); return { coins:ch.abyssCoins||0,
+      shards:ch.riftShards||0, best:ch.abyssBest||0, weekBest:ch.abyssWeekBest||0,
+      shop:ABYSS_SHOP, leaderboard:abyssLeaderboard() }; })(),
     dungeonParty: (()=>{ const pid=partyOf.get(ch.username);
       const d = pid ? [...dungeons.values()].find(x=>x.partyId===pid) : null;
       return d ? { floor:d.floor, kind:d.kind||"temple",
@@ -2453,6 +2515,20 @@ export function createServer(){
       ch.tutorialStep = step + 1; save();
       return ok({ text:`🎓 新手任務「${cur.title}」完成！獎勵已發放`,
         tutorial:tutorialPayload(ch) });
+    }
+    if (url.pathname === "/api/abyss/shop" && req.method === "POST"){
+      if (need()) return;
+      const item = ABYSS_SHOP.find(x => x.id === body.item);
+      if (!item) return json(res, 400, { error:"商品不存在" });
+      if ((ch.abyssCoins||0) < item.coins || (ch.riftShards||0) < item.shards)
+        return json(res, 400, { error:`需要 ${item.coins} 深淵幣${item.shards?`＋${item.shards} 裂隙碎片`:""}` });
+      ch.abyssCoins -= item.coins; ch.riftShards -= item.shards;
+      let text = `🕳️ 兌換「${item.name}」成功`;
+      if (item.reward.gear){
+        const gear = makeItem(ch.level, RARITIES[Math.random()<0.3?4:3], null, 0, "星淵");
+        ch.inv.push(gear); text += `：【${gear.rarName}】${gear.icon}${gear.name}`;
+      } else for (const [k,v] of Object.entries(item.reward)) ch[k] = (ch[k]||0) + v;
+      save(); return ok({ text });
     }
     if (url.pathname === "/api/return-ack" && req.method === "POST"){
       if (need()) return;

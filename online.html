@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v3.10 介面優化</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v4.0 無盡深淵</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.10 介面優化（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.0 無盡深淵（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -124,6 +124,8 @@
     <button id="btn-pass-claim">領取通行證獎勵</button></div>
   <div class="card" data-group="quest"><h2>🛕♨️ 副本・沉沒神殿／星空溫泉鄉</h2><div id="dungeon">—</div>
     <button id="btn-dungeon">進入沉沒神殿</button><button id="btn-onsen">進入星空溫泉鄉</button><button id="btn-dungeon-exit">離開副本</button></div>
+  <div class="card" data-group="quest"><h2>🕳️ 無盡深淵（Lv60+・每日 2 次）</h2><div id="abyss">—</div>
+    <button id="btn-abyss">進入無盡深淵</button><div id="abyss-shop"></div><div id="abyss-rank"></div></div>
   <div class="card event-card" data-group="quest" id="event-card"><h2>🎆 節慶活動・蒼穹跨年祭</h2><div id="event">登入後顯示活動任務與兌換商店</div></div>
   <div class="card" data-group="quest"><h2>🐲 世界 BOSS</h2><div id="worldboss">—</div>
     <button id="btn-wboss">挑戰世界 BOSS</button></div>
@@ -162,7 +164,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v3.10（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v4.0（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -303,7 +305,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="3.10";
+const CLIENT_VERSION="4.0";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -669,6 +671,15 @@ function renderPanels(){
   if(open==="quest")$("quest").innerHTML=`擊敗怪物 ${me.questKills}/${me.questNeed}（委託階級 ${me.questTier}，獎勵 ${200*me.questTier} 金＋${me.questTier} 印章${me.questTier>=3?"＋2 鑽":""}）`;
   const today=new Date().toDateString();
   const daily=[["dk30","狩獵 30 隻",30,me.dailyKills],["dc1","完成委託 1 次",1,me.dailyCommissions],["dk100","狩獵 100 隻",100,me.dailyKills],["dlife5","生活操作 5 次",5,me.dailyLife||0]];
+  if(open==="quest"&&meData.abyss){ const a=meData.abyss;
+    $("abyss").innerHTML=`深淵幣 ${a.coins}｜裂隙碎片 ${a.shards}｜歷史最高 ${a.best} 層｜本週最高 ${a.weekBest} 層<br><small>每層 +6% 強度，每 5 層 BOSS，清層得深淵幣並回復 20% HP</small>`;
+    $("abyss-shop").innerHTML=a.shop.map(x=>
+      `<button data-abyss-shop="${x.id}">${x.name}（${x.coins} 幣${x.shards?`＋${x.shards} 碎片`:""}）</button>`).join(" ");
+    document.querySelectorAll("[data-abyss-shop]").forEach(b=>
+      b.onclick=()=>act("/api/abyss/shop",{item:b.dataset.abyssShop}));
+    $("abyss-rank").innerHTML=a.leaderboard.length
+      ?"🏆 本週深淵榜："+a.leaderboard.map((x,i)=>`${i+1}. ${esc(x.name)} ${x.weekBest}層`).join("｜")
+      :"<small>本週尚無人挑戰深淵</small>"; }
   if(open==="quest")$("daily").innerHTML=`簽到連續 ${me.signinStreak} 天${me.signinDate===today?"（今日已簽）":""}<br>`+
     daily.map(d=>`${me.dailyClaimed.includes(d[0])?"✅":d[3]>=d[2]?"🎁":"⬜"} ${d[1]} ${Math.min(d[3],d[2])}/${d[2]}`).join("<br>");
   const ret=meData.retention||{weekly:[],pass:{tiers:[],exp:0,tier:0},claimable:0};
@@ -1150,6 +1161,7 @@ $("btn-pass-claim").onclick=()=>act("/api/pass/claim");
 $("btn-dungeon").onclick=()=>act("/api/dungeon/start",{dungeon:"temple"});
 $("btn-onsen").onclick=()=>act("/api/dungeon/start",{dungeon:"onsen"});
 $("btn-dungeon-exit").onclick=()=>act("/api/dungeon/exit");
+$("btn-abyss").onclick=()=>act("/api/dungeon/start",{dungeon:"abyss"});
 $("btn-wboss").onclick=()=>act("/api/worldboss/challenge");
 $("btn-draw").onclick=()=>act("/api/collection/draw");
 $("btn-achieve").onclick=()=>act("/api/achievement/claim");

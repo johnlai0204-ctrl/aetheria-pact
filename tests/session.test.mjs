@@ -25,7 +25,7 @@ async function api(p, body, token, admin){
 }
 
 test("v3.4 signed session: verify, tamper, expiry", async () => {
-  assert.equal(VERSION, "3.10");
+  assert.equal(VERSION, "4.0");
   await api("/api/register", { username:"sessalice", password:"secret1" });
   const { data } = await api("/api/login", { username:"sessalice", password:"secret1" });
   assert.match(data.token, /^v1\./, "login returns signed token");
@@ -43,7 +43,7 @@ test("v3.4 signed session: verify, tamper, expiry", async () => {
   await api("/api/character", { name:"sessalice", cls:"knight" }, data.token);
   const me = await api("/api/me", null, data.token);
   assert.equal(me.status, 200);
-  assert.equal(me.data.version, "3.10");
+  assert.equal(me.data.version, "4.0");
 });
 
 test("GM kick and ban revoke sessions (epoch)", async () => {
@@ -92,7 +92,7 @@ test("manifest relative paths + Pages workflow test gate, frontend only", () => 
   assert.match(index, /location\.replace\("online\.html"/);
   assert.match(index, /href="single\.html"/);
   const single = fs.readFileSync(new URL("../single.html", import.meta.url), "utf8");
-  assert.match(single, /單機測試版 v3\.10/);
+  assert.match(single, /單機測試版 v4\.0/);
   assert.match(wf, /npm run build/); // dist 含 single.html
   const render = fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8");
   assert.match(render, /SESSION_SECRET/);
@@ -104,10 +104,10 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
   assert.equal(anon.status, 401, "anonymous reports rejected");
   const login = await api("/api/login", { username:"sessalice", password:"secret1" });
   const r1 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"3.10", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"4.0", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r1.status, 200); assert.equal(r1.data.deduped, false);
   const r2 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"3.10", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"4.0", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r2.data.deduped, true, "same message within 60s deduped");
   const ov = await api("/api/admin/overview", null, null, true);
   assert.ok(ov.data.clientErrors24h >= 1);
@@ -121,7 +121,7 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
 test("v3.5 frontend: version banner, reconnect overlay, adaptive quality", () => {
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
-  assert.match(online, /const CLIENT_VERSION="3\.10"/);
+  assert.match(online, /const CLIENT_VERSION="4\.0"/);
   assert.match(online, /function checkVersion\(serverVersion\)/);
   assert.match(online, /id="version-banner"/);
   assert.match(online, /reportClientError\("draw"/);
@@ -280,4 +280,31 @@ test("v3.10 UI: quest tracker, badges, announce toast, skill cooldown", () => {
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
   assert.match(css, /#quest-tracker/);
   assert.match(css, /tracker-pulse/);
+});
+
+test("v4.0 endless abyss: config, shop, leaderboard", async () => {
+  const { DUNGEONS, ABYSS_SHOP, abyssFloorMul } = await import("../server/server.mjs");
+  assert.equal(DUNGEONS.abyss.rec, 60);
+  assert.equal(DUNGEONS.abyss.daily, 2);
+  assert.ok(abyssFloorMul(10) > abyssFloorMul(5));
+  assert.ok(ABYSS_SHOP.some(x => x.id === "gear" && x.shards > 0));
+  // 商店兌換：幣不足擋下、足夠成功
+  const token = signSession("sessalice");
+  const ch = __state.characters.sessalice;
+  ch.abyssCoins = 10; ch.riftShards = 0;
+  const poor = await api("/api/abyss/shop", { item:"diamond" }, token);
+  assert.equal(poor.status, 400);
+  ch.abyssCoins = 100;
+  const before = ch.diamond;
+  const bought = await api("/api/abyss/shop", { item:"diamond" }, token);
+  assert.equal(bought.status, 200);
+  assert.equal(ch.diamond, before + 10);
+  assert.equal(ch.abyssCoins, 50);
+  // me 含深淵資訊與排行榜
+  const me = await api("/api/me", null, token);
+  assert.ok(me.data.abyss);
+  assert.ok(Array.isArray(me.data.abyss.leaderboard));
+  const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
+  assert.match(online, /btn-abyss/);
+  assert.match(online, /無盡深淵/);
 });
