@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v2.9</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v2.9.1</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.9（節慶活動・蒼穹跨年祭）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.9.1（分類按鈕抽屜＋蒼穹跨年祭）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -130,7 +130,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v2.9（節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v2.9.1（節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -249,12 +249,12 @@ function connectWs(){
       siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;lifeNodes=m.lifeNodes||[];eventInfo=m.event||eventInfo;updateLifeFab();
       AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"?"siege":scope==="dungeon"?"dungeon":null,
         !!(wbInfo.active&&monsters.some(x=>x.worldBoss)),dungeonInfo?dungeonInfo.kind:null));
-      $("hud").textContent="已連線 · "+m.zoneName; renderBars();}
+      {const ht="已連線 · "+m.zoneName; if($("hud").textContent!==ht)$("hud").textContent=ht;} renderBars();}
     else if(m.type==="chat")log(`💬 ${m.from}：${m.text}`);
     else if(m.type==="event"){log(m.text); onEvent(m);}
     else if(m.type==="welcome"){$("hud").textContent="已連線 · "+m.zone;
       log("👋 歡迎，"+m.you.name+"（多人版 v"+(m.version||"1.0")+"）");
-      $("loginbar").style.display="none"; document.body.classList.add("logged-in"); refreshMe(); showMarket(); showRank();}
+      $("loginbar").style.display="none"; document.body.classList.add("logged-in"); refreshMe();}
   };
   ws.onclose=()=>{
     if(wantOnline&&reconnects<8){ reconnects++;
@@ -303,23 +303,40 @@ function onEvent(m){
   if(m.kind==="boss")SFX.boss();
   if(["dungeon","siege","party","guild","zone"].includes(m.kind))refreshMe();
 }
+let barsSig="";
 function renderBars(){
   const p=myPlayer(); if(!p)return;
-  $("nameplate").textContent=`${p.title?"【"+p.title+"】":""}${p.name}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`;
-  $("hpbar").style.width=(100*p.hp/p.maxHp)+"%"; $("hptext").textContent=`HP ${p.hp} / ${p.maxHp}`;
-  $("mpbar").style.width=(100*p.mp/p.maxMp)+"%"; $("mptext").textContent=`MP ${p.mp} / ${p.maxMp}`;
-  $("expbar").style.width=(100*p.exp/p.expNeed)+"%"; $("exptext").textContent=`EXP ${p.exp} / ${p.expNeed}`;
+  const sig=[p.title,p.name,p.level,p.gold,p.diamond,p.seal,p.potions,
+    p.hp,p.maxHp,p.mp,p.maxMp,p.exp,p.expNeed].join("|");
+  if(sig!==barsSig){ barsSig=sig; // v2.9.1：狀態同步 10Hz，未變不碰 DOM
+    $("nameplate").textContent=`${p.title?"【"+p.title+"】":""}${p.name}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`;
+    $("hpbar").style.width=(100*p.hp/p.maxHp)+"%"; $("hptext").textContent=`HP ${p.hp} / ${p.maxHp}`;
+    $("mpbar").style.width=(100*p.mp/p.maxMp)+"%"; $("mptext").textContent=`MP ${p.mp} / ${p.maxMp}`;
+    $("expbar").style.width=(100*p.exp/p.expNeed)+"%"; $("exptext").textContent=`EXP ${p.exp} / ${p.expNeed}`;
+  }
   $("lowhp").style.opacity=p.hp<p.maxHp*0.3?String(0.55+0.35*Math.sin(Date.now()/180)):"0";
   if(document.activeElement!==$("zone"))$("zone").value=String(zoneIdx);
   renderSkillbar();
 }
+let skillbarCls="";
 function renderSkillbar(){
   const cls=me?me.cls:"knight";
   const cds=me&&me.skillCd?me.skillCd:[0,0,0,0];
-  $("skillbar").innerHTML=SKILLS[cls].map((s,i)=>
-    `<button data-skill="${i}">✨ ${s[0]}<small>按鍵 ${i+1}｜CD ${s[1]}s</small>${cds[i]>0?`<i class="cd">${Math.ceil(cds[i])}</i>`:""}</button>`).join("");
-  document.querySelectorAll("[data-skill]").forEach(b=>b.onclick=()=>cast(+b.dataset.skill));
+  const bar=$("skillbar");
+  if(skillbarCls!==cls){ skillbarCls=cls; // 只在換職業重建，冷卻只改文字
+    bar.innerHTML=SKILLS[cls].map((s,i)=>
+      `<button data-skill="${i}">✨ ${s[0]}<small>按鍵 ${i+1}｜CD ${s[1]}s</small><i class="cd"></i></button>`).join("");
+  }
+  bar.querySelectorAll(".cd").forEach((cd,i)=>{
+    const t=cds[i]>0?String(Math.ceil(cds[i])):"";
+    if(cd.textContent!==t)cd.textContent=t;
+  });
 }
+document.addEventListener("click",e=>{ // 事件委派：技能/背包格只綁一次
+  const sk=e.target.closest("[data-skill]"); if(sk){cast(+sk.dataset.skill);return;}
+  const inv=e.target.closest("[data-inv]");
+  if(inv){selectedInv=+inv.dataset.inv;renderPanels();}
+});
 async function refreshMe(){ if(!token)return; try{
   meData=await api("/api/me"); me=meData.character; renderPanels();
  }catch(e){} }
@@ -336,37 +353,52 @@ function mainProgress(q){
 }
 function renderPanels(){
   if(!me||!meData)return;
-  $("me").innerHTML=`${esc(me.name)}（${CLSNAME[me.cls]}）Lv.${me.level}｜${ZONES[me.zone].name}<br>`+
+  /* v2.9.1 懶渲染：只渲染開啟中的分類；關閉時只算紅點 */
+  const open=UI?UI.openCat():"";
+  { const ret0=meData.retention||{claimable:0};
+    const questClaim=ret0.claimable||0;
+    const eventClaim=(meData.event&&meData.event.readyCount)||0;
+    const badge=$("quest-badge");
+    if(badge){badge.hidden=!(questClaim+eventClaim);
+      badge.textContent=questClaim+eventClaim||"";}
+    if(UI)UI.setBadgeCounts({quest:questClaim,event:eventClaim,
+      home:meData.home&&meData.home.messages?meData.home.messages.length:null,
+      social:meData.partyInvite?1:0});
+  }
+  if(open==="char")$("me").innerHTML=`${esc(me.name)}（${CLSNAME[me.cls]}）Lv.${me.level}｜${ZONES[me.zone].name}<br>`+
     `攻擊 ${meData.atk}｜防禦 ${meData.def}｜擊殺 ${me.kills}<br>`+
     `💰 ${me.gold} 金 💎 ${me.diamond} 鑽 🔖 ${me.seal} 印章 🧪 x${me.potions} 🌀 x${me.scrolls}`+
     (meData.life?`<br>${meData.life.skills.map(sk=>`${sk.icon}${sk.name} Lv.${sk.lv}`).join("｜")}`+
       (meData.life.foodBuff?`<br>${meData.life.foodBuff.icon}【${esc(meData.life.foodBuff.name)}】增益剩 ${Math.floor(meData.life.foodBuff.leftSec/60)}:${String(meData.life.foodBuff.leftSec%60).padStart(2,"0")}`:""):"");
-  $("equip").innerHTML=["weapon","armor","accessory"].map(slot=>{
+  if(open==="char")$("equip").innerHTML=["weapon","armor","accessory"].map(slot=>{
     const it=me.equipped[slot];
     return `${SLOTNAME[slot]}：${it?`<span class="r-${it.rar}">【${it.rarName}】${it.icon||""}${esc(it.name)}${slot==="weapon"?" +"+me.weaponPlus:""}</span>${affixText(it)} <button data-unequip="${slot}">卸下</button>`:"（空）"}`;
   }).join("<br>")+`<br><small>強化：+6 前必成，之後成功率 ${Math.round(meData.enhanceRate*100)}%，費用 ${meData.enhanceCost} 金，失敗退回（最低 +6）</small>`;
-  document.querySelectorAll("[data-unequip]").forEach(b=>b.onclick=()=>act("/api/unequip",{slot:b.dataset.unequip}));
+  if(open==="char")document.querySelectorAll("[data-unequip]").forEach(b=>b.onclick=()=>act("/api/unequip",{slot:b.dataset.unequip}));
   if(selectedInv>=me.inv.length)selectedInv=-1;
-  $("inv").innerHTML=me.inv.length?me.inv.map((it,i)=>
-    `<button class="invcell ${i===selectedInv?"sel":""}" data-inv="${i}" title="【${it.rarName}】${esc(it.name)} 約${it.price}金">
-      <span class="r-${it.rar}">${it.icon||"🎒"}</span><small>${it.rarName}</small></button>`).join("")
-    :"（空）打怪掉落裝備。";
-  document.querySelectorAll("[data-inv]").forEach(b=>b.onclick=()=>{selectedInv=+b.dataset.inv;renderPanels();});
+  if(open==="bag"){ // 長列表分段：先 60 格
+    const pg=UI?UI.pageSlice("inv",me.inv.map((it,i)=>[it,i]),60)
+      :{items:me.inv.map((it,i)=>[it,i]),moreHtml:""};
+    $("inv").innerHTML=me.inv.length?pg.items.map(([it,i])=>
+      `<button class="invcell ${i===selectedInv?"sel":""}" data-inv="${i}" title="【${it.rarName}】${esc(it.name)} 約${it.price}金">
+        <span class="r-${it.rar}">${it.icon||"🎒"}</span><small>${it.rarName}</small></button>`).join("")+pg.moreHtml
+      :"（空）打怪掉落裝備。";
+  }
   const sel=me.inv[selectedInv];
-  $("invsel").innerHTML=sel?`選取：<span class="r-${sel.rar}">【${sel.rarName}】${sel.icon||""}${esc(sel.name)}</span>（${SLOTNAME[sel.slot]}）約 ${sel.price} 金${affixText(sel)}`:"尚未選取物品";
+  if(open==="bag")$("invsel").innerHTML=sel?`選取：<span class="r-${sel.rar}">【${sel.rarName}】${sel.icon||""}${esc(sel.name)}</span>（${SLOTNAME[sel.slot]}）約 ${sel.price} 金${affixText(sel)}`:"尚未選取物品";
   const cr=meData.crafting, ap=meData.appearance;
-  if(cr&&ap){
+  if((open==="bag"||open==="char")&&cr&&ap){
     const matName=id=>{const m=cr.materials.find(x=>x.id===id);return m?m.icon+m.name:id;};
-    $("craft").innerHTML=
+    if(open==="bag")$("craft").innerHTML=
       `材料：${cr.materials.map(m=>`${m.icon}${m.name} <b>${m.count}</b>`).join("｜")}<br>`+
       `<small>分解得材料：白=鐵片x2、綠=鐵片x4+精鋼x1、藍=精鋼x4+秘銀x1、紫=秘銀x4+龍鱗片x1、紅=秘銀x6+龍鱗片x4（另得少量金幣）</small><br>`+
       cr.recipes.map(r=>`【${r.rarName}裝】成功率 ${Math.round(r.rate*100)}%｜${Object.entries(r.mats).map(([k,n])=>`${matName(k)}x${n}`).join("＋")}＋${r.gold}金<br>`+
         ["weapon","armor","accessory"].map(slot=>
           `<button data-craft="${r.rar}:${slot}">合成${r.rarName}${SLOTNAME[slot]}</button>`).join("")).join("<br>")+
       `<br><small>失敗：金幣全耗、材料耗一半（無條件進位）。合成裝帶隨機詞綴，部位指定、種類隨機。已成功合成 ${me.crafts||0} 次</small>`;
-    document.querySelectorAll("[data-craft]").forEach(b=>b.onclick=()=>{
+    if(open==="bag")document.querySelectorAll("[data-craft]").forEach(b=>b.onclick=()=>{
       const [rar,slot]=b.dataset.craft.split(":"); act("/api/craft",{rar,slot}); });
-    $("appearance").innerHTML=
+    if(open==="char")$("appearance").innerHTML=
       `稱號：${ap.titleName?"【"+esc(ap.titleName)+"】":"（未佩戴）"}<br>`+
       ap.titles.map(t=>t.unlocked
         ?`<button data-title="${t.id}">${ap.title===t.id?"✅":""}【${esc(t.name)}】</button>`
@@ -376,65 +408,60 @@ function renderPanels(){
       `色票（披風/盔甲主色）：`+
       ap.palettes.map(pa=>`<button data-palette="${pa.id}">${ap.palette===pa.id?"✅":""}${pa.color?`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${pa.color}"></i>`:""}${esc(pa.name)}${pa.owned?"":pa.event?"（活動限定）":`（${pa.cost}金）`}</button>`).join(" ")+
       `<br><small>武器光效：強化 +7 微光、+9 明亮光暈、+11 強光＋粒子，其他玩家也看得到</small>`;
-    document.querySelectorAll("[data-title]").forEach(b=>b.onclick=()=>act("/api/title",{title:b.dataset.title}));
-    document.querySelectorAll("[data-palette]").forEach(b=>b.onclick=()=>act("/api/palette",{palette:b.dataset.palette}));
+    if(open==="char")document.querySelectorAll("[data-title]").forEach(b=>b.onclick=()=>act("/api/title",{title:b.dataset.title}));
+    if(open==="char")document.querySelectorAll("[data-palette]").forEach(b=>b.onclick=()=>act("/api/palette",{palette:b.dataset.palette}));
   }
-  $("shop").innerHTML=`藥水 ${me.potions} 瓶｜瞬移卷 ${me.scrolls} 張｜印章 ${me.seal}（5 印章換刻印箱，保底綠裝）`;
+  if(open==="bag")$("shop").innerHTML=`藥水 ${me.potions} 瓶｜瞬移卷 ${me.scrolls} 張｜印章 ${me.seal}（5 印章換刻印箱，保底綠裝）`;
   const mq=MAINQUESTS[me.mainIdx];
-  $("mainquest").innerHTML=mq?`【${mq[0]}】${mq[1]}（${Math.min(mainProgress(mq),mq[2])}/${mq[2]}）`:"主線已全部完成 🎉";
-  $("quest").innerHTML=`擊敗怪物 ${me.questKills}/${me.questNeed}（委託階級 ${me.questTier}，獎勵 ${200*me.questTier} 金＋${me.questTier} 印章${me.questTier>=3?"＋2 鑽":""}）`;
+  if(open==="quest")$("mainquest").innerHTML=mq?`【${mq[0]}】${mq[1]}（${Math.min(mainProgress(mq),mq[2])}/${mq[2]}）`:"主線已全部完成 🎉";
+  if(open==="quest")$("quest").innerHTML=`擊敗怪物 ${me.questKills}/${me.questNeed}（委託階級 ${me.questTier}，獎勵 ${200*me.questTier} 金＋${me.questTier} 印章${me.questTier>=3?"＋2 鑽":""}）`;
   const today=new Date().toDateString();
   const daily=[["dk30","狩獵 30 隻",30,me.dailyKills],["dc1","完成委託 1 次",1,me.dailyCommissions],["dk100","狩獵 100 隻",100,me.dailyKills],["dlife5","生活操作 5 次",5,me.dailyLife||0]];
-  $("daily").innerHTML=`簽到連續 ${me.signinStreak} 天${me.signinDate===today?"（今日已簽）":""}<br>`+
+  if(open==="quest")$("daily").innerHTML=`簽到連續 ${me.signinStreak} 天${me.signinDate===today?"（今日已簽）":""}<br>`+
     daily.map(d=>`${me.dailyClaimed.includes(d[0])?"✅":d[3]>=d[2]?"🎁":"⬜"} ${d[1]} ${Math.min(d[3],d[2])}/${d[2]}`).join("<br>");
   const ret=meData.retention||{weekly:[],pass:{tiers:[],exp:0,tier:0},claimable:0};
   const rewardText=r=>Object.entries(r||{}).map(([k,v])=>({gold:v+"金",diamond:v+"鑽",seal:v+"印章",potions:"藥水x"+v}[k]||k+v)).join("＋");
-  $("weekly").innerHTML=ret.weekly.map(w=>`${w.claimed?"✅":w.ready?"🎁":"⬜"} ${esc(w.name)} ${w.progress}/${w.need}（${rewardText(w.reward)}）`).join("<br>")+
+  if(open==="quest")$("weekly").innerHTML=ret.weekly.map(w=>`${w.claimed?"✅":w.ready?"🎁":"⬜"} ${esc(w.name)} ${w.progress}/${w.need}（${rewardText(w.reward)}）`).join("<br>")+
     `<br><small>台灣時間週一 00:00 重置</small>`;
   const ps=ret.pass;
-  $("pass").innerHTML=`賽季 ${esc(ps.season||"")}｜第 ${ps.tier}/10 階｜經驗 ${ps.exp}${ps.nextExp?`（下一階 ${ps.nextExp}）`:"（已滿階）"}<br>`+
+  if(open==="quest")$("pass").innerHTML=`賽季 ${esc(ps.season||"")}｜第 ${ps.tier}/10 階｜經驗 ${ps.exp}${ps.nextExp?`（下一階 ${ps.nextExp}）`:"（已滿階）"}<br>`+
     ps.tiers.map(t=>`${t.claimed?"✅":t.ready?"🎁":"⬜"}${t.tier}`).join(" ")+
     `<br><small>擊殺+1、委託+5、副本通關+30、每日領取每項+20、每週領取每項+80；每月 1 日重置</small>`;
   const prevExp=ps.tier>0?ps.tiers[ps.tier-1].exp:0;
   const pct=ps.nextExp?Math.min(100,Math.max(0,(ps.exp-prevExp)/(ps.nextExp-prevExp)*100)):100;
-  $("passbar").style.width=pct+"%";
-  $("passtext").textContent=ps.nextExp?`通行證 ${ps.exp}/${ps.nextExp}`:"通行證已滿階";
-  const badge=$("quest-badge");
-  const claimTotal=ret.claimable+((meData.event&&meData.event.readyCount)||0);
-  badge.hidden=!claimTotal; badge.textContent=claimTotal||"";
-  const menuBtn=document.getElementById("immersive-menu");
-  if(menuBtn)menuBtn.classList.toggle("has-badge",!!claimTotal);
+  if(open==="quest")$("passbar").style.width=pct+"%";
+  if(open==="quest")$("passtext").textContent=ps.nextExp?`通行證 ${ps.exp}/${ps.nextExp}`:"通行證已滿階";
   const dp=meData.dungeonParty;
-  $("dungeon").innerHTML=dungeonInfo?`${dungeonInfo.kind==="onsen"?"♨️":"🛕"} ${esc(dungeonInfo.name||"副本")}進行中：第 ${dungeonInfo.floor} 層${dungeonInfo.party?"（組隊實例）":""}${dungeonInfo.members&&dungeonInfo.members.length?`<br>在場：${dungeonInfo.members.map(esc).join("、")}`:""}`
+  if(open==="quest")$("dungeon").innerHTML=dungeonInfo?`${dungeonInfo.kind==="onsen"?"♨️":"🛕"} ${esc(dungeonInfo.name||"副本")}進行中：第 ${dungeonInfo.floor} 層${dungeonInfo.party?"（組隊實例）":""}${dungeonInfo.members&&dungeonInfo.members.length?`<br>在場：${dungeonInfo.members.map(esc).join("、")}`:""}`
     :dp?`${dp.kind==="onsen"?"♨️":"🛕"} 隊伍副本「${esc(dp.name||"副本")}」進行中：第 ${dp.floor} 層，隊長 ${esc(dp.leader)}<br>在場：${dp.present.map(esc).join("、")||"（無）"}<br>按對應副本按鈕加入同一實例${dp.isMember?"（重進不扣次數）":""}`
     :`🛕 沉沒神殿：3 層＋BOSS，通關 3000金/10鑽/6印章＋藍紫裝（紫 30%），今日 ${me.dungeonDate===today?me.dungeonCount:0}/3，建議 15 級<br>`+
      `♨️ 星空溫泉鄉：3 層＋月見溫泉女王，通關 8000金/20鑽/12印章＋藍紫裝（紫 55%）＋秘銀x3/龍鱗片x1，今日 ${me.onsenDate===today?me.onsenCount:0}/2（與神殿分開），建議 45 級組隊<br>`+
      `<small>獎勵在場隊員各一份；組隊由隊長開啟，隊員再按對應按鈕加入同一實例；死亡/離開後實例還在可免費重進</small>`;
   const wbLeft=Math.max(0,Math.ceil(((wbInfo.nextAt||0)-Date.now())/1000));
-  $("worldboss").innerHTML=wbInfo.active?"🐲 蒼穹古龍在試煉平原討伐進行中！"
+  if(open==="quest")$("worldboss").innerHTML=wbInfo.active?"🐲 蒼穹古龍在試煉平原討伐進行中！"
     :wbLeft>0?`下次刷新倒數 ${Math.floor(wbLeft/60)}:${String(wbLeft%60).padStart(2,"0")}（刷新前 1 分鐘全服公告）`
     :"蒼穹古龍可挑戰！拍賣分紅給參與者＋15 鑽";
   const cards=Object.entries(me.cards||{});
   const gs=Object.entries(me.guardians||{});
-  $("collection").innerHTML=
+  if(open==="char")$("collection").innerHTML=
     `怪物卡 ${cards.length} 種（攻擊 +${Math.min(10,cards.length*0.5).toFixed(1)}%）${cards.length?"："+cards.map(([n,c])=>esc(n)+"x"+c).join("、"):"（打怪 18% 掉卡）"}<br>`+
     `守護精靈：${gs.length?gs.map(([n,star])=>{const g=GUARDIANS.find(x=>x[0]===n);
       return `<button data-guardian="${esc(n)}">${g?g[1]:""}${esc(n)} ${"★".repeat(star)}${me.guardianEquipped===n?"（出戰）":""}</button>`;}).join(" "):"尚未擁有"}<br>`+
     `成就：${ACHIEVEMENTS.map(a=>`${me.achievements.includes(a[0])?"✅":"⬜"}${a[1]}`).join("、")}`;
-  document.querySelectorAll("[data-guardian]").forEach(b=>b.onclick=()=>act("/api/collection/guardian",{name:b.dataset.guardian}));
+  if(open==="char")document.querySelectorAll("[data-guardian]").forEach(b=>b.onclick=()=>act("/api/collection/guardian",{name:b.dataset.guardian}));
   const codex=Object.entries(me.codex||{});
-  $("codex").innerHTML=(codex.length?codex.map(([n,k])=>`${esc(n)}：${k} 隻${k>=3?" ✅":""}`).join("<br>"):"擊殺怪物累積圖鑑。")
+  if(open==="char")$("codex").innerHTML=(codex.length?(UI?UI.pageSlice("codex",codex,40).items:codex).map(([n,k])=>`${esc(n)}：${k} 隻${k>=3?" ✅":""}`).join("<br>")+(UI?UI.pageSlice("codex",codex,40).moreHtml:""):"擊殺怪物累積圖鑑。")
     +"<br><small>⚠紅名＝主動攻擊，🌿被動，🐾膽小受傷低血會逃跑回血。</small>";
-  $("party").innerHTML=(meData.party?`隊伍：${meData.party.members.map(esc).join("、")}（同場經驗加成）`:"尚未組隊。邀請真玩家一起打怪。")+
+  if(open==="social")$("party").innerHTML=(meData.party?`隊伍：${meData.party.members.map(esc).join("、")}（同場經驗加成）`:"尚未組隊。邀請真玩家一起打怪。")+
     (meData.partyInvite?`<br>🎁 ${esc(meData.partyInvite.fromName)} 邀請你組隊`:"");
   const g=meData.guild;
-  $("guild").innerHTML=g?`【${esc(g.name)}】Lv.${g.level}｜貢獻 ${g.contrib}/${g.level*100}<br>全盟攻擊 +${Math.min(15,g.level*2)}%｜成員 ${g.members.map(esc).join("、")}`
+  if(open==="social")$("guild").innerHTML=g?`【${esc(g.name)}】Lv.${g.level}｜貢獻 ${g.contrib}/${g.level*100}<br>全盟攻擊 +${Math.min(15,g.level*2)}%｜成員 ${g.members.map(esc).join("、")}`
     :"尚未加入血盟。君主 20 級＋50000 金可創盟，或加入下方血盟。";
-  $("guildlist").innerHTML=(meData.guilds||[]).map(x=>
+  if(open==="social")$("guildlist").innerHTML=(meData.guilds||[]).map(x=>
     `【${esc(x.name)}】Lv.${x.level}（${x.members} 人）<button data-join="${x.id}">加入</button>`).join("<br>");
-  document.querySelectorAll("[data-join]").forEach(b=>b.onclick=()=>act("/api/guild/join",{guildId:b.dataset.join}));
+  if(open==="social")document.querySelectorAll("[data-join]").forEach(b=>b.onclick=()=>act("/api/guild/join",{guildId:b.dataset.join}));
   const lastSiege=meData.castle.lastSiegeAt?new Date(meData.castle.lastSiegeAt).toLocaleString("zh-TW",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}):"尚無紀錄";
-  $("siege").innerHTML=(siegeInfo?`攻城進行中：${siegeInfo.phase==="tower"?"摧毀守護塔":siegeInfo.phase==="crown"?"拾取冠冕":"守住冠冕"}`
+  if(open==="social")$("siege").innerHTML=(siegeInfo?`攻城進行中：${siegeInfo.phase==="tower"?"摧毀守護塔":siegeInfo.phase==="crown"?"拾取冠冕":"守住冠冕"}`
     :`目前城主：【${esc(meData.castle.ownerName)}】｜你的勝場 ${me.siegeWins}<br>上次攻城：${lastSiege}${meData.castle.lastSiegeWinner?`（勝者【${esc(meData.castle.lastSiegeWinner)}】）`:""}｜隨時可發起攻城`)+
     `<br><small>流程：摧毀守護塔→拾取冠冕→守住 60 秒（測試版）。需血盟，同盟可加入。</small>`;
   { const buffs=[]; // v2.8 buff 圖示列：食物/家園休息/寵物加成
@@ -446,10 +473,10 @@ function renderPanels(){
     const ap=meData.pet&&meData.pet.pets.find(x=>x.id===meData.pet.activeId);
     if(ap)buffs.push({icon:ap.icon,text:ap.name+" Lv."+ap.lv,label:"寵物跟隨加成"});
     UI.setBuffs(buffs); }
-  renderEvent();
-  renderLife();
-  renderHome();
-  renderPets();
+  if(open==="event")renderEvent();
+  if(open==="life")renderLife();
+  if(open==="home")renderHome();
+  if(open==="pet")renderPets();
   renderSkillbar();
 }
 
@@ -490,7 +517,7 @@ function renderEvent(){
     if(confirm("確定兌換這個活動獎勵？"))act("/api/event/exchange",{itemId:b.dataset.eventExchange});
   });
 }
-setInterval(()=>{ if(meData&&meData.event)renderEvent(); },1000);
+setInterval(()=>{ if(meData&&meData.event&&UI&&UI.isOpen("event"))renderEvent(); },1000);
 const KINDNAME={fish:"魚",herb:"花草",ore:"礦石",wood:"木材",food:"食物"};
 function nearestLifeNode(){
   const my=myPlayer(); if(!my||!scope.startsWith("zone:"))return null;
@@ -499,8 +526,14 @@ function nearestLifeNode(){
     if(d<bd){bd=d;best=n;}}
   return bd<=120?best:null;
 }
+let lifeFabSig="";
 function updateLifeFab(){
   const btn=$("fab-life"); if(!btn)return;
+  let sig;
+  if(fishing)sig="fish"+(Date.now()>=fishing.biteAt?"!":"");
+  else{ const n=nearestLifeNode();
+    sig=n?n.icon+n.kind+(n.readyIn||0):""; }
+  if(sig===lifeFabSig)return; lifeFabSig=sig; // 未變不碰 DOM
   if(fishing){btn.hidden=false;
     btn.textContent=Date.now()>=fishing.biteAt?"❗":"🎣";
     btn.title="收竿！";return;}
@@ -574,7 +607,7 @@ function drawHomeCanvas(){
     pet:meData.pet&&meData.pet.pets.find(p=>p.id===meData.pet.activeId)||null};
   Art.drawHome(cvh.getContext("2d"),cvh.width,cvh.height,view,Date.now());
 }
-setInterval(()=>{ if(document.body.dataset.tab==="more")drawHomeCanvas(); },700);
+setInterval(()=>{ if(UI&&UI.isOpen("home"))drawHomeCanvas(); },700);
 function fmtLeft(sec){ if(sec<=0)return"可收成";
   if(sec<3600)return Math.ceil(sec/60)+" 分鐘";
   return Math.floor(sec/3600)+" 小時 "+Math.ceil(sec%3600/60)+" 分"; }
@@ -710,20 +743,33 @@ function renderPets(){
     act("/api/pet/feed",{petId,itemId}); });
 }
 async function showMarket(){
+  if(UI&&!UI.isOpen("bag"))return; // 懶渲染：背包抽屜沒開不抓交易所
   const q=encodeURIComponent($("mq").value||""), rar=$("mrar").value, kind=$("mkind").value;
   const d=await api(`/api/market?q=${q}&rar=${rar}&kind=${kind}`);
-  $("market").innerHTML=d.listings.length?d.listings.map(l=>
+  const pg=UI?UI.pageSlice("market",d.listings,30):{items:d.listings,moreHtml:""};
+  $("market").innerHTML=d.listings.length?pg.items.map(l=>
     `<span class="r-${l.item.rar}">【${l.item.rarName}】${l.item.icon||""}${esc(l.item.name)}</span>${l.item.kind?"（"+KINDNAME[l.item.kind]+"）":""}${affixText(l.item)} ${l.price} 金（${esc(l.seller)}） <button data-buy="${l.id}">購買</button>`).join("<br>")
     :"交易所目前沒有符合的商品。";
+  if(pg.moreHtml)$("market").innerHTML+=pg.moreHtml;
   document.querySelectorAll("[data-buy]").forEach(b=>b.onclick=async()=>{
     await act("/api/market/buy",{listingId:b.dataset.buy}); showMarket(); });
   $("mhistory").innerHTML=d.history&&d.history.length?
     "<small>最近成交："+d.history.slice(-5).reverse().map(h=>
       `${esc(h.name)} ${h.price}金`).join("、")+"</small>":"";
 }
-async function showRank(){ const d=await api("/api/rankings");
+async function showRank(){ if(UI&&!UI.isOpen("social"))return;
+  const d=await api("/api/rankings");
   $("rank").innerHTML=d.rankings.map((r,i)=>
     `${i+1}. ${esc(r.name)}（${CLSNAME[r.cls]||r.cls}）Lv.${r.level} 擊殺 ${r.kills}`).join("<br>")||"尚無角色"; }
+document.addEventListener("aetheria:drawer",e=>{
+  renderPanels();
+  if(e.detail.cat==="bag")showMarket().catch(()=>{});
+  if(e.detail.cat==="social")showRank().catch(()=>{});
+});
+document.addEventListener("aetheria:rerender",()=>{
+  renderPanels();
+  if(UI&&UI.isOpen("bag"))showMarket().catch(()=>{});
+});
 // ----- 按鈕 -----
 const selItem=()=>me&&me.inv[selectedInv];
 $("btn-enhance").onclick=()=>act("/api/enhance");

@@ -1,4 +1,6 @@
-/* 蒼穹盟約 v2.9 — 節慶活動入口＋操作選單（單機/多人共用）
+/* 蒼穹盟約 v2.9.1 — 分類小按鈕列＋抽屜面板（單機/多人共用）
+   v2.9.1：功能列表不再常駐擋畫面——右緣小圖示按鈕點開單一分類抽屜，
+   可收合/自動淡化；面板懶渲染（只渲染開啟分類）、長列表分段、紅點節流。
    選單資訊架構（功能分組＋桌面側欄分頁＋快捷列＋紅點統一）、
    戰鬥 HUD（目標資訊窗/buff 列/藥水數量/技能冷卻灰階）、
    小地圖放大檢視、設定面板（localStorage）、新手引導、長按 tooltip。
@@ -7,7 +9,8 @@
 (function(){
   "use strict";
   var LS = "aetheria-ui-settings";
-  var defaults = { shake:true, effects:"high", autoRange:560, autoPotion:40, tutorialSeen:false };
+  var defaults = { shake:true, effects:"high", autoRange:560, autoPotion:40, tutorialSeen:false,
+    railCollapsed:false, railFade:true };
   var settings = Object.assign({}, defaults);
   try { Object.assign(settings, JSON.parse(localStorage.getItem(LS) || "{}")); } catch(e){}
   try { // 沿用舊版震動設定
@@ -23,17 +26,16 @@
     return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
   var TEMPER = { aggro:"⚠ 主動攻擊", passive:"🌿 被動", coward:"🐾 膽小" };
   var STATE = { patrol:"巡邏中", chase:"戰鬥中 ❗", flee:"逃跑中 💨", recover:"回血中", "return":"返回領地" };
-  var TABS = [
+  /* v2.9.1 分類小按鈕：一次只開一個分類抽屜 */
+  var CATS = [
     ["battle","⚔️","戰鬥"],["char","👤","角色"],["bag","🎒","背包"],
-    ["quest","📜","任務"],["social","🩸","社交"],["more","🌿","生活"]
+    ["quest","📜","任務"],["social","🩸","社交"],["life","🌿","生活"],
+    ["home","🏡","家園"],["pet","🐾","寵物"],["event","🎆","活動"],["settings","⚙️","設定"]
   ];
-  var GROUP_HEAD = {
-    char:["👤 角色養成","裝備・外觀・收藏・圖鑑"],
-    bag:["🎒 背包與交易","製作・商人・交易所"],
-    quest:["📜 任務與挑戰","節慶活動・主線・委託・每日每週・副本・世界 BOSS"],
-    social:["🩸 社交與血盟","組隊・血盟・攻城"],
-    more:["🌿 生活與系統","生活・家園・寵物・排行榜・設定"]
-  };
+  var CAT_TAB = { battle:"battle", char:"char", bag:"bag", quest:"quest",
+    social:"social", life:"more", home:"more", pet:"more", event:"quest", settings:"more" };
+  var CAT_TITLE = {};
+  CATS.forEach(function(c){ CAT_TITLE[c[0]] = c[1] + " " + c[2]; });
 
   /* ---------- 卡片分組（單機版卡片原本無 data-group，依標題歸類） ---------- */
   var GROUP_KEYS = [["char",["角色","裝備欄","外觀","收藏冊","怪物圖鑑"]],
@@ -53,6 +55,7 @@
   var settingsCard = document.createElement("div");
   settingsCard.className = "card settings-card";
   settingsCard.dataset.group = "more";
+  settingsCard.dataset.cat = "settings";
   settingsCard.id = "settings-card";
   settingsCard.innerHTML =
     "<h2>⚙️ 設定</h2>" +
@@ -69,55 +72,57 @@
     '<div class="set-row"><span>🧪 自動喝水門檻</span><input type="range" id="set-auto-potion" min="0" max="80" step="5" aria-label="自動喝水門檻">' +
     '<b id="set-auto-potion-v"></b></div>' +
     '<div class="set-row"><span>🎓 新手引導</span><button type="button" id="set-tutorial">重新觀看</button></div>' +
+    '<div class="set-row"><span>🧭 選單按鈕列</span><button type="button" id="set-rail" data-tip="右緣分類小按鈕收合/展開">展開</button></div>' +
+    '<div class="set-row"><span>🌫️ 按鈕自動淡化</span><button type="button" id="set-rail-fade" data-tip="戰鬥中按鈕列自動變淡，操作時浮現">開</button></div>' +
     "<small>設定自動保存在此裝置（localStorage）。自動喝水門檻 0%＝不自動喝水，僅自動戰鬥時生效。</small>";
   if (aside) aside.appendChild(settingsCard);
 
-  /* ---------- 分組標題列 ---------- */
-  if (aside) Object.keys(GROUP_HEAD).forEach(function(group){
-    var first = aside.querySelector('.card[data-group="' + group + '"]');
-    if (!first) return;
-    var head = document.createElement("div");
-    head.className = "group-head"; head.dataset.group = group;
-    head.innerHTML = "<b>" + GROUP_HEAD[group][0] + "</b><small>" + GROUP_HEAD[group][1] + "</small>";
-    aside.insertBefore(head, first);
-  });
-
-  /* ---------- 桌面側欄分頁（>900px 顯示；手機用底部六分頁，沉浸用選單面板） ---------- */
-  var sideTabs = document.createElement("nav");
-  sideTabs.id = "side-tabs"; sideTabs.setAttribute("aria-label", "功能分頁");
-  sideTabs.innerHTML = TABS.map(function(t){
-    return '<button type="button" data-ui-tab="' + t[0] + '" data-tip="' + t[2] + '功能">' +
-      t[1] + "<span>" + t[2] + '</span><i class="badge" data-badge="' + t[0] + '" hidden></i></button>';
-  }).join("");
-  if (aside) aside.insertBefore(sideTabs, aside.firstChild);
-
-  /* ---------- 紅點：手機分頁列補齊所有分頁的 badge ---------- */
-  document.querySelectorAll("#tabbar button").forEach(function(b){
-    if (!b.querySelector(".badge")){
-      var i = document.createElement("i");
-      i.className = "badge"; i.hidden = true; i.dataset.badge = b.dataset.tab;
-      b.appendChild(i);
-    } else {
-      b.querySelector(".badge").dataset.badge = b.dataset.tab;
+  /* ---------- v2.9.1 卡片分類歸屬（抽屜一次只顯示一個分類） ---------- */
+  var CAT_BY_ID = { life:"life", home:"home", pet:"pet", event:"event",
+    rank:"social", log:"social" };
+  if (aside) aside.querySelectorAll(".card").forEach(function(card){
+    if (card.dataset.cat) return;
+    var found = null;
+    Object.keys(CAT_BY_ID).forEach(function(id){
+      if (!found && card.querySelector("#" + id)) found = CAT_BY_ID[id]; });
+    if (!found){
+      var h = (card.querySelector("h2") || {}).textContent || "";
+      if (/節慶|活動|跨年/.test(h)) found = "event";
+      else if (/家園/.test(h)) found = "home";
+      else if (/寵物/.test(h)) found = "pet";
+      else if (/生活/.test(h)) found = "life";
+      else if (/排行|紀錄|頻道/.test(h)) found = "social";
     }
+    card.dataset.cat = found ||
+      (["char","bag","quest","social"].indexOf(card.dataset.group) >= 0
+        ? card.dataset.group : "life");
   });
 
-  /* ---------- 常用功能快捷列（畫布下方中央，沉浸模式移至上方） ---------- */
+  /* ---------- v2.9.1 右緣分類小按鈕列（取代常駐側欄/快捷列/底部分頁） ---------- */
   var wrap = document.querySelector(".canvas-wrap");
-  var quickbar = document.createElement("nav");
-  quickbar.id = "quickbar"; quickbar.setAttribute("aria-label", "常用功能快捷列");
-  quickbar.innerHTML =
-    '<button type="button" data-ui-tab="bag" data-tip="背包：裝備/製作/交易所">🎒<span>背包</span></button>' +
-    '<button type="button" data-ui-tab="quest" data-tip="任務：主線/每日/副本">📜<span>任務</span>' +
-      '<i class="badge" data-badge="quest" hidden></i></button>' +
-    '<button type="button" data-ui-card="event" data-tip="節慶活動：任務/兌換/煙火">🎆<span>活動</span>' +
-      '<i class="badge" data-badge="quest" hidden></i></button>' +
-    '<button type="button" id="quick-map" data-tip="大地圖：查看分區與節點，點擊自動走路">🗺️<span>地圖</span></button>' +
-    '<button type="button" data-ui-card="home" data-tip="家園：家具/種植/拜訪">🏡<span>家園</span>' +
-      '<i class="badge" data-badge="more" hidden></i></button>' +
-    '<button type="button" data-ui-card="pet" data-tip="寵物：孵化/餵食/跟隨">🐾<span>寵物</span></button>' +
-    '<button type="button" data-ui-card="settings-card" data-tip="設定：音量/特效/自動戰鬥">⚙️<span>設定</span></button>';
-  if (wrap) wrap.appendChild(quickbar);
+  var backdrop = document.createElement("div");
+  backdrop.id = "drawer-backdrop"; backdrop.hidden = true;
+  document.body.appendChild(backdrop);
+  var rail = document.createElement("nav");
+  rail.id = "cat-rail"; rail.setAttribute("aria-label", "功能分類");
+  rail.innerHTML =
+    '<button type="button" id="rail-toggle" data-tip="收合/展開功能按鈕" aria-label="收合或展開功能按鈕">' +
+      '<span id="rail-toggle-icon">›</span><i class="badge" id="rail-badge" hidden></i></button>' +
+    CATS.map(function(c){
+      return '<button type="button" class="cat-btn" data-cat="' + c[0] +
+        '" data-tip="' + c[2] + (c[0] === "battle" ? "：回到戰鬥畫面" : "：點開/再點關閉") +
+        '" aria-label="' + c[2] + '">' + c[1] + "<span>" + c[2] + "</span>" +
+        '<i class="badge" data-badge="' + c[0] + '" hidden></i></button>';
+    }).join("");
+  document.body.appendChild(rail);
+  /* 抽屜標題列（拖曳把手＋關閉鈕），aside 本身即抽屜 */
+  var drawerHead = document.createElement("div");
+  drawerHead.id = "drawer-head";
+  drawerHead.innerHTML = '<span id="drawer-grip" aria-hidden="true"></span>' +
+    '<b id="drawer-title"></b>' +
+    '<button type="button" id="drawer-close" aria-label="關閉面板">✕</button>';
+  if (aside) aside.insertBefore(drawerHead, aside.firstChild);
+  document.body.dataset.drawer = "";
 
   /* ---------- 戰鬥 HUD：目標資訊窗＋buff 列 ---------- */
   var targetFrame = document.createElement("div");
@@ -151,9 +156,14 @@
     var s = Math.max(0, Math.ceil((until - Date.now()) / 1000));
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   }
+  var lastBuffSig = null;
   function renderBuffs(){
     var now = Date.now();
     buffs = buffs.filter(function(b){ return !b.until || b.until > now; });
+    var sig = buffs.map(function(b){
+      return b.icon + b.text + (b.until ? fmtLeft(b.until) : ""); }).join("|");
+    if (sig === lastBuffSig) return; // 內容未變不重繪 DOM
+    lastBuffSig = sig;
     buffRow.innerHTML = buffs.map(function(b){
       return '<span class="buff-chip" data-tip="' + esc(b.label || "") + '">' + esc(b.icon || "✨") +
         "<b>" + esc(b.text || "") + "</b>" +
@@ -162,44 +172,155 @@
     buffRow.hidden = !buffs.length;
   }
 
-  /* ---------- 分頁切換（統一入口：側欄/快捷列/手機分頁/沉浸選單同步） ---------- */
+  /* ---------- v2.9.1 抽屜開關（一次一個；再點同鈕/點畫面/背景/Esc/滑動關閉） ---------- */
+  var openCatState = "";
+  var lastCat = "char";
+  function openCat(){ return openCatState; }
+  function isOpen(cat){ return openCatState === cat; }
+  function applyDrawer(){
+    document.body.dataset.drawer = openCatState;
+    document.body.dataset.tab = openCatState ? CAT_TAB[openCatState] : "battle";
+    backdrop.hidden = !openCatState;
+    document.body.classList.toggle("immersive-menu-open",
+      !!openCatState && document.body.classList.contains("immersive"));
+    $("drawer-title").textContent = openCatState ? CAT_TITLE[openCatState] : "";
+    rail.querySelectorAll(".cat-btn").forEach(function(b){
+      var on = b.dataset.cat === openCatState ||
+        (b.dataset.cat === "battle" && !openCatState);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (aside) aside.setAttribute("aria-hidden", openCatState ? "false" : "true");
+  }
+  function setDrawer(cat){
+    if (cat === "battle") cat = "";
+    if (cat && !CAT_TAB[cat]) cat = "";
+    if (cat === openCatState) return;
+    openCatState = cat;
+    if (cat) lastCat = cat;
+    applyDrawer();
+    wakeRail();
+    if (cat === "home") markHomeSeen();
+    if (cat === "settings") syncSettingsUI();
+    /* 懶渲染通知：遊戲邏輯只渲染開啟中的分類 */
+    document.dispatchEvent(new CustomEvent("aetheria:drawer", { detail:{ cat:cat } }));
+  }
+  function toggleCat(cat){
+    if (cat === "battle" || cat === openCatState) setDrawer("");
+    else setDrawer(cat);
+  }
+  function closeDrawer(){ setDrawer(""); }
+  /* 相容舊入口 goTab(tab, cardId)：轉成抽屜分類 */
   function goTab(tab, cardId){
-    document.body.dataset.tab = tab;
-    document.querySelectorAll("#tabbar button").forEach(function(x){
-      x.classList.toggle("on", x.dataset.tab === tab); });
-    syncSideTabs();
-    if (document.body.classList.contains("immersive") && tab !== "battle")
-      document.body.classList.add("immersive-menu-open");
-    if (tab === "more") markHomeSeen();
+    var cat = null;
     if (cardId){
-      var card = $(cardId) && $(cardId).closest(".card") || $(cardId);
+      var el = $(cardId);
+      var card = el && el.closest ? el.closest(".card") : null;
+      cat = card && card.dataset.cat;
+      if (!cat) cat = { event:"event", home:"home", pet:"pet",
+        "settings-card":"settings" }[cardId];
+    }
+    if (!cat) cat = { battle:"", char:"char", bag:"bag", quest:"quest",
+      social:"social", more:"life" }[tab];
+    setDrawer(cat || "");
+    if (cardId && cat){
+      var target = $(cardId) && $(cardId).closest(".card") || $(cardId);
       setTimeout(function(){
-        if (card){ card.scrollIntoView({ behavior:"smooth", block:"start" });
-          card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash"); }
-      }, 60);
-    } else if (window.innerWidth <= 900 && !document.body.classList.contains("immersive")){
-      window.scrollTo({ top:0 });
+        if (target){ target.scrollIntoView({ behavior:"smooth", block:"start" });
+          target.classList.remove("flash"); void target.offsetWidth;
+          target.classList.add("flash"); }
+      }, 80);
     }
   }
-  function syncSideTabs(){
-    var tab = document.body.dataset.tab || "battle";
-    sideTabs.querySelectorAll("button").forEach(function(x){
-      x.classList.toggle("on", x.dataset.uiTab === tab); });
-  }
+  /* 事件委派：分類鈕/收合鈕/舊 data-ui-* 一律走這裡，不逐鈕綁定 */
   document.addEventListener("click", function(e){
+    if (e.target.closest("#rail-toggle")){
+      settings.railCollapsed = !settings.railCollapsed; save(); applyRail(); wakeRail();
+      return;
+    }
+    var catBtn = e.target.closest(".cat-btn");
+    if (catBtn){ toggleCat(catBtn.dataset.cat); return; }
+    if (e.target.closest("#drawer-close")){ closeDrawer(); return; }
     var cardBtn = e.target.closest("[data-ui-card]");
-    if (cardBtn){ goTab(cardBtn.dataset.uiCard === "event" ? "quest" : "more", cardBtn.dataset.uiCard); return; }
+    if (cardBtn){ goTab(null, cardBtn.dataset.uiCard); return; }
     var tabBtn = e.target.closest("[data-ui-tab]");
     if (tabBtn){ goTab(tabBtn.dataset.uiTab); return; }
     if (e.target.closest("#quick-map")) openBigMap();
+    var moreBtn = e.target.closest("[data-page-more]");
+    if (moreBtn){
+      pageState[moreBtn.dataset.pageMore] =
+        (pageState[moreBtn.dataset.pageMore] || 1) + 1;
+      document.dispatchEvent(new CustomEvent("aetheria:rerender"));
+    }
   });
-  // 手機分頁/沉浸選單切換後同步側欄高亮（既有 handler 只改 body[data-tab]）
-  if (window.MutationObserver)
-    new MutationObserver(syncSideTabs).observe(document.body, { attributes:true, attributeFilter:["data-tab"] });
-  syncSideTabs();
+  backdrop.addEventListener("pointerdown", function(e){
+    e.preventDefault(); closeDrawer();
+  });
+  /* 點畫面關閉：抽屜開啟時第一次點畫布只關抽屜、不誤觸移動/攻擊 */
+  var gameCanvas = $("game");
+  if (gameCanvas) gameCanvas.addEventListener("pointerdown", function(e){
+    if (openCatState){ e.preventDefault(); e.stopPropagation(); closeDrawer(); }
+  }, true);
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && openCatState) closeDrawer();
+  });
+  /* 滑動關閉：拖抽屜標題列，手機向下滑、桌面/沉浸向右滑 */
+  var dragStart = null;
+  drawerHead.addEventListener("pointerdown", function(e){
+    if (e.target.closest("#drawer-close")) return;
+    dragStart = { x:e.clientX, y:e.clientY };
+  });
+  document.addEventListener("pointerup", function(e){
+    if (!dragStart || !openCatState){ dragStart = null; return; }
+    var dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+    var mobile = window.innerWidth <= 900 &&
+      !document.body.classList.contains("immersive");
+    if (mobile ? dy > 56 : dx > 56) closeDrawer();
+    dragStart = null;
+  });
 
-  /* ---------- 紅點統一邏輯 ---------- */
+  /* ---------- 按鈕列收合/自動淡化（偏好存 localStorage） ---------- */
+  var railIdleTimer = 0;
+  function applyRail(){
+    rail.classList.toggle("collapsed", !!settings.railCollapsed);
+    $("rail-toggle-icon").textContent = settings.railCollapsed ? "‹" : "›";
+    rail.classList.toggle("no-fade", !settings.railFade);
+    if (!settings.railFade) rail.classList.remove("idle");
+  }
+  function wakeRail(){
+    rail.classList.remove("idle");
+    clearTimeout(railIdleTimer);
+    if (!settings.railFade) return;
+    railIdleTimer = setTimeout(function(){
+      if (!openCatState) rail.classList.add("idle"); // 戰鬥中淡化，操作即浮現
+    }, 4000);
+  }
+  var lastWake = 0;
+  ["pointerdown", "pointermove", "touchstart", "keydown"].forEach(function(ev){
+    document.addEventListener(ev, function(){
+      var now = Date.now();
+      if (now - lastWake < 800) return; // 節流，避免每個事件都碰 DOM
+      lastWake = now; wakeRail();
+    }, { passive:true });
+  });
+  applyRail(); applyDrawer(); wakeRail();
+
+  /* ---------- 長列表分段渲染（背包/交易所/圖鑑：先一段、點「顯示更多」） ---------- */
+  var pageState = {};
+  function pageSlice(key, arr, size){
+    var pages = pageState[key] || 1;
+    var shown = arr.slice(0, pages * size);
+    var more = arr.length > shown.length
+      ? '<button type="button" class="more-btn" data-page-more="' + key +
+        '">顯示更多（' + shown.length + " / " + arr.length + "）</button>"
+      : "";
+    return { items:shown, moreHtml:more, total:arr.length };
+  }
+
+  /* ---------- 紅點（小按鈕上；遊戲邏輯以 setBadgeCounts 餵入，節流更新） ---------- */
   var LS_HOME_SEEN = "aetheria-home-msg-seen";
+  var badgeCounts = null; // {quest,event,home,social}
+  var lastBadgeSig = "";
   function homeMsgCount(){
     var el = $("home"); if (!el) return 0;
     var m = el.textContent.match(/我的留言板：([\s\S]*)$/);
@@ -209,26 +330,47 @@
   function markHomeSeen(){
     try { localStorage.setItem(LS_HOME_SEEN, String(homeMsgCount())); } catch(e){}
   }
-  function setBadge(tab, n){
-    document.querySelectorAll('[data-badge="' + tab + '"]').forEach(function(b){
-      b.hidden = !n; b.textContent = n > 9 ? "9+" : (n || ""); });
+  function setBadge(cat, n){
+    rail.querySelectorAll('[data-badge="' + cat + '"]').forEach(function(b){
+      var text = n > 9 ? "9+" : (n ? String(n) : "");
+      if (b.hidden !== !n) b.hidden = !n;
+      if (b.textContent !== text) b.textContent = text;
+    });
   }
+  function setBadgeCounts(counts){ badgeCounts = counts || null; syncBadges(); }
   function syncBadges(){
-    var quest = $("quest-badge");
-    var questN = quest && !quest.hidden ? parseInt(quest.textContent, 10) || 1 : 0;
-    // quest-badge 本身也在 [data-badge=quest] 集合內，避免覆寫其數字
-    document.querySelectorAll('[data-badge="quest"]').forEach(function(b){
-      if (b.id === "quest-badge") return;
-      b.hidden = !questN; b.textContent = questN > 9 ? "9+" : (questN || ""); });
-    var seen = 0;
-    try { seen = parseInt(localStorage.getItem(LS_HOME_SEEN) || "0", 10) || 0; } catch(e){}
-    var homeNew = Math.max(0, homeMsgCount() - seen);
-    if (document.body.dataset.tab === "more" && homeNew) markHomeSeen(), homeNew = 0;
-    setBadge("more", homeNew);
-    var party = $("party");
-    setBadge("social", party && /邀請你組隊/.test(party.textContent) ? 1 : 0);
+    var questN, eventN, homeNew, socialN;
+    if (badgeCounts){
+      questN = badgeCounts.quest || 0; eventN = badgeCounts.event || 0;
+      socialN = badgeCounts.social || 0;
+      var seen0 = 0;
+      try { seen0 = parseInt(localStorage.getItem(LS_HOME_SEEN) || "0", 10) || 0; } catch(e){}
+      homeNew = badgeCounts.home != null
+        ? Math.max(0, badgeCounts.home - seen0)
+        : Math.max(0, homeMsgCount() - seen0);
+    } else {
+      var quest = $("quest-badge");
+      questN = quest && !quest.hidden ? parseInt(quest.textContent, 10) || 1 : 0;
+      eventN = 0;
+      var seen = 0;
+      try { seen = parseInt(localStorage.getItem(LS_HOME_SEEN) || "0", 10) || 0; } catch(e){}
+      homeNew = Math.max(0, homeMsgCount() - seen);
+      var party = $("party");
+      socialN = party && /邀請你組隊/.test(party.textContent) ? 1 : 0;
+    }
+    if (openCatState === "home" && homeNew){ markHomeSeen(); homeNew = 0; }
+    var sig = [questN, eventN, homeNew, socialN].join("|");
+    if (sig === lastBadgeSig) return; // 未變不碰 DOM
+    lastBadgeSig = sig;
+    setBadge("quest", questN);
+    setBadge("event", eventN);
+    setBadge("home", homeNew);
+    setBadge("social", socialN);
+    var total = questN + eventN + homeNew + socialN;
+    var rb = $("rail-badge");
+    if (rb){ rb.hidden = !total; rb.textContent = total > 9 ? "9+" : (total || ""); }
     var menuBtn = $("immersive-menu");
-    if (menuBtn) menuBtn.classList.toggle("has-badge", !!(questN || homeNew));
+    if (menuBtn) menuBtn.classList.toggle("has-badge", !!total);
   }
 
   /* ---------- 藥水數量＋技能冷卻灰階/tooltip ---------- */
@@ -236,29 +378,34 @@
   if (fabPotion && !fabPotion.querySelector(".fab-count")){
     var fc = document.createElement("i"); fc.className = "fab-count"; fabPotion.appendChild(fc);
   }
+  var lastPotionN = null, lastCoolSig = null;
   function syncHudExtras(){
     var plate = $("nameplate");
     var m = plate && plate.textContent.match(/🧪x(\d+)/);
-    if (m){
-      var n = m[1];
+    if (m && m[1] !== lastPotionN){
+      lastPotionN = m[1];
       var badge = fabPotion && fabPotion.querySelector(".fab-count");
-      if (badge) badge.textContent = n;
+      if (badge) badge.textContent = lastPotionN;
       var btn = $("btn-potion");
-      if (btn) btn.textContent = "🧪 藥水 x" + n + " (E)";
-      if (fabPotion) fabPotion.dataset.tip = "藥水 x" + n + "（E）";
+      if (btn) btn.textContent = "🧪 藥水 x" + lastPotionN + " (E)";
+      if (fabPotion) fabPotion.dataset.tip = "藥水 x" + lastPotionN + "（E）";
     }
-    document.querySelectorAll("#skillbar button").forEach(function(b){
+    var skillBtns = document.querySelectorAll("#skillbar button");
+    var coolSig = "";
+    skillBtns.forEach(function(b){
       var cd = b.querySelector(".cd");
-      var cooling = !!(cd && cd.textContent.trim());
-      b.classList.toggle("cooling", cooling);
-      if (!b.dataset.tip){
-        var small = b.querySelector("small");
-        b.dataset.tip = b.textContent.replace(/\s+/g, " ").trim() +
-          (small ? "" : "");
-      }
+      coolSig += cd && cd.textContent.trim() ? "1" : "0";
     });
-    renderBuffs();
-    syncBadges();
+    if (coolSig !== lastCoolSig){
+      lastCoolSig = coolSig;
+      skillBtns.forEach(function(b, i){
+        b.classList.toggle("cooling", coolSig[i] === "1");
+        if (!b.dataset.tip)
+          b.dataset.tip = b.textContent.replace(/\s+/g, " ").trim();
+      });
+    }
+    renderBuffs();   // 內含簽名快取，未變不重繪
+    syncBadges();    // 內含簽名快取
   }
 
   /* ---------- 大地圖放大檢視 ---------- */
@@ -385,6 +532,14 @@
     $("set-auto-range-v").textContent = settings.autoRange;
     $("set-auto-potion").value = settings.autoPotion;
     $("set-auto-potion-v").textContent = settings.autoPotion + "%";
+    if ($("set-rail")){
+      $("set-rail").textContent = settings.railCollapsed ? "已收合" : "展開中";
+      $("set-rail").classList.toggle("on", !settings.railCollapsed);
+    }
+    if ($("set-rail-fade")){
+      $("set-rail-fade").textContent = settings.railFade ? "開" : "關";
+      $("set-rail-fade").classList.toggle("on", settings.railFade);
+    }
     var autoBtn = $("btn-auto");
     if (autoBtn) $("set-auto").textContent = /開$/.test(autoBtn.textContent.trim()) ? "開" : "關";
   }
@@ -405,6 +560,12 @@
   $("set-auto-potion").addEventListener("input", function(e){
     settings.autoPotion = +e.target.value; save(); syncSettingsUI(); });
   $("set-tutorial").addEventListener("click", function(){ showTutorial(true); });
+  $("set-rail").addEventListener("click", function(){
+    settings.railCollapsed = !settings.railCollapsed; save(); applyRail(); wakeRail();
+    syncSettingsUI(); });
+  $("set-rail-fade").addEventListener("click", function(){
+    settings.railFade = !settings.railFade; save(); applyRail(); wakeRail();
+    syncSettingsUI(); });
   syncSettingsUI();
 
   /* ---------- 新手引導 ---------- */
@@ -412,7 +573,7 @@
     ["🧭 移動", "手機左下搖桿、電腦 WASD／方向鍵移動；點地面走過去，點小地圖開大地圖再點目標自動走路。"],
     ["⚔️ 攻擊與技能", "點怪物鎖定攻擊，空白鍵普攻、1–4 技能；⚠紅名是主動攻擊怪，靠近會追你，小心！"],
     ["🧪 藥水與快捷", "E 或右下藥水鈕喝水回復；🤖 自動狩獵會自動索敵（範圍與喝水門檻可在 ⚙️ 設定調整）。"],
-    ["📜 選單", "下方分頁切換角色/背包/任務/社交/生活；畫面下方快捷列可直達背包、任務、地圖、家園、寵物與設定。紅點＝有獎勵可領或新留言。"]
+    ["🧭 分類按鈕", "右邊一排小按鈕：點哪個開哪個分類（角色/背包/任務/社交/生活/家園/寵物/活動/設定），再點一次或點畫面就關閉；最上方 › 可收合整排。紅點＝有獎勵可領或新留言。"]
   ];
   var tutorial = document.createElement("div");
   tutorial.id = "tutorial"; tutorial.hidden = true;
@@ -450,13 +611,19 @@
     }
   }, 500);
 
-  setInterval(syncHudExtras, 700);
+  setInterval(syncHudExtras, 1000);
   syncHudExtras();
 
   window.AetheriaUI = {
     settings: settings,
     saveSettings: save,
     goTab: goTab,
+    openCat: openCat,
+    isOpen: isOpen,
+    toggleCat: toggleCat,
+    closeDrawer: closeDrawer,
+    setBadgeCounts: setBadgeCounts,
+    pageSlice: pageSlice,
     setTarget: setTarget,
     setBuffs: setBuffs,
     setSelf: function(x, y, small, zoneName, zoneIdx){

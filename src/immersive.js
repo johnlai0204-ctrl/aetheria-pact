@@ -46,31 +46,20 @@
     }).observe(logList, {childList:true});
   }
 
-  /* ---- 選單面板 ---- */
-  function setTab(tab){
-    var b = document.querySelector('#tabbar button[data-tab="' + tab + '"]');
-    if(b) b.click();
-  }
+  /* ---- 選單面板（v2.9.1：分類小按鈕列＋抽屜，由 src/ui.js 管理） ---- */
   function openMenu(){
-    if(document.body.dataset.tab === "battle" || !document.body.dataset.tab) setTab("char");
-    document.body.classList.add("immersive-menu-open");
+    if(window.AetheriaUI) window.AetheriaUI.toggleCat("char");
+    else document.body.classList.add("immersive-menu-open");
   }
   function closeMenu(){
+    if(window.AetheriaUI) window.AetheriaUI.closeDrawer();
     document.body.classList.remove("immersive-menu-open");
-    setTab("battle");
   }
   menuBtn.addEventListener("click", function(){
-    if(document.body.classList.contains("immersive-menu-open")) closeMenu();
+    if(window.AetheriaUI && window.AetheriaUI.openCat()) closeMenu();
     else openMenu();
   });
   closeBtn.addEventListener("click", closeMenu);
-  document.querySelectorAll("#tabbar button").forEach(function(b){
-    b.addEventListener("click", function(){
-      if(!document.body.classList.contains("immersive")) return;
-      if(b.dataset.tab === "battle") document.body.classList.remove("immersive-menu-open");
-      else document.body.classList.add("immersive-menu-open");
-    });
-  });
 
   /* ---- 全螢幕 + 橫向鎖定（失敗優雅降級） ---- */
   function isStandalone(){
@@ -136,7 +125,8 @@
   function apply(){
     var on = !!mq.matches;
     document.body.classList.toggle("immersive", on);
-    if(!on) document.body.classList.remove("immersive-menu-open");
+    if(!on){ document.body.classList.remove("immersive-menu-open");
+      if(window.AetheriaUI) window.AetheriaUI.closeDrawer(); }
     maybeShowHint();
     /* 版面切換後下一幀再量尺寸，確保 rect 已更新 */
     requestAnimationFrame(function(){ fitCanvas(); requestAnimationFrame(fitCanvas); });

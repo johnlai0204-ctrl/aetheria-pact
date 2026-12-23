@@ -622,3 +622,106 @@ body.immersive #tutorial{padding-bottom:calc(24px + env(safe-area-inset-bottom))
   text-align:left;min-height:54px;line-height:1.35}
 .event-shop button small{color:var(--muted,#8a7360);font-size:12px}
 .event-shop button:disabled{opacity:.48;filter:grayscale(.35)}
+
+/* ===== v2.9.1 分類小按鈕列＋抽屜（功能列表不再擋畫面）=====
+   取代常駐側欄/快捷列/底部分頁：右緣小圖示點開單一分類抽屜，
+   桌面/沉浸右側抽屜、手機底部抽屜；半透明背景，點背景/畫面關閉。
+   小地圖固定尺寸（v2.5.1）與三版面隔離不變。 */
+#tabbar,#quickbar,#side-tabs,.group-head{display:none!important}
+main{grid-template-columns:minmax(0,1fr)}
+@media(min-width:901px){
+  body:not(.immersive) main{grid-template-columns:minmax(0,1fr);justify-items:center}
+  body:not(.immersive) .stage{width:min(1280px,100%)}
+}
+@media(max-width:900px){
+  main{display:block;padding:8px 8px 14px}
+  body[data-tab] .stage,body:not([data-tab="battle"]) .stage{display:block}
+  body[data-tab="battle"] aside{display:block}
+}
+@media(max-width:900px) and (orientation:landscape){
+  main{display:block}
+  body[data-tab="battle"] aside,body:not([data-tab="battle"]) .stage{display:block}
+}
+/* 抽屜本體（aside）：預設滑出畫面外、不可見、不佔版面 */
+body aside{position:fixed!important;z-index:70;top:0;bottom:0;right:0;
+  width:min(430px,92vw);max-height:none;margin:0;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+  padding:0 12px 18px;padding-right:calc(68px + env(safe-area-inset-right)); /* 右緣讓出按鈕列 */
+  background:rgba(253,246,227,.97);border-left:2px solid var(--wood,#c9a86a);
+  box-shadow:-18px 0 44px rgba(160,120,60,.4);backdrop-filter:blur(8px);
+  transform:translateX(105%);visibility:hidden;
+  transition:transform .26s ease,visibility 0s linear .26s}
+body[data-drawer]:not([data-drawer=""]) aside{transform:translateX(0);
+  visibility:visible;transition:transform .26s ease}
+body aside .card{display:none!important}
+body[data-drawer="char"] aside .card[data-cat="char"],
+body[data-drawer="bag"] aside .card[data-cat="bag"],
+body[data-drawer="quest"] aside .card[data-cat="quest"],
+body[data-drawer="social"] aside .card[data-cat="social"],
+body[data-drawer="life"] aside .card[data-cat="life"],
+body[data-drawer="home"] aside .card[data-cat="home"],
+body[data-drawer="pet"] aside .card[data-cat="pet"],
+body[data-drawer="event"] aside .card[data-cat="event"],
+body[data-drawer="settings"] aside .card[data-cat="settings"]{display:block!important}
+#drawer-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;
+  padding:12px 2px 10px;margin-bottom:10px;background:rgba(253,246,227,.97);
+  border-bottom:2px dashed #e0c69c;touch-action:none;cursor:grab}
+#drawer-grip{flex:0 0 34px;height:6px;border-radius:999px;background:#d9bd8f}
+#drawer-title{flex:1;font-size:17px;color:var(--wood-d,#7a5c33);letter-spacing:1px}
+#drawer-close{min-width:44px;min-height:44px;font-size:17px}
+#drawer-backdrop{position:fixed;inset:0;z-index:65;background:rgba(91,70,54,.34);
+  backdrop-filter:blur(2px)}
+#drawer-backdrop[hidden]{display:none}
+/* 手機：底部抽屜（拇指區，向上滑出、向下滑關） */
+@media(max-width:900px){
+  body:not(.immersive) aside{top:auto;left:0;right:0;bottom:0;width:auto;
+    height:min(74dvh,640px);border-left:none;border-top:2px solid var(--wood,#c9a86a);
+    border-radius:22px 22px 0 0;box-shadow:0 -16px 44px rgba(160,120,60,.45);
+    padding-bottom:calc(18px + env(safe-area-inset-bottom));padding-right:12px;
+    transform:translateY(105%)}
+  body:not(.immersive)[data-drawer]:not([data-drawer=""]) aside{transform:translateY(0)}
+  #drawer-head{flex-direction:column;gap:5px;padding-top:8px}
+  #drawer-title{align-self:flex-start}
+  #drawer-close{position:absolute;right:60px;top:8px} /* 避開右緣按鈕列 */
+}
+/* 右緣分類小按鈕列：半透明、只佔邊緣，不擋戰鬥中央 */
+#cat-rail{position:fixed;z-index:75;right:calc(6px + env(safe-area-inset-right));
+  top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;
+  max-height:calc(100dvh - 110px);overflow-y:auto;scrollbar-width:none;
+  padding:5px;border-radius:999px;background:rgba(255,250,238,.82);
+  border:2px solid rgba(201,168,106,.9);box-shadow:0 4px 16px rgba(160,120,60,.35);
+  backdrop-filter:blur(5px);transition:opacity .35s}
+#cat-rail::-webkit-scrollbar{display:none}
+#cat-rail button{position:relative;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:0;width:46px;min-height:46px;padding:3px 0;border-radius:999px;
+  font-size:19px;line-height:1.15;background:transparent;border:none;box-shadow:none;
+  color:var(--wood-d,#7a5c33)}
+#cat-rail button span{font-size:10px;font-weight:700}
+#cat-rail button:hover{background:rgba(244,201,93,.38)}
+#cat-rail button.on{background:linear-gradient(180deg,#f4c95d,#e8b84e);color:#fff;
+  box-shadow:0 2px 0 #b08968}
+#cat-rail .badge{position:absolute;top:0;right:0;min-width:16px;height:16px;padding:0 4px;
+  border-radius:8px;background:#ef4444;color:#fff;font-size:11px;font-style:normal;
+  line-height:16px;text-align:center;box-shadow:0 0 0 2px rgba(255,250,238,.95)}
+#cat-rail #rail-toggle{min-height:34px;font-size:16px;color:var(--muted,#a98a68)}
+#cat-rail.collapsed .cat-btn{display:none}
+#cat-rail.idle{opacity:.3}
+#cat-rail.idle:hover,#cat-rail:focus-within{opacity:1}
+@media(max-width:900px){
+  #cat-rail{right:calc(4px + env(safe-area-inset-right));gap:3px;padding:4px;
+    max-height:calc(100dvh - 150px)}
+  #cat-rail button{width:42px;min-height:42px;font-size:18px}
+  #cat-rail button span{display:none} /* 手機只留圖示，佔寬最小 */
+  .nameplate{max-width:52%}
+  #target-frame{width:178px;max-width:52%}
+}
+/* 沉浸模式：按鈕列移左緣中段、更小只留圖示（預設最少干擾）；
+   抽屜維持右側，舊選單分頁列不再出現 */
+body.immersive #cat-rail{right:auto;left:calc(5px + env(safe-area-inset-left));
+  max-height:calc(100dvh - 150px);background:rgba(255,250,238,.72)}
+body.immersive #cat-rail button{width:38px;min-height:38px;font-size:17px}
+body.immersive #cat-rail button span{display:none}
+body.immersive aside{width:min(430px,76vw);padding-right:calc(12px + env(safe-area-inset-right))}
+body.immersive.immersive-menu-open #tabbar{display:none!important}
+body.immersive #immersive-close{display:none!important}
+.more-btn{display:block;width:100%;min-height:44px;margin-top:8px;font-weight:700}
