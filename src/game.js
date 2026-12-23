@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v1.2（橫向沉浸模式）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v1.3（橫向沉浸模式）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -77,7 +77,10 @@ function fresh(cls="knight"){
     cards:{}, guardians:{}, guardianEquipped:null, achievements:[],
     dungeonDate:"", dungeonCount:0, worldBossAt:0, worldBossKills:0,
     marketHistory:[], dailyDate:"", dailyKills:0, dailyCommissions:0, dailyClaimed:[],
-    signinDate:"", signinStreak:0};
+    signinDate:"", signinStreak:0,
+    weeklyKey:"", weeklyKills:0, weeklyDungeon:0, weeklyCommissions:0, weeklyEnhance:0,
+    weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
+    passPremium:false, passPremiumClaimed:[]};
 }
 function save(){ localStorage.setItem("aetheria-save", JSON.stringify(S)); }
 function load(){
@@ -155,7 +158,7 @@ function kill(m){
     burst(m.x,m.y,"#facc15",60); SFX.rare();
     log("🏰 守護塔摧毀！盟約冠冕掉落，快去拾取！"); return; }
   S.kills++; S.questKills++; S.codex[m.name]=(S.codex[m.name]||0)+1;
-  ensureDaily(); if(!m.siege)S.dailyKills++;
+  ensureDaily(); ensureWeekly(); if(!m.siege){ S.dailyKills++; S.weeklyKills++; grantPassExp(1); }
   if(!m.siege && Math.random()<0.18){ const base=m.name.replace("★","").replace(/王$/,"");
     S.cards[base]=(S.cards[base]||0)+1;
     log(`🃏 獲得怪物卡【${base}】x${S.cards[base]}（收藏攻擊加成累積中）`); }
@@ -270,6 +273,7 @@ function dungeonNextFloor(){
   if(!dungeonRun) return;
   if(dungeonRun.floor>=3){ dungeonRun=null;
     S.gold+=3000; S.diamond+=10; S.seal+=6;
+    ensureWeekly(); S.weeklyDungeon++; grantPassExp(30);
     const item=makeItem(RARITIES[Math.random()<0.3?3:2]); S.inv.push(item);
     log(`🛕 副本通關！+3000 金、+10 鑽、+6 印章，專屬掉落【${item.rarName}】${item.icon}${item.name}`);
     SFX.levelup(); S.x=S.tx=480; S.y=S.ty=520; spawn(); save(); renderPanels(); return; }
@@ -298,6 +302,32 @@ const DAILY=[
  {id:"dk30",name:"狩獵 30 隻怪物",need:30,get:()=>S.dailyKills,reward:{gold:600}},
  {id:"dc1",name:"完成委託 1 次",need:1,get:()=>S.dailyCommissions,reward:{seal:2,gold:300}},
  {id:"dk100",name:"狩獵 100 隻怪物",need:100,get:()=>S.dailyKills,reward:{diamond:3,gold:1000}}];
+// 每週任務（台灣時間週一重置）與通行證（月賽季 10 階），規則與多人版一致
+const taipei=()=>new Date(Date.now()+8*3600*1000);
+function weekKeyOf(){ const d=taipei(); d.setUTCHours(0,0,0,0);
+  d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7)); return d.toISOString().slice(0,10); }
+const seasonKeyOf=()=>taipei().toISOString().slice(0,7);
+const WEEKLY=[
+ {id:"wk500",name:"狩獵 500 隻怪物",need:500,get:()=>S.weeklyKills,reward:{gold:8000,diamond:10}},
+ {id:"wd3",name:"副本通關 3 次",need:3,get:()=>S.weeklyDungeon,reward:{gold:6000,seal:10,diamond:8}},
+ {id:"wc10",name:"完成委託 10 次",need:10,get:()=>S.weeklyCommissions,reward:{gold:5000,seal:12}},
+ {id:"we10",name:"強化武器 10 次",need:10,get:()=>S.weeklyEnhance,reward:{gold:4000,diamond:6}},
+ {id:"wm5",name:"交易所成交 5 次",need:5,get:()=>S.weeklyMarket,reward:{gold:6000,seal:8,diamond:5}}];
+const PASS_TIERS=[
+ {exp:100,reward:{gold:1000}},{exp:250,reward:{seal:5}},{exp:450,reward:{gold:2000,potions:5}},
+ {exp:700,reward:{diamond:5}},{exp:1000,reward:{gold:3000,seal:8}},{exp:1350,reward:{diamond:8}},
+ {exp:1750,reward:{gold:5000}},{exp:2200,reward:{seal:15,diamond:5}},{exp:2700,reward:{gold:8000,diamond:10}},
+ {exp:3300,reward:{gold:12000,seal:20,diamond:20}}];
+function ensureWeekly(){ const k=weekKeyOf();
+  if(S.weeklyKey!==k){ S.weeklyKey=k; S.weeklyKills=0; S.weeklyDungeon=0; S.weeklyCommissions=0;
+    S.weeklyEnhance=0; S.weeklyMarket=0; S.weeklyClaimed=[]; } }
+function ensurePass(){ const k=seasonKeyOf();
+  if(S.passSeason!==k){ S.passSeason=k; S.passExp=0; S.passClaimed=[]; S.passPremiumClaimed=[]; } }
+const passTierOf=()=>PASS_TIERS.filter(t=>S.passExp>=t.exp).length;
+function grantPassExp(n){ ensurePass(); S.passExp+=n; }
+function grantReward(r){ if(r.gold)S.gold+=r.gold; if(r.diamond)S.diamond+=r.diamond;
+  if(r.seal)S.seal+=r.seal; if(r.potions)S.potions+=r.potions; }
+const rewardText=r=>Object.entries(r||{}).map(([k,v])=>({gold:v+"金",diamond:v+"鑽",seal:v+"印章",potions:"藥水x"+v}[k]||k+v)).join("＋");
 function refreshMarket(){
   marketListings=[];
   const sellers=["阿嵐","小祈","鐵壁","老陳","夜幕商人","蒼穹商會"];
@@ -873,12 +903,29 @@ function renderPanels(){
     const l=marketListings[+b.dataset.buy]; if(!l)return;
     if(S.gold<l.price) return log("金幣不足");
     S.gold-=l.price; S.inv.push(l.item); marketListings.splice(+b.dataset.buy,1);
+    ensureWeekly(); S.weeklyMarket++;
     SFX.coin(); log(`📈 交易所買入【${l.item.rarName}】${l.item.name}，-${l.price} 金`);
     save(); renderPanels(); });
   ensureDaily();
   $("daily").innerHTML=
     `簽到連續 ${S.signinStreak} 天${S.signinDate===new Date().toDateString()?"（今日已簽）":""}<br>`+
     DAILY.map(d=>`${S.dailyClaimed.includes(d.id)?"✅":d.get()>=d.need?"🎁":"⬜"} ${d.name} ${Math.min(d.get(),d.need)}/${d.need}`).join("<br>");
+  ensureWeekly(); ensurePass();
+  $("weekly").innerHTML=WEEKLY.map(w=>`${S.weeklyClaimed.includes(w.id)?"✅":w.get()>=w.need?"🎁":"⬜"} ${w.name} ${Math.min(w.get(),w.need)}/${w.need}（${rewardText(w.reward)}）`).join("<br>")+
+    `<br><small>台灣時間週一 00:00 重置</small>`;
+  const tier=passTierOf(), nextExp=tier<PASS_TIERS.length?PASS_TIERS[tier].exp:null;
+  $("pass").innerHTML=`賽季 ${S.passSeason}｜第 ${tier}/10 階｜經驗 ${S.passExp}${nextExp?`（下一階 ${nextExp}）`:"（已滿階）"}<br>`+
+    PASS_TIERS.map((t,i)=>`${S.passClaimed.includes(i+1)?"✅":tier>=i+1?"🎁":"⬜"}${i+1}`).join(" ")+
+    `<br><small>擊殺+1、委託+5、副本通關+30、每日領取每項+20、每週領取每項+80；每月 1 日重置</small>`;
+  const prevExp=tier>0?PASS_TIERS[tier-1].exp:0;
+  $("passbar").style.width=(nextExp?Math.min(100,Math.max(0,(S.passExp-prevExp)/(nextExp-prevExp)*100)):100)+"%";
+  $("passtext").textContent=nextExp?`通行證 ${S.passExp}/${nextExp}`:"通行證已滿階";
+  const claimable=DAILY.filter(d=>d.get()>=d.need&&!S.dailyClaimed.includes(d.id)).length
+    +WEEKLY.filter(w=>w.get()>=w.need&&!S.weeklyClaimed.includes(w.id)).length
+    +PASS_TIERS.filter((t,i)=>tier>=i+1&&!S.passClaimed.includes(i+1)).length;
+  const badge=$("quest-badge"); if(badge){ badge.hidden=!claimable; badge.textContent=claimable||""; }
+  const menuBtn=document.getElementById("immersive-menu");
+  if(menuBtn)menuBtn.classList.toggle("has-badge",!!claimable);
   $("btn-auto").textContent="🤖 自動狩獵："+(S.auto?"開":"關");
   $("btn-bgm").textContent=AU.settings.bgm?"🎵 音樂":"🔇 音樂";
   $("btn-sound").textContent=AU.settings.sfx?"🔊 音效":"🔇 音效";
@@ -948,7 +995,7 @@ $("btn-mainclaim").onclick=()=>{
 $("btn-claim").onclick=()=>{
   if(S.questKills<S.questNeed){ log("📋 委託尚未完成"); return; }
   S.gold+=200*S.questTier; S.seal+=S.questTier; if(S.questTier>=3)S.diamond+=2;
-  S.commissionsDone++; ensureDaily(); S.dailyCommissions++;
+  S.commissionsDone++; ensureDaily(); S.dailyCommissions++; ensureWeekly(); S.weeklyCommissions++; grantPassExp(5);
   log(`📋 委託完成！+${200*S.questTier} 金、+${S.questTier} 印章（印章先別急著換刻印箱）`);
   S.questKills=0; S.questTier=Math.min(5,S.questTier+1); S.questNeed=10*S.questTier; save(); renderPanels(); };
 $("btn-equip").onclick=()=>{
@@ -972,7 +1019,7 @@ $("btn-enhance").onclick=()=>{
   if(!S.equipped.weapon){ log("🔨 先穿上武器再強化（白裝不建議，綠武再小幅強化）"); return; }
   const cost=100+S.weaponPlus*80;
   if(S.gold<cost){ log(`🔨 金幣不足，強化需 ${cost} 金`); return; }
-  S.gold-=cost;
+  S.gold-=cost; ensureWeekly(); S.weeklyEnhance++;
   const rate=S.weaponPlus<6?1:Math.max(0.35,0.9-(S.weaponPlus-6)*0.15);
   if(Math.random()<rate){ S.weaponPlus++; SFX.equip(); log(`🔨 強化成功！武器 +${S.weaponPlus}`); }
   else{ S.weaponPlus=Math.max(6,S.weaponPlus-1); log(`💥 強化失敗，降回 +${S.weaponPlus}（成功率 ${Math.round(rate*100)}%）`); }
@@ -1080,6 +1127,7 @@ $("btn-market-sell").onclick=()=>{
   const idx=S.marketHistory[S.marketHistory.length-1]||100;
   const price=Math.floor(it.price*idx/100*0.95);
   S.inv.splice(selectedInv,1); selectedInv=-1; S.gold+=price; SFX.coin();
+  ensureWeekly(); S.weeklyMarket++;
   log(`📈 市價賣出【${it.rarName}】${it.name}，+${price} 金（行情指數 ${idx}，扣 5% 稅）`);
   save(); renderPanels(); };
 $("btn-signin").onclick=()=>{
@@ -1100,13 +1148,29 @@ $("btn-daily-claim").onclick=()=>{
     if(d.reward.gold)S.gold+=d.reward.gold;
     if(d.reward.diamond)S.diamond+=d.reward.diamond;
     if(d.reward.seal)S.seal+=d.reward.seal;
-    log(`📅 每日任務【${d.name}】獎勵已發放`); }
+    grantPassExp(20);
+    log(`📅 每日任務【${d.name}】獎勵已發放（通行證 +20 經驗）`); }
+  SFX.levelup(); save(); renderPanels(); };
+$("btn-weekly-claim").onclick=()=>{
+  ensureWeekly();
+  const ready=WEEKLY.filter(w=>w.get()>=w.need&&!S.weeklyClaimed.includes(w.id));
+  if(!ready.length) return log("目前沒有可領取的每週獎勵（🎁 表示可領）");
+  for(const w of ready){ S.weeklyClaimed.push(w.id); grantReward(w.reward); grantPassExp(80);
+    log(`📆 每週任務【${w.name}】獎勵已發放（通行證 +80 經驗）`); }
+  SFX.levelup(); save(); renderPanels(); };
+$("btn-pass-claim").onclick=()=>{
+  ensurePass();
+  const tier=passTierOf();
+  const ready=PASS_TIERS.map((t,i)=>i+1).filter(n=>n<=tier&&!S.passClaimed.includes(n));
+  if(!ready.length) return log("目前沒有可領取的通行證獎勵（🎁 表示可領）");
+  for(const n of ready){ S.passClaimed.push(n); grantReward(PASS_TIERS[n-1].reward); }
+  log(`🎫 通行證獎勵已發放（第 ${ready.join("、")} 階）`);
   SFX.levelup(); save(); renderPanels(); };
 // ===== v0.7 手機分頁導覽＋浮動快捷鍵 =====
 (function setupMobile(){
   const groups=[["char",["角色","裝備欄","收藏冊","怪物圖鑑"]],
     ["bag",["背包","村莊商人","交易所"]],
-    ["quest",["主線","委託","每日","副本","世界 BOSS"]],
+    ["quest",["主線","委託","每日","每週","通行證","副本","世界 BOSS"]],
     ["social",["組隊","血盟","攻城"]],
     ["more",["紀錄"]]];
   document.querySelectorAll("aside .card").forEach(card=>{
@@ -1124,5 +1188,5 @@ $("btn-daily-claim").onclick=()=>{
   fwd("fab-auto","btn-auto"); fwd("fab-potion","btn-potion"); fwd("fab-teleport","btn-teleport");
 })();
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v1.2。組隊、加血盟，然後挑戰攻城！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v1.3。組隊、加血盟，然後挑戰攻城！");
 requestAnimationFrame(loop);

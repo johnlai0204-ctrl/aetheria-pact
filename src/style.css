@@ -229,3 +229,12 @@ body.immersive[data-tab="social"] aside .card[data-group="social"],
 body.immersive[data-tab="more"] aside .card[data-group="more"]{display:block}
 body.immersive aside .card button{min-height:44px}
 body.immersive aside .card input,body.immersive aside .card select{font-size:16px;min-height:44px}
+
+/* v1.3 紅點提示（任務分頁 / 沉浸模式選單） */
+#tabbar button{position:relative}
+#tabbar .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:16px;height:16px;
+  padding:0 4px;border-radius:8px;background:#ef4444;color:#fff;font-size:11px;font-style:normal;
+  line-height:16px;text-align:center;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+#immersive-menu{position:relative}
+#immersive-menu.has-badge::after{content:"";position:absolute;top:4px;right:4px;width:11px;height:11px;
+  border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px rgba(0,0,0,.4)}

@@ -14,7 +14,7 @@
 </head>
 <body data-tab="battle">
 <header>
-  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v1.2 橫向沉浸模式（多人架構保留中）</small></h1>
+  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v1.3 留存內容（多人架構保留中）</small></h1>
   <div class="hud" id="hud"></div>
 </header>
 <main>
@@ -93,6 +93,11 @@
       <button id="btn-market-sell">以市價賣出選取物品</button></div>
     <div class="card"><h2>📅 每日任務／簽到</h2><div id="daily"></div>
       <button id="btn-signin">每日簽到</button><button id="btn-daily-claim">領取每日獎勵</button></div>
+    <div class="card"><h2>📆 每週任務</h2><div id="weekly"></div>
+      <button id="btn-weekly-claim">領取每週獎勵</button></div>
+    <div class="card"><h2>🎫 通行證（免費軌）</h2><div id="pass"></div>
+      <div class="bar-wrap exp"><div id="passbar"></div><span id="passtext">—</span></div>
+      <button id="btn-pass-claim">領取通行證獎勵</button></div>
     <div class="card"><h2>🃏 怪物圖鑑</h2><div id="codex"></div></div>
     <div class="card log"><h2>📢 紀錄</h2><ul id="log"></ul></div>
   </aside>
@@ -101,7 +106,7 @@
   <button data-tab="battle" class="on">⚔️<span>戰鬥</span></button>
   <button data-tab="char">👤<span>角色</span></button>
   <button data-tab="bag">🎒<span>背包</span></button>
-  <button data-tab="quest">📜<span>任務</span></button>
+  <button data-tab="quest">📜<span>任務</span><i class="badge" id="quest-badge" hidden></i></button>
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>

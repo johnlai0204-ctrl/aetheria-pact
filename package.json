@@ -1,11 +1,11 @@
 {
   "name": "aetheria-pact",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "private": true,
   "scripts": {
     "start": "node server/server.mjs",
     "server": "node server/server.mjs",
-    "test": "node --test tests/smoke.test.mjs tests/backend.test.mjs tests/multiplayer.test.mjs tests/storage.test.mjs"
+    "test": "node --test tests/smoke.test.mjs tests/backend.test.mjs tests/multiplayer.test.mjs tests/storage.test.mjs tests/retention.test.mjs"
   },
   "engines": {
     "node": ">=20"

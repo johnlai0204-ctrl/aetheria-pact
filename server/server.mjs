@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v1.2 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v1.3（留存批：組隊副本/每週任務/通行證） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "1.2";
+export const VERSION = "1.3";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -50,6 +50,27 @@ const DAILY = [
   {id:"dk30",name:"狩獵 30 隻怪物",need:30,key:"dailyKills",reward:{gold:600}},
   {id:"dc1",name:"完成委託 1 次",need:1,key:"dailyCommissions",reward:{seal:2,gold:300}},
   {id:"dk100",name:"狩獵 100 隻怪物",need:100,key:"dailyKills",reward:{diamond:3,gold:1000}}];
+// 每週任務：台灣時間（UTC+8）週一 00:00 重置
+export const WEEKLY = [
+  {id:"wk500",name:"狩獵 500 隻怪物",need:500,key:"weeklyKills",reward:{gold:8000,diamond:10}},
+  {id:"wd3",name:"副本通關 3 次",need:3,key:"weeklyDungeon",reward:{gold:6000,seal:10,diamond:8}},
+  {id:"wc10",name:"完成委託 10 次",need:10,key:"weeklyCommissions",reward:{gold:5000,seal:12}},
+  {id:"we10",name:"強化武器 10 次",need:10,key:"weeklyEnhance",reward:{gold:4000,diamond:6}},
+  {id:"wm5",name:"交易所成交 5 次",need:5,key:"weeklyMarket",reward:{gold:6000,seal:8,diamond:5}}];
+// 通行證：免費軌 10 階，賽季＝台灣時間自然月（每月 1 日重置，未領獎勵不保留）
+// 經驗來源：擊殺 +1、委託完成 +5、副本通關 +30、每日任務領取每項 +20、每週任務領取每項 +80
+export const PASS_TIERS = [
+  {exp:100,reward:{gold:1000}},{exp:250,reward:{seal:5}},{exp:450,reward:{gold:2000,potions:5}},
+  {exp:700,reward:{diamond:5}},{exp:1000,reward:{gold:3000,seal:8}},{exp:1350,reward:{diamond:8}},
+  {exp:1750,reward:{gold:5000}},{exp:2200,reward:{seal:15,diamond:5}},{exp:2700,reward:{gold:8000,diamond:10}},
+  {exp:3300,reward:{gold:12000,seal:20,diamond:20}}];
+const taipei = (t=Date.now()) => new Date(t + 8*3600*1000); // 台灣無夏令時間，固定 UTC+8
+export function weekKeyOf(t=Date.now()){
+  const d = taipei(t); d.setUTCHours(0,0,0,0);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay()+6)%7)); // 回到本週一
+  return d.toISOString().slice(0,10);
+}
+export const seasonKeyOf = (t=Date.now()) => taipei(t).toISOString().slice(0,7); // YYYY-MM
 const ACHIEVEMENTS = [
   {id:"k100",name:"百人斬",test:c=>c.kills>=100,reward:{gold:1000}},
   {id:"k500",name:"千錘百鍊",test:c=>c.kills>=500,reward:{gold:5000,diamond:5}},
@@ -64,7 +85,7 @@ const todayStr = () => new Date().toDateString();
 // ---------- 狀態與持久化（DATABASE_URL 有設用 PostgreSQL，否則本機 JSON）----------
 const storage = createStorage({ dataFile: DATA_FILE });
 let state = { accounts:{}, characters:{}, market:[], marketHistory:[], guilds:{}, ledger:[], audit:[],
-  castle:{ ownerGuildId:null, ownerName:"夜幕盟約" }, worldBossNextAt:0 };
+  castle:{ ownerGuildId:null, ownerName:"夜幕盟約", lastSiegeAt:0, lastSiegeWinner:"" }, worldBossNextAt:0, worldBossWarnedFor:0 };
 {
   // PostgreSQL 連不上時重試幾次（Render 冷啟動 DB 可能慢一點），仍失敗就退出讓平台重啟，
   // 絕不默默用空世界開服、之後又把空狀態寫回 DB 蓋掉真存檔。
@@ -85,7 +106,8 @@ let state = { accounts:{}, characters:{}, market:[], marketHistory:[], guilds:{}
   if (storage.kind === "json") console.log(`💾 存檔模式：本機 JSON 檔（${DATA_FILE}）`);
 }
 state.marketHistory ??= []; state.castle ??= { ownerGuildId:null, ownerName:"夜幕盟約" };
-state.worldBossNextAt ??= 0;
+state.castle.lastSiegeAt ??= 0; state.castle.lastSiegeWinner ??= "";
+state.worldBossNextAt ??= 0; state.worldBossWarnedFor ??= 0;
 function save(){ storage.scheduleSave(() => state); }
 export const __storage = storage; // 測試/關機 flush 用
 function ledger(charId, currency, delta, reason){
@@ -114,13 +136,18 @@ function migrateChar(ch){
     codex:{}, kills:0, guildId:null, questKills:0, questNeed:10, questTier:1, commissionsDone:0, mainIdx:0,
     cards:{}, guardians:{}, guardianEquipped:null, achievements:[], dungeonDate:"", dungeonCount:0,
     worldBossKills:0, dailyDate:"", dailyKills:0, dailyCommissions:0, dailyClaimed:[],
-    signinDate:"", signinStreak:0, siegeWins:0, guildClaimDate:"", atkCd:0 };
+    signinDate:"", signinStreak:0, siegeWins:0, guildClaimDate:"", atkCd:0,
+    weeklyKey:"", weeklyKills:0, weeklyDungeon:0, weeklyCommissions:0, weeklyEnhance:0,
+    weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
+    passPremium:false, passPremiumClaimed:[] }; // passPremium 預留付費軌欄位（未開放付費）
   for (const [k,v] of Object.entries(defs)) if (ch[k] === undefined) ch[k] = v;
   ch.zone = Math.max(0, Math.min(3, ch.zone|0));
   ch.inv = (Array.isArray(ch.inv) ? ch.inv : []).map(i => migrateItem(i, ch.level)).filter(Boolean);
   ch.equipped = ch.equipped && typeof ch.equipped === "object" ? ch.equipped : {};
   for (const slot of ["weapon","armor","accessory"])
     ch.equipped[slot] = ch.equipped[slot] ? migrateItem(ch.equipped[slot], ch.level) : null;
+  for (const k of ["weeklyClaimed","passClaimed","passPremiumClaimed","dailyClaimed","achievements"])
+    if (!Array.isArray(ch[k])) ch[k] = [];
   ch.skillCd = Array.isArray(ch.skillCd) && ch.skillCd.length === 4 ? ch.skillCd : [0,0,0,0];
   ch.buffUntil ??= 0; ch.buffKind ??= "";
   delete ch.s1Cd; delete ch.s2Cd;
@@ -189,6 +216,17 @@ function ensureDaily(ch){
   const t = todayStr();
   if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyClaimed = []; }
 }
+function ensureWeekly(ch){
+  const k = weekKeyOf();
+  if (ch.weeklyKey !== k){ ch.weeklyKey = k; ch.weeklyKills = 0; ch.weeklyDungeon = 0;
+    ch.weeklyCommissions = 0; ch.weeklyEnhance = 0; ch.weeklyMarket = 0; ch.weeklyClaimed = []; }
+}
+function ensurePass(ch){
+  const k = seasonKeyOf();
+  if (ch.passSeason !== k){ ch.passSeason = k; ch.passExp = 0; ch.passClaimed = []; ch.passPremiumClaimed = []; }
+}
+const passTierOf = ch => PASS_TIERS.filter(t => ch.passExp >= t.exp).length;
+function grantPassExp(ch, n){ ensurePass(ch); ch.passExp += n; }
 function grantReward(ch, r){
   if (r.gold){ ch.gold += r.gold; ledger(ch.id,"gold",r.gold,"reward"); }
   if (r.diamond){ ch.diamond += r.diamond; ledger(ch.id,"diamond",r.diamond,"reward"); }
@@ -200,7 +238,8 @@ function grantReward(ch, r){
 const clients = new Set(); // {socket, username, char, move, scope, msgAt, chatAt}
 let monSeq = 0;
 const fieldMonsters = ZONES.map(() => []);       // 每地圖怪物
-const dungeons = new Map();                      // username -> {floor, monsters}
+const dungeons = new Map();
+export const __dungeons = dungeons; // 測試檢視副本實例用                      // instanceId -> {id,leader,partyId,floor,monsters,members:Set,rewarded:Set}
 let siege = null;                                // {guildId, phase, monsters, crown, holdUntil, endsAt, waveAt, participants:Set}
 let worldBoss = null;                            // 怪物物件（在試煉平原，全服共享）
 const parties = new Map();                       // partyId -> {leader, members:[username]}
@@ -226,12 +265,18 @@ function spawnZone(zi){
 for (let i=0;i<4;i++) spawnZone(i);
 
 function scopeOf(client){ return client.scope || ("zone:"+client.char.zone); }
+// 同場識別：副本以實例區分（不同隊伍/單人實例互不干擾），其餘同 scope
+function scopeKey(client){
+  return scopeOf(client) === "dungeon" ? "dungeon:"+(client.dungeonId||"none") : scopeOf(client);
+}
 function monstersOf(client){
   const s = scopeOf(client);
-  if (s === "dungeon") return dungeons.get(client.username)?.monsters || [];
+  if (s === "dungeon") return dungeons.get(client.dungeonId)?.monsters || [];
   if (s === "siege") return siege?.monsters || [];
   return fieldMonsters[client.char.zone];
 }
+const dungeonOf = client => client.dungeonId ? dungeons.get(client.dungeonId) : null;
+const dungeonPresent = d => [...clients].filter(c => c.dungeonId === d.id && scopeOf(c) === "dungeon");
 function broadcast(obj){
   const s = JSON.stringify(obj);
   for (const c of clients) wsSend(c.socket, s);
@@ -251,31 +296,37 @@ function partyMembersOnline(username){
   const p = parties.get(pid); if (!p) return [];
   return [...clients].filter(c => p.members.includes(c.username));
 }
-function dungeonFloorSpawn(client){
-  const d = dungeons.get(client.username); if (!d) return;
-  const ch = client.char, f = d.floor, lv = Math.max(10, ch.level);
+function dungeonFloorSpawn(d){
+  const present = dungeonPresent(d);
+  const lv = Math.max(10, ...present.map(c=>c.char.level), 10);
+  const scale = 1 + 0.6*Math.max(0, present.length-1); // 人多怪血量等比提升
+  const f = d.floor;
   d.monsters = [];
   if (f < 3){
     for (let i=0;i<4+f*2;i++){
-      const hp = (300+lv*55)*(1+f*0.35);
+      const hp = Math.floor((300+lv*55)*(1+f*0.35)*scale);
       d.monsters.push({ id:"m"+(++monSeq), name:["神殿守衛","沉沒祭司","深海魔像"][f-1],
         level:lv+f*2, hp, max:hp, atk:12+lv*1.8+f*4, exp:120+lv*22,
         icon:["💂","🧙","🗿"][f-1], zone:-1, boss:false, dungeon:true,
         x:120+Math.random()*720, y:80+Math.random()*300, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() });
     }
-    eventTo(client,"dungeon",`🛕 沉沒神殿 第 ${f} 層：擊敗全部守衛`);
+    for (const c of present) eventTo(c,"dungeon",`🛕 沉沒神殿 第 ${f} 層：擊敗全部守衛（在場 ${present.length} 人）`);
   } else {
-    const hp = 2200+lv*260;
+    const hp = Math.floor((2200+lv*260)*scale);
     d.monsters.push({ id:"m"+(++monSeq), name:"深海祭司王", level:lv+6, hp, max:hp,
       atk:20+lv*2.2, exp:900+lv*90, icon:"🐙", zone:-1, boss:true, dungeon:true,
       x:480, y:150, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() });
-    eventTo(client,"boss","🛕 最終層：深海祭司王出現！");
+    for (const c of present) eventTo(c,"boss","🛕 最終層：深海祭司王出現！");
   }
 }
+// 離開副本實例（主動離開/死亡/斷線共用）：實例還有其他人在場就保留，
+// 本人仍是實例成員，實例存續期間可免費重進（不重扣每日次數）；全員離場實例銷毀。
 function exitDungeon(client, reason){
-  dungeons.delete(client.username);
+  const d = dungeonOf(client);
   if (client.scope === "dungeon") client.scope = null;
+  client.dungeonId = null;
   client.char.x = 480; client.char.y = 520;
+  if (d && dungeonPresent(d).length === 0) dungeons.delete(d.id);
   if (reason) eventTo(client,"dungeon","🛕 "+reason);
   save();
 }
@@ -292,10 +343,11 @@ function siegeWave(n){
 }
 function endSiege(win, reason){
   if (!siege) return;
+  state.castle.lastSiegeAt = Date.now();
   const g = state.guilds[siege.guildId];
   const parts = [...clients].filter(c => scopeOf(c) === "siege");
   if (win && g){
-    state.castle = { ownerGuildId:g.id, ownerName:g.name };
+    state.castle = { ...state.castle, ownerGuildId:g.id, ownerName:g.name, lastSiegeWinner:g.name };
     g.taxClaimedAt = Date.now();
     for (const c of parts){
       c.char.siegeWins++; grantReward(c.char, { gold:5000, diamond:20, seal:10 });
@@ -331,7 +383,7 @@ function killMonster(client, m){
     save(); return;
   }
   ch.kills++; ch.questKills++; ch.codex[m.name] = (ch.codex[m.name]||0)+1;
-  ensureDaily(ch); if (!m.siege) ch.dailyKills++;
+  ensureDaily(ch); ensureWeekly(ch); if (!m.siege){ ch.dailyKills++; ch.weeklyKills++; grantPassExp(ch,1); }
   let extra = "";
   if (!m.siege && Math.random() < 0.18){
     const base = m.name.replace("★","").replace(/王$/,"");
@@ -355,7 +407,7 @@ function killMonster(client, m){
   const gold = Math.floor(m.exp*(0.9+Math.random()*0.9));
   ch.gold += gold; ledger(ch.id,"gold",gold,"kill:"+m.name);
   // 組隊經驗：擊殺者 +10%/同場隊員，其他同場隊員分享 30%
-  const mates = partyMembersOnline(client.username).filter(c => c !== client && scopeOf(c) === scope);
+  const mates = partyMembersOnline(client.username).filter(c => c !== client && scopeKey(c) === scopeKey(client));
   gainExp(ch, Math.floor(m.exp*(1+mates.length*0.1)), client);
   for (const mate of mates) gainExp(mate.char, Math.floor(m.exp*0.3), mate);
   const g = guildOf(ch);
@@ -371,20 +423,31 @@ function killMonster(client, m){
   if (m.boss && !m.worldBoss){ ch.diamond += 5; ch.seal += 3; ledger(ch.id,"diamond",5,"boss"); }
   eventTo(client,"kill",`⚔️ 擊敗 ${m.name}，+${m.exp} 經驗、+${gold} 金${lootText}${extra}`,
     { x:Math.round(m.x), y:Math.round(m.y), lootRar });
-  // 副本進層 / 通關
+  // 副本進層 / 通關（組隊實例：在場隊員各得一份獎勵，rewarded 防重領）
   if (scope === "dungeon"){
-    const d = dungeons.get(client.username);
+    const d = dungeonOf(client);
     if (d && d.monsters.length === 0){
+      const present = dungeonPresent(d);
       if (d.floor >= 3){
-        grantReward(ch, { gold:3000, diamond:10, seal:6 });
-        const item = makeItem(ch.level, RARITIES[Math.random()<0.3?3:2]);
-        ch.inv.push(item);
-        eventTo(client,"dungeon",`🛕 副本通關！+3000 金、+10 鑽、+6 印章，專屬掉落【${item.rarName}】${item.icon}${item.name}`);
-        exitDungeon(client, null);
+        for (const c of present){
+          if (d.rewarded.has(c.username)) continue;
+          d.rewarded.add(c.username);
+          ensureWeekly(c.char); c.char.weeklyDungeon++;
+          grantPassExp(c.char, 30);
+          grantReward(c.char, { gold:3000, diamond:10, seal:6 });
+          const item = makeItem(c.char.level, RARITIES[Math.random()<0.3?3:2]);
+          c.char.inv.push(item);
+          eventTo(c,"dungeon",`🛕 副本通關！+3000 金、+10 鑽、+6 印章，專屬掉落【${item.rarName}】${item.icon}${item.name}`);
+        }
+        for (const c of [...present]) exitDungeon(c, null);
+        dungeons.delete(d.id);
       } else {
-        d.floor++; ch.hp = Math.min(maxHp(ch), ch.hp + maxHp(ch)*0.25);
-        eventTo(client,"dungeon",`🛕 前往第 ${d.floor} 層（回復 25% HP）`);
-        dungeonFloorSpawn(client);
+        d.floor++;
+        for (const c of present){
+          c.char.hp = Math.min(maxHp(c.char), c.char.hp + maxHp(c.char)*0.25);
+          eventTo(c,"dungeon",`🛕 前往第 ${d.floor} 層（回復 25% HP）`);
+        }
+        dungeonFloorSpawn(d);
       }
     }
   }
@@ -398,8 +461,8 @@ function dealDamage(client, m, mult, label, stun=false){
   const dmg = Math.max(1, Math.floor(atkOf(ch)*mult*(0.85+Math.random()*0.3)*(crit?1.6:1)));
   m.hp -= dmg; m.flashUntil = Date.now()+140;
   if (stun) m.stunUntil = Date.now()+2000;
-  const s = scopeOf(client);
-  for (const c of clients) if (scopeOf(c) === s)
+  const s = scopeKey(client);
+  for (const c of clients) if (scopeKey(c) === s)
     sendTo(c, { type:"event", kind:"damage", targetId:m.id, x:Math.round(m.x), y:Math.round(m.y),
       dmg, crit, attacker:ch.name, text:`${ch.name} ${label} ${m.name} -${dmg}${crit?"（暴擊）":""}` });
   if (m.hp <= 0) killMonster(client, m);
@@ -483,15 +546,21 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
       if (siege && ![...clients].some(c=>scopeOf(c)==="siege")) endSiege(false, "攻城方全員離場");
     }
   }
-  // 世界 BOSS 定時刷新
-  if (!worldBoss && state.worldBossNextAt && now >= state.worldBossNextAt) spawnWorldBoss();
+  // 世界 BOSS 定時刷新（刷新前 1 分鐘全服公告預告一次）
+  if (!worldBoss && state.worldBossNextAt){
+    if (now >= state.worldBossNextAt) spawnWorldBoss();
+    else if (state.worldBossNextAt - now <= 60000 && state.worldBossWarnedFor !== state.worldBossNextAt){
+      state.worldBossWarnedFor = state.worldBossNextAt;
+      broadcast({ type:"event", kind:"boss", text:"📢【全服公告】世界 BOSS「蒼穹古龍」將於 1 分鐘後降臨試煉平原！" });
+    }
+  }
   // 怪物 AI（依 scope 分組，只追同場玩家）
   const groups = new Map(); // scope -> {monsters, clients}
   for (let zi=0; zi<4; zi++) groups.set("zone:"+zi, { monsters:fieldMonsters[zi], clients:[] });
-  for (const [uname,d] of dungeons) groups.set("dungeon:"+uname, { monsters:d.monsters, clients:[] });
+  for (const d of dungeons.values()) groups.set("dungeon:"+d.id, { monsters:d.monsters, clients:[] });
   if (siege) groups.set("siege", { monsters:siege.monsters, clients:[] });
   for (const client of clients){
-    const key = scopeOf(client) === "dungeon" ? "dungeon:"+client.username : scopeOf(client);
+    const key = scopeKey(client);
     if (!groups.has(key)) groups.set(key, { monsters:monstersOf(client), clients:[] });
     groups.get(key).clients.push(client);
   }
@@ -531,7 +600,7 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
   // 狀態同步（只送同場玩家與怪物）
   for (const client of clients){
     const s = scopeOf(client);
-    const here = [...clients].filter(c => scopeOf(c) === s);
+    const here = [...clients].filter(c => scopeKey(c) === scopeKey(client));
     sendTo(client, { type:"state", scope:s, zone:client.char.zone,
       zoneName: s==="dungeon" ? "沉沒神殿" : s==="siege" ? "城邦攻城戰" : ZONES[client.char.zone].name,
       players: here.map(c => pubChar(c.char)),
@@ -542,7 +611,9 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
       siege: siege ? { phase:siege.phase, crown:siege.crown,
         holdLeft: siege.phase==="hold" ? Math.max(0,Math.ceil((siege.holdUntil-now)/1000)) : 0,
         left: Math.max(0,Math.ceil((siege.endsAt-now)/1000)), castleOwner:state.castle.ownerName } : null,
-      dungeon: s==="dungeon" ? { floor:dungeons.get(client.username)?.floor || 1 } : null,
+      dungeon: s==="dungeon" ? { floor:dungeonOf(client)?.floor || 1,
+        party:!!dungeonOf(client)?.partyId,
+        members:dungeonOf(client) ? dungeonPresent(dungeonOf(client)).map(c=>c.char.name) : [] } : null,
       worldBoss: { active:!!worldBoss, nextAt:state.worldBossNextAt },
       party: (()=>{ const pid=partyOf.get(client.username); const p=pid&&parties.get(pid);
         return p ? { leader:p.leader, members:p.members.map(u=>state.characters[u]?.name||u) } : null; })(),
@@ -613,6 +684,20 @@ const authUser = req => tokens.get((req.headers.authorization || "").replace("Be
 const validName = s => typeof s === "string" && /^[A-Za-z0-9_\u4e00-\u9fff]{2,16}$/.test(s);
 const clientOf = username => [...clients].find(c => c.username === username);
 const charByName = name => Object.values(state.characters).find(c => c.name === name);
+function retentionPayload(ch){
+  ensureDaily(ch); ensureWeekly(ch); ensurePass(ch);
+  const weekly = WEEKLY.map(w => ({ id:w.id, name:w.name, need:w.need,
+    progress:Math.min(ch[w.key], w.need), claimed:ch.weeklyClaimed.includes(w.id),
+    ready:ch[w.key] >= w.need && !ch.weeklyClaimed.includes(w.id), reward:w.reward }));
+  const tier = passTierOf(ch);
+  const pass = { season:ch.passSeason, exp:ch.passExp, tier,
+    tiers:PASS_TIERS.map((t,i) => ({ tier:i+1, exp:t.exp, reward:t.reward,
+      claimed:ch.passClaimed.includes(i+1), ready:tier >= i+1 && !ch.passClaimed.includes(i+1) })),
+    nextExp: tier < PASS_TIERS.length ? PASS_TIERS[tier].exp : null, premium:!!ch.passPremium };
+  const dailyReady = DAILY.filter(d => ch[d.key] >= d.need && !ch.dailyClaimed.includes(d.id)).length;
+  const claimable = dailyReady + weekly.filter(w=>w.ready).length + pass.tiers.filter(t=>t.ready).length;
+  return { weekly, pass, claimable };
+}
 function mePayload(ch){
   ensureDaily(ch);
   const pid = partyOf.get(ch.username), p = pid && parties.get(pid);
@@ -623,6 +708,11 @@ function mePayload(ch){
     partyInvite: partyInvites.get(ch.username) || null,
     guilds: Object.values(state.guilds).map(g=>({ id:g.id, name:g.name, level:g.level, members:g.members.length })),
     atk:atkOf(ch), def:defOf(ch), maxHp:maxHp(ch), maxMp:maxMp(ch), expNeed:expNeed(ch.level),
+    retention: retentionPayload(ch),
+    dungeonParty: (()=>{ const pid=partyOf.get(ch.username);
+      const d = pid ? [...dungeons.values()].find(x=>x.partyId===pid) : null;
+      return d ? { floor:d.floor, leader:state.characters[d.leader]?.name||d.leader,
+        present:dungeonPresent(d).map(c=>c.char.name), isMember:d.members.has(ch.username) } : null; })(),
     enhanceRate: ch.weaponPlus<6 ? 1 : Math.max(0.35, 0.9-(ch.weaponPlus-6)*0.15),
     enhanceCost: 100 + ch.weaponPlus*80, version:VERSION };
 }
@@ -706,6 +796,7 @@ export function createServer(){
       const cost = 100 + ch.weaponPlus*80;
       if (ch.gold < cost) return json(res, 400, { error:`金幣不足，強化需 ${cost} 金` });
       ch.gold -= cost; ledger(ch.id,"gold",-cost,"enhance");
+      ensureWeekly(ch); ch.weeklyEnhance++;
       const rate = ch.weaponPlus<6 ? 1 : Math.max(0.35, 0.9-(ch.weaponPlus-6)*0.15);
       let success = Math.random() < rate;
       if (success) ch.weaponPlus++;
@@ -780,6 +871,7 @@ export function createServer(){
       const tier = ch.questTier;
       grantReward(ch, { gold:200*tier, seal:tier, ...(tier>=3?{diamond:2}:{}) });
       ch.commissionsDone++; ensureDaily(ch); ch.dailyCommissions++;
+      ensureWeekly(ch); ch.weeklyCommissions++; grantPassExp(ch, 5);
       ch.questKills = 0; ch.questTier = Math.min(5, tier+1); ch.questNeed = 10*ch.questTier;
       save(); return ok({ text:`📋 委託完成！+${200*tier} 金、+${tier} 印章` });
     }
@@ -788,8 +880,26 @@ export function createServer(){
       ensureDaily(ch);
       const ready = DAILY.filter(d => ch[d.key] >= d.need && !ch.dailyClaimed.includes(d.id));
       if (!ready.length) return json(res, 400, { error:"目前沒有可領取的每日獎勵" });
-      for (const d of ready){ ch.dailyClaimed.push(d.id); grantReward(ch, d.reward); }
-      save(); return ok({ claimed:ready.map(d=>d.id), text:`📅 每日獎勵已發放（${ready.length} 項）` });
+      for (const d of ready){ ch.dailyClaimed.push(d.id); grantReward(ch, d.reward); grantPassExp(ch, 20); }
+      save(); return ok({ claimed:ready.map(d=>d.id), text:`📅 每日獎勵已發放（${ready.length} 項，通行證 +${ready.length*20} 經驗）` });
+    }
+    if (url.pathname === "/api/weekly/claim" && req.method === "POST"){
+      if (need()) return;
+      ensureWeekly(ch);
+      const ready = WEEKLY.filter(w => ch[w.key] >= w.need && !ch.weeklyClaimed.includes(w.id));
+      if (!ready.length) return json(res, 400, { error:"目前沒有可領取的每週獎勵" });
+      for (const w of ready){ ch.weeklyClaimed.push(w.id); grantReward(ch, w.reward); grantPassExp(ch, 80); }
+      save(); return ok({ claimed:ready.map(w=>w.id),
+        text:`📆 每週獎勵已發放（${ready.length} 項，通行證 +${ready.length*80} 經驗）` });
+    }
+    if (url.pathname === "/api/pass/claim" && req.method === "POST"){
+      if (need()) return;
+      ensurePass(ch);
+      const tier = passTierOf(ch);
+      const ready = PASS_TIERS.map((t,i)=>i+1).filter(n => n <= tier && !ch.passClaimed.includes(n));
+      if (!ready.length) return json(res, 400, { error:"目前沒有可領取的通行證獎勵" });
+      for (const n of ready){ ch.passClaimed.push(n); grantReward(ch, PASS_TIERS[n-1].reward); }
+      save(); return ok({ claimed:ready, text:`🎫 通行證獎勵已發放（第 ${ready.join("、")} 階）` });
     }
     if (url.pathname === "/api/signin" && req.method === "POST"){
       if (need()) return;
@@ -836,15 +946,41 @@ export function createServer(){
       if (need()) return;
       const client = clientOf(user);
       if (!client) return json(res, 409, { error:"請先進入世界（WebSocket 連線）再進副本" });
-      if (dungeons.has(user) || scopeOf(client)==="siege") return json(res, 400, { error:"已在副本/攻城中" });
+      if (scopeOf(client)==="dungeon" || scopeOf(client)==="siege")
+        return json(res, 400, { error:"已在副本/攻城中" });
+      const pid = partyOf.get(user), party = pid && parties.get(pid);
+      // 隊伍已有實例：隊員加入同一實例（曾是成員者免費重進，不重扣次數）
+      const existing = pid ? [...dungeons.values()].find(d => d.partyId === pid) : null;
       const t = todayStr();
       if (ch.dungeonDate !== t){ ch.dungeonDate = t; ch.dungeonCount = 0; }
-      if (ch.dungeonCount >= 3) return json(res, 400, { error:"今日副本次數已用完（3/3）" });
-      ch.dungeonCount++;
-      dungeons.set(user, { floor:1, monsters:[] });
-      client.scope = "dungeon"; ch.x = 480; ch.y = 520;
-      dungeonFloorSpawn(client); save();
-      return ok({ text:`🛕 進入沉沒神殿（今日 ${ch.dungeonCount}/3）${ch.level<15?" ⚠️ 建議 15 級":""}` });
+      const rejoin = existing && existing.members.has(user);
+      if (!rejoin){
+        if (ch.dungeonCount >= 3) return json(res, 400, { error:"今日副本次數已用完（3/3）" });
+        ch.dungeonCount++; // 進場扣次數（單人/組隊相同）
+      }
+      let d = existing;
+      if (!d){
+        if (party && party.members.length > 1 && party.leader !== user){
+          ch.dungeonCount--; // 退回剛扣的次數
+          return json(res, 400, { error:"組隊副本由隊長開啟，請隊長先進入沉沒神殿" });
+        }
+        d = { id:uid(), leader:user, partyId:pid||null, floor:1, monsters:[],
+          members:new Set(), rewarded:new Set() };
+        dungeons.set(d.id, d);
+        client.dungeonId = d.id; client.scope = "dungeon"; ch.x = 480; ch.y = 520;
+        d.members.add(user);
+        dungeonFloorSpawn(d);
+        if (party) for (const mate of partyMembersOnline(user))
+          if (mate !== client) eventTo(mate,"dungeon","🛕 隊長已開啟沉沒神殿，任務分頁按「進入副本」加入同一實例");
+        save();
+        return ok({ text:`🛕 ${party?"組隊":"單人"}進入沉沒神殿（今日 ${ch.dungeonCount}/3）${ch.level<15?" ⚠️ 建議 15 級":""}` });
+      }
+      client.dungeonId = d.id; client.scope = "dungeon"; ch.x = 480; ch.y = 520;
+      d.members.add(user);
+      for (const c of dungeonPresent(d)) if (c !== client)
+        eventTo(c,"dungeon",`🛕 ${ch.name} 加入副本實例（第 ${d.floor} 層）`);
+      save();
+      return ok({ text:`🛕 加入隊伍副本實例（第 ${d.floor} 層${rejoin?"，重進不扣次數":`，今日 ${ch.dungeonCount}/3`}）` });
     }
     if (url.pathname === "/api/dungeon/exit" && req.method === "POST"){
       if (need()) return;
@@ -871,7 +1007,7 @@ export function createServer(){
       if (!client) return json(res, 409, { error:"請先進入世界再攻城" });
       const g = guildOf(ch);
       if (!g) return json(res, 400, { error:"先加入或創立血盟才能攻城" });
-      if (dungeons.has(user)) return json(res, 400, { error:"副本中不能攻城" });
+      if (scopeOf(client)==="dungeon") return json(res, 400, { error:"副本中不能攻城" });
       if (!siege){
         const towerHp = 1800 + ch.level*160;
         siege = { guildId:g.id, phase:"tower", crown:null, holdUntil:0,
@@ -984,7 +1120,9 @@ export function createServer(){
       ch.gold -= listing.price; ledger(ch.id, "gold", -listing.price, "market:buy");
       ch.inv.push(listing.item);
       const seller = Object.values(state.characters).find(c => c.id === listing.sellerId);
-      if (seller){ seller.gold += listing.price - tax; ledger(seller.id, "gold", listing.price-tax, "market:sell"); }
+      ensureWeekly(ch); ch.weeklyMarket++;
+      if (seller){ seller.gold += listing.price - tax; ledger(seller.id, "gold", listing.price-tax, "market:sell");
+        migrateChar(seller); ensureWeekly(seller); seller.weeklyMarket++; }
       state.market.splice(idx, 1);
       state.marketHistory.push({ name:listing.item.name, rar:listing.item.rar, price:listing.price,
         seller:listing.seller, buyer:ch.name, t:Date.now() });
@@ -1075,7 +1213,9 @@ export function createServer(){
     let closed = false;
     const onClose = () => { if (closed) return; closed = true;
       clients.delete(client);
-      if (dungeons.has(username)) dungeons.delete(username);
+      if (client.dungeonId){ const d = dungeons.get(client.dungeonId);
+        client.scope = null; client.dungeonId = null;
+        if (d && dungeonPresent(d).length === 0) dungeons.delete(d.id); }
       save(); socket.destroy();
       broadcast({ type:"event", kind:"leave", text:`👋 ${ch.name} 離開世界` }); };
     wsParser(socket, text => {
