@@ -3484,7 +3484,7 @@ export function createServer(){
       return json(res, 404, { error:"unknown admin route" });
     }
 
-    const STATIC = { "/":"online.html", "/online.html":"online.html", "/index.html":"index.html",
+    const STATIC = { "/":"online.html", "/online.html":"online.html", "/index.html":"index.html", "/single.html":"single.html",
       "/src/game.js":"src/game.js", "/src/style.css":"src/style.css", "/src/art.js":"src/art.js", "/src/audio.js":"src/audio.js", "/src/immersive.js":"src/immersive.js", "/src/ui.js":"src/ui.js", "/src/weather.js":"src/weather.js",
       "/admin":"admin.html", "/manifest.webmanifest":"manifest.webmanifest", "/icon-192.png":"icon-192.png", "/icon-512.png":"icon-512.png" };
     if (req.method === "GET" && STATIC[url.pathname]){

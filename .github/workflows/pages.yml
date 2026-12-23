@@ -24,7 +24,7 @@ jobs:
       - name: Stage frontend only
         run: |
           mkdir -p dist/src
-          cp index.html online.html manifest.webmanifest icon-192.png icon-512.png dist/
+          cp index.html online.html single.html manifest.webmanifest icon-192.png icon-512.png dist/
           cp src/*.js src/*.css dist/src/
       - uses: actions/upload-pages-artifact@v3
         with: { path: "dist" }

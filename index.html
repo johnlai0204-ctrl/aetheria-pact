@@ -1,131 +1,14 @@
 <!doctype html>
-<html lang="zh-Hant">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fdf6e3">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 Aetheria Pact — 單機測試版</title>
-<link rel="stylesheet" href="src/style.css">
-</head>
-<body data-tab="battle">
-<header>
-  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v3.4 體驗包＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩</small></h1>
-  <div class="hud" id="hud"></div>
-</header>
-<main>
-  <section class="stage">
-    <div class="canvas-wrap">
-      <canvas id="game" width="960" height="600"></canvas>
-      <div class="nameplate" id="nameplate">—</div>
-      <canvas id="minimap" width="160" height="100"></canvas>
-      <div id="lowhp"></div>
-      <div id="arena-hud" hidden></div>
-      <div id="arena-result" hidden></div>
-      <div id="joy"><div id="joy-knob"></div></div>
-      <div class="fab-col">
-        <button class="fab" id="fab-auto" aria-label="自動狩獵">🤖</button>
-        <button class="fab" id="fab-potion" aria-label="藥水">🧪</button>
-        <button class="fab" id="fab-teleport" aria-label="瞬移回城">🌀</button>
-      <button class="fab" id="fab-life" aria-label="釣魚/採集" hidden>🎣</button>
-      </div>
-    </div>
-    <div class="bar-wrap hp"><div id="hpbar"></div><span id="hptext"></span></div>
-    <div class="bar-wrap mp"><div id="mpbar"></div><span id="mptext"></span></div>
-    <div class="bar-wrap exp"><div id="expbar"></div><span id="exptext"></span></div>
-    <div class="skillbar" id="skillbar"></div>
-    <div class="controls">
-      <button id="btn-auto">🤖 自動狩獵：關</button>
-      <button id="btn-potion">🧪 藥水 (E)</button>
-      <button id="btn-teleport">🌀 瞬移回城 (T)</button>
-      <button id="btn-bgm">🎵 音樂</button><button id="btn-sound">🔊 音效</button>
-      <select id="zone"></select>
-    </div>
-    <p class="hint desktop-hint"><b>WASD／方向鍵</b>移動｜點地面走過去、點怪物攻擊｜<b>空白鍵</b>普攻｜<b>1–4</b>技能｜<b>E</b>藥水｜<b>T</b>回城｜手機左下搖桿。進度自動存檔。</p>
-  </section>
-  <aside>
-    <div class="card"><h2>👤 角色</h2><div id="char"></div>
-      <label>職業 <select id="cls">
-        <option value="knight">騎士 Knight</option><option value="ranger">遊俠 Ranger</option>
-        <option value="warlock">術士 Warlock</option><option value="monarch">君主 Monarch</option>
-      </select></label>
-      <button id="btn-new">重新創角</button>
-    </div>
-    <div class="card"><h2>📜 主線任務</h2><div id="mainquest"></div><button id="btn-mainclaim">領取主線獎勵</button></div>
-    <div class="card"><h2>📋 委託任務</h2><div id="quest"></div><button id="btn-claim">領取委託獎勵</button></div>
-    <div class="card"><h2>🛡️ 裝備欄</h2><div id="equip"></div>
-      <button id="btn-enhance">🔨 強化武器</button></div>
-    <div class="card"><h2>🎒 背包（點選物品）</h2><div id="inv" class="invgrid"></div>
-      <div id="invsel">尚未選取物品</div>
-      <button id="btn-equip">穿上</button><button id="btn-sellone">賣出</button><button id="btn-disone">分解</button>
-      <button id="btn-reroll">🎲 洗練詞綴（300金）</button>
-      <button id="btn-sell">💰 賣出全部白/綠</button></div>
-    <div class="card"><h2>🔨 裝備製作</h2><div id="craft">—</div></div>
-    <div class="card"><h2>🎨 外觀（稱號／色票）</h2><div id="appearance">—</div></div>
-    <div class="card"><h2>🏪 村莊商人</h2><div id="shop"></div>
-      <button id="btn-buy-potion">買藥水 30金</button>
-      <button id="btn-buy-scroll">買瞬移卷 20金</button>
-      <button id="btn-heal">休息回復 50金</button>
-      <button id="btn-seal">印章換刻印箱（5印章）</button></div>
-    <div class="card"><h2>👥 組隊（NPC 夥伴）</h2><div id="party"></div>
-      <button data-recruit="healer">招募補師</button><button data-recruit="archer">招募弓手</button>
-      <button data-recruit="tank">招募騎士</button><button id="btn-party-clear">解散隊伍</button></div>
-    <div class="card"><h2>🩸 血盟</h2><div id="guild"></div>
-      <input id="guildname" placeholder="血盟名稱" size="12">
-      <button id="btn-guild-create">創立血盟</button>
-      <button data-join-guild="蒼穹騎士團">加入蒼穹騎士團</button>
-      <button data-join-guild="夜幕盟約">加入夜幕盟約</button>
-      <button id="btn-guild-donate">捐獻 500 金</button>
-      <button id="btn-guild-claim">領取血盟獎勵</button>
-      <button id="btn-guild-leave">退出血盟</button></div>
-    <div class="card"><h2>🏰 攻城戰（測試版）</h2><div id="siege"></div>
-      <button id="btn-siege-start">⚔️ 開始攻城</button>
-      <button id="btn-siege-quit">撤退</button>
-      <button id="btn-tax">領取城邦稅收</button></div>
-    <div class="card"><h2>🛕♨️ 副本・沉沒神殿／星空溫泉鄉</h2><div id="dungeon"></div>
-      <button id="btn-dungeon">進入沉沒神殿</button><button id="btn-onsen">進入星空溫泉鄉</button><button id="btn-dungeon-exit">離開副本</button></div>
-    <div class="card event-card" id="event-card"><h2>🎆 節慶活動・蒼穹跨年祭</h2><div id="event">—</div></div>
-    <div class="card"><h2>🐲 世界 BOSS</h2><div id="worldboss"></div>
-      <button id="btn-wboss">挑戰世界 BOSS</button></div>
-    <div class="card"><h2>🃏 收藏冊</h2><div id="collection"></div>
-      <button id="btn-draw">抽守護精靈（1000金）</button>
-      <button id="btn-achieve">領取成就獎勵</button></div>
-    <div class="card"><h2>📈 交易所（模擬市場）</h2><div id="market"></div>
-      <button id="btn-market-refresh">刷新行情</button>
-      <button id="btn-market-sell">以市價賣出選取物品</button></div>
-    <div class="card"><h2>📅 每日任務／簽到</h2><div id="daily"></div>
-      <button id="btn-signin">每日簽到</button><button id="btn-daily-claim">領取每日獎勵</button></div>
-    <div class="card"><h2>📆 每週任務</h2><div id="weekly"></div>
-      <button id="btn-weekly-claim">領取每週獎勵</button></div>
-    <div class="card"><h2>🎫 通行證（免費軌）</h2><div id="pass"></div>
-      <div class="bar-wrap exp"><div id="passbar"></div><span id="passtext">—</span></div>
-      <button id="btn-pass-claim">領取通行證獎勵</button></div>
-    <div class="card"><h2>🃏 怪物圖鑑</h2><div id="codex"></div></div>
-    <div class="card"><h2>🏟️ PvP 競技場（1v1 段位戰）</h2><div id="arena">—</div></div>
-    <div class="card"><h2>🎣 生活系統（釣魚／採集／烹飪）</h2><div id="life">—</div></div>
-    <div class="card"><h2>🏡 家園（家具／種植／拜訪）</h2><div id="home">—</div></div>
-    <div class="card"><h2>🐾 寵物（孵化／餵食／跟隨）</h2><div id="pet">—</div></div>
-    <div class="card log"><h2>📢 紀錄</h2><ul id="log"></ul></div>
-  </aside>
-</main>
-<nav id="tabbar" aria-label="手機分頁">
-  <button data-tab="battle" class="on">⚔️<span>戰鬥</span></button>
-  <button data-tab="char">👤<span>角色</span></button>
-  <button data-tab="bag">🎒<span>背包</span></button>
-  <button data-tab="quest">📜<span>任務</span><i class="badge" id="quest-badge" hidden></i></button>
-  <button data-tab="social">🩸<span>社交</span></button>
-  <button data-tab="more">📢<span>更多</span></button>
-</nav>
-<footer>單機測試版：不需後端，開啟即玩。多人連線架構（server/ + online.html）完整保留，之後可切換。</footer>
-<script src="src/weather.js"></script>
-<script src="src/art.js"></script>
-<script src="src/audio.js"></script>
-<script src="src/immersive.js"></script>
-<script src="src/ui.js"></script>
-<script src="src/game.js"></script>
-</body>
-</html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蒼穹盟約 Aetheria Pact</title>
+<link rel="icon" href="icon-192.png">
+<!-- 根目錄入口：直接進多人版；單機測試版在 single.html -->
+<meta http-equiv="refresh" content="0; url=online.html">
+<script>location.replace("online.html" + location.search + location.hash);</script>
+<style>body{font-family:system-ui,"Noto Sans TC",sans-serif;background:#fdf6e3;color:#5b4636;
+  display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;text-align:center}</style>
+</head><body>
+<div><p>⚔️ 正在進入蒼穹盟約多人世界…</p>
+<p><a href="online.html">點此進入多人版</a>｜<a href="single.html">單機測試版</a></p></div>
+</body></html>

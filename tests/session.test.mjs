@@ -87,6 +87,13 @@ test("manifest relative paths + Pages workflow test gate, frontend only", () => 
   assert.match(wf, /needs: test/);
   assert.match(wf, /path: "dist"/);
   assert.ok(!wf.includes('path: "."'), "must not upload whole repo");
+  // 根目錄入口直接進多人版，單機版保留在 single.html
+  const index = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(index, /location\.replace\("online\.html"/);
+  assert.match(index, /href="single\.html"/);
+  const single = fs.readFileSync(new URL("../single.html", import.meta.url), "utf8");
+  assert.match(single, /單機測試版 v3\.4/);
+  assert.match(wf, /single\.html/);
   const render = fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8");
   assert.match(render, /SESSION_SECRET/);
   assert.match(render, /generateValue: true/);

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
 const ui = readFileSync(new URL("../src/ui.js", import.meta.url), "utf8");
 const online = readFileSync(new URL("../online.html", import.meta.url), "utf8");
-const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const index = readFileSync(new URL("../single.html", import.meta.url), "utf8");
 const game = readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/server.mjs", import.meta.url), "utf8");
 

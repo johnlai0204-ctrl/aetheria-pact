@@ -141,9 +141,8 @@
 - 測試 28 項全過（新增 tests/retention.test.mjs）。
 
 ## 直接玩
-- **GitHub Pages**：把本 repo 推上 GitHub → Settings → Pages → Source 選 GitHub Actions（已附 workflow），開啟產生的網址即玩。
-- **Muse**：開啟 `index.html` 預覽即可玩，進度存在瀏覽器 localStorage。
-- **本機**：雙擊 `index.html`，或 `npx serve .` 後開 localhost。
+- **線上玩**：開啟 GitHub Pages 或 Render 網址，根目錄直接進多人版（`online.html`）；單機測試版在 `single.html`。
+- **本機**：多人版需先啟動伺服器（`npm start`）再開 localhost；單機版雙擊 `single.html` 即可玩，進度存在瀏覽器 localStorage。
 
 ## 文件
 - [遊戲開發規格書](docs/GAME_DESIGN_SPEC.md) — 系統、數值、經濟、血盟攻城、技術架構、路線圖

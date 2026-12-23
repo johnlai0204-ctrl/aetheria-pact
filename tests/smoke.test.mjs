@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert";
 import fs from "node:fs";
 test("core files exist", () => {
-  for (const f of ["index.html","src/game.js","src/style.css","docs/GAME_DESIGN_SPEC.md","docs/RESOURCE_BUDGET.md"])
+  for (const f of ["index.html","single.html","online.html","src/game.js","src/style.css","docs/GAME_DESIGN_SPEC.md","docs/RESOURCE_BUDGET.md"])
     assert.ok(fs.existsSync(new URL("../"+f, import.meta.url)), f);
 });
 test("rarity drop rates sum to 1", () => {

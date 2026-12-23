@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 
 const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
 const online = readFileSync(new URL("../online.html", import.meta.url), "utf8");
-const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const index = readFileSync(new URL("../single.html", import.meta.url), "utf8");
 
 test("minimap has explicit size and generic canvas rule cannot stretch it", () => {
   assert.ok(!/(^|\n)canvas\{width:100%/.test(css), "generic canvas{width:100%} must not return");
