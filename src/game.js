@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v3.0（PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v3.1（光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -605,8 +605,19 @@ const def = () => Math.floor((CLASSES[S.cls].def + Math.floor(S.level*0.8) + gea
 function log(msg){ const li=document.createElement("li"); li.textContent=msg; const ul=$("log");
   ul.prepend(li); while(ul.children.length>40) ul.lastChild.remove(); }
 function floater(x,y,text,color="#fff",size=16){ floaters.push({x,y,text,color,size,t:Date.now()}); }
-function burst(x,y,color,n=14){ n=Math.round(n*(window.AetheriaUI?AetheriaUI.effectScale():1)); for(let i=0;i<n;i++){ const a=Math.random()*7,v=40+Math.random()*110;
-  particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400}); } }
+function burst(x,y,color,n=14){ const fx=window.AetheriaUI?AetheriaUI.settings.effects:"high";
+  if(n>=22)Art.addLight({x,y:y+120,groundY:y+150,color,radius:90+n*2.2,
+    strength:0.42,life:620,quality:fx}); // 煙火/稀有掉落照亮地面
+  n=Math.round(n*(window.AetheriaUI?AetheriaUI.effectScale():1));
+  for(let i=0;i<n;i++){ const a=Math.random()*7,v=40+Math.random()*110;
+  particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400}); }
+  if(particles.length>420)particles.splice(0,particles.length-420); } // 粒子上限
+function skillLight(x,y,cls,idx=0,pillar=false){
+  const colors={knight:"rgba(255,224,160,1)",ranger:"rgba(165,221,130,1)",
+    warlock:"rgba(196,176,232,1)",monarch:"rgba(255,209,102,1)"};
+  Art.addLight({x,y,color:colors[cls]||colors.knight,radius:idx===3?230:150,
+    strength:idx===3?0.62:0.46,life:pillar?1100:560,pillar,
+    quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"}); }
 // 音效走共用 src/audio.js（BGM＋分職業音效＋打擊感）
 const beep=()=>AU.SFX.boss();
 const SFX={atk:()=>AU.SFX.attack(S.cls),skill:()=>{},
@@ -698,6 +709,7 @@ function gainExp(n){
   S.exp += n;
   while(S.exp >= expNeed(S.level)){ S.exp -= expNeed(S.level); S.level++; S.hp=maxHp(); S.mp=maxMp();
     log(`🎉 升級！Lv.${S.level}`); SFX.levelup(); burst(S.x,S.y,"#facc15",40);
+    skillLight(S.x,S.y,S.cls,3,true); // 升級光柱
     floater(S.x,S.y-56,"LEVEL UP!","#facc15",26);
     if(S.level===20) log("👑 君主 20 級可創立血盟（多人版功能）。"); }
 }
@@ -744,7 +756,9 @@ function damage(m, mult=1, label="攻擊", stun=false){
   m.hp -= dmg; m.flashUntil = Date.now()+140; monThreat(m,dmg);
   if(stun){ m.stunUntil = Date.now()+2000; floater(m.x,m.y-58,"💫 暈眩","#93c5fd",15); }
   floater(m.x,m.y-34,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?24:16);
-  if(crit){ SFX.crit(); Feel.hitStop(70); shakeUntil=Date.now()+260; }
+  if(crit){ SFX.crit(); Feel.hitStop(70); shakeUntil=Date.now()+260;
+    Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,strength:0.66,
+      life:300,quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"}); }
   else { SFX.atk(); AU.SFX.hit(); }
   log(`${label} 對 ${m.name} 造成 ${dmg}${crit?"（暴擊！）":""} 傷害`);
   if(m.hp<=0) kill(m);
@@ -761,14 +775,18 @@ function cast(idx){
   if(S.skillCd[idx]>0){ log(`⏳ ${name} 冷卻中 ${S.skillCd[idx].toFixed(0)} 秒`); return; }
   if(S.mp<cost){ log(`🔵 MP 不足，${name} 需 ${cost}`); return; }
   if(kind==="buff"){ S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
+    skillLight(S.x,S.y,S.cls,idx);
     if(S.cls==="ranger"){ S.buffKind="speed"; S.buffUntil=Date.now()+6000; }
     else { S.buffKind="def"; S.buffUntil=Date.now()+8000; }
     floater(S.x,S.y-50,"✨ "+name,"#93c5fd",18); log(`✨ 施放 ${name}`); return; }
   if(kind==="heal"){ S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
+    Art.addLight({x:S.x,y:S.y,color:"rgba(165,240,180,1)",radius:150,strength:0.5,
+      life:700,pillar:true,quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"});
     const heal=Math.floor(maxHp()*0.35); S.hp=Math.min(maxHp(),S.hp+heal);
     floater(S.x,S.y-50,"+"+heal,"#4ade80",20); log(`💛 ${name} 回復 ${heal} HP`); return; }
   const m = S.target || nearest(); if(!m){ log("沒有目標"); return; }
   S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
+  skillLight(kind==="aoe"?S.x:m.x,kind==="aoe"?S.y:m.y,S.cls,idx);
   if(kind==="aoe"){ log(`💥 ${name}！範圍攻擊`);
     Feel.telegraph(S.x,S.y,idx===3?200:150,420,S.cls==="warlock"?"#c084fc":"#f87171");
     [...monsters].filter(x=>Math.hypot(x.x-S.x,x.y-S.y)<210).forEach(x=>damage(x,mult,name)); }
@@ -781,7 +799,9 @@ function potion(){ if(arenaRun)return arenaPotion();
 function teleport(){
   if(arenaRun)return log("🏟️ 競技場中禁用瞬移卷（投降或打完再離開）");
   if(S.scrolls<=0){ log("🌀 沒有瞬移卷了，去村莊商人買（20金）"); return; }
-  S.scrolls--; S.x=S.tx=Iso.SAFE.x; S.y=S.ty=Iso.SAFE.y; S.target=null;
+  S.scrolls--; skillLight(S.x,S.y,S.cls,2,true);
+  S.x=S.tx=Iso.SAFE.x; S.y=S.ty=Iso.SAFE.y; S.target=null;
+  skillLight(S.x,S.y,S.cls,2,true);
   S.hp=Math.min(maxHp(),S.hp+50); AU.SFX.teleport(); log("🌀 瞬間移動回村莊安全區"); renderPanels();
 }
 function mainQuestProgress(q){
@@ -1125,6 +1145,9 @@ function arenaDeal(attacker,defender,mult,label,kind="single",stun=false){
   floater(defender.x,defender.y-40,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?26:18);
   slashes.push({x:defender.x,y:defender.y-24,dir:attacker.face||heroFace,t:Date.now(),
     color:attacker===arenaRun.me?"#fde68a":"#f87171"});
+  if(crit)Art.addLight({x:defender.x,y:defender.y,color:"rgba(255,240,190,1)",
+    radius:170,strength:0.66,life:300,
+    quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"});
   if(attacker===arenaRun.me){heroAtkAt=Date.now();
     if(crit){SFX.crit();Feel.hitStop(70);shakeUntil=Date.now()+260;}
     else {SFX.atk();AU.SFX.hit();}}
@@ -1152,17 +1175,20 @@ function arenaCast(idx){
   if(me.mp<cost)return log(`🔵 MP 不足，${name} 需 ${cost}`);
   const pvpCd=Math.ceil(cd*1.25);
   if(kind==="buff"){ me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
+    skillLight(me.x,me.y,me.cls,idx);
     if(me.cls==="ranger"){me.buffKind="speed";me.buffUntil=now+5000;}
     else {me.buffKind="def";me.buffUntil=now+6000;}
     S.mp=me.mp; S.skillCd=[...me.skillCd];
     floater(me.x,me.y-50,"✨ "+name,"#93c5fd",18); log(`✨ 施放 ${name}（競技場效果調整）`); return; }
   if(kind==="heal"){ me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
+    skillLight(me.x,me.y,me.cls,idx,true);
     const heal=Math.floor(me.maxHp*0.20);
     me.hp=Math.min(me.maxHp,me.hp+heal); S.hp=me.hp; S.mp=me.mp; S.skillCd=[...me.skillCd];
     floater(me.x,me.y-50,"+"+heal,"#4ade80",20); log(`💛 ${name} 回復 ${heal} HP（競技場 20%）`); return; }
   const range=kind==="aoe"?230:me.range+60;
   if(Math.hypot(opp.x-me.x,opp.y-me.y)>range)return log("目標太遠");
   me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
+  skillLight(kind==="aoe"?me.x:opp.x,kind==="aoe"?me.y:opp.y,me.cls,idx);
   S.mp=me.mp; S.skillCd=[...me.skillCd]; heroFace=opp.x>=me.x?1:-1; me.face=heroFace;
   if(kind==="aoe")Feel.telegraph(me.x,me.y,150,420,me.cls==="warlock"?"#c084fc":"#f87171");
   arenaDeal(me,opp,mult,"✨"+name,kind,me.cls==="knight"&&idx===0);
@@ -1459,22 +1485,19 @@ function draw(){
   cam=Iso.cameraFor(S.x,S.y,cam,{fit:!!(siege||dungeonRun||arenaRun)});
   const P=(x,y)=>Iso.project(x,y,cam);
   const mode=arenaRun?"arena":siege?"siege":dungeonRun?(dungeonRun.kind==="onsen"?"onsen":"dungeon"):null;
+  const fxQ=window.AetheriaUI?AetheriaUI.settings.effects:"high";
+  Art.beginLightingFrame(fxQ);
   ctx.save();
   if((!window.AetheriaUI||AetheriaUI.settings.shake)&&now<shakeUntil)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);
   ctx.fillStyle="#cdeef7"; ctx.fillRect(0,0,960,600);
-  Art.drawGround(ctx,z,mode,cam,now);
-  if(eventActive()&&!siege&&!dungeonRun&&!arenaRun)Art.drawFestival(ctx,cam,now);
+  Art.drawGround(ctx,z,mode,cam,now,{quality:fxQ});
+  const sceneryList=Art.isoScenery(z,mode);
+  Art.drawSceneryShadows(ctx,z,mode,cam,{quality:fxQ,scenery:sceneryList});
+  Art.drawEnvironmentLight(ctx,z,mode,cam,now,{quality:fxQ,scenery:sceneryList,
+    nodes:(!siege&&!dungeonRun&&!arenaRun)?LIFE_NODES[S.zone]:[]});
+  if(eventActive()&&!siege&&!dungeonRun&&!arenaRun)Art.drawFestival(ctx,cam,now,{quality:fxQ});
   Feel.drawTelegraphs(ctx,now,P);
-  { const hr=new Date().getHours(); // 依真實時間的晨昏色調
-    const tint=hr<6||hr>=19?"rgba(90,110,180,.14)":hr<9?"rgba(255,200,140,.10)":hr>=17?"rgba(255,170,110,.12)":"rgba(255,248,214,.05)";
-    ctx.fillStyle=tint; ctx.fillRect(0,0,960,600); }
-  // 環境漂浮粒子（螢幕空間氛圍層）
-  ctx.fillStyle=dungeonRun?"rgba(190,235,250,.85)":z.id==="mine"?"rgba(255,190,130,.9)":"rgba(255,248,214,.9)";
-  for(let i=0;i<26;i++){ const px=(i*173+now/38*(1+i%3))%960;
-    const py=(i*97+Math.sin(now/700+i)*16+600)%600;
-    ctx.globalAlpha=0.35+0.4*Math.abs(Math.sin(now/500+i));
-    ctx.beginPath(); ctx.arc(px,py,1.8,0,7); ctx.fill(); }
-  ctx.globalAlpha=1;
+  Art.drawAmbientMotes(ctx,z,mode,now,{quality:fxQ});
   if(!arenaRun){ const sv=P(siege||dungeonRun?480:Iso.SAFE.x,siege||dungeonRun?520:Iso.SAFE.y);
     ctx.fillStyle="#a9744f"; ctx.font="bold 14px sans-serif"; ctx.textAlign="center";
     ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
@@ -1509,7 +1532,7 @@ function draw(){
       ctx.fillText(Date.now()>=fishing.biteAt?"❗":"💧",np.x+22,np.y-30);}}
   const myP=P(S.x,S.y), myDepth=Iso.depth(S.x,S.y);
   const ents=[];
-  for(const sc of Art.isoScenery(z,mode)){if(Iso.inView(P(sc.x,sc.y),170))ents.push({d:Iso.depth(sc.x,sc.y),sc});}
+  for(const sc of sceneryList){if(Iso.inView(P(sc.x,sc.y),170))ents.push({d:Iso.depth(sc.x,sc.y),sc});}
   for(const m of monsters){if(Iso.inView(P(m.x,m.y),170))ents.push({d:Iso.depth(m.x,m.y),m});}
   if(arenaRun&&arenaRun.opp)ents.push({d:Iso.depth(arenaRun.opp.x,arenaRun.opp.y),opp:arenaRun.opp});
   if(!arenaRun)for(const a of allies)ents.push({d:Iso.depth(a.x,a.y),a});
@@ -1525,7 +1548,7 @@ function draw(){
   for(const e of ents){
     if(e.sc){ const sp=P(e.sc.x,e.sc.y);
       const occludes=e.d>myDepth&&Math.abs(sp.x-myP.x)<76&&sp.y>myP.y-120&&sp.y<myP.y+30;
-      Art.drawIsoScenery(ctx,e.sc,cam,occludes?0.45:1); continue; }
+      Art.drawIsoScenery(ctx,e.sc,cam,occludes?0.45:1,{quality:fxQ,skipShadow:true}); continue; }
     if(e.m){ const m=e.m, sp=P(m.x,m.y);
       if(S.target===m){ ctx.strokeStyle="#e86a5e"; ctx.lineWidth=2;
         ctx.beginPath(); ctx.ellipse(sp.x,sp.y+2,m.boss?44:34,m.boss?22:17,0,0,7); ctx.stroke(); ctx.lineWidth=1;
@@ -1533,7 +1556,7 @@ function draw(){
       if(m.boss&&!m.tower){ ctx.strokeStyle="rgba(244,201,93,.8)"; ctx.lineWidth=3;
         const rr2=54+5*Math.sin(now/220);
         ctx.beginPath(); ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7); ctx.stroke(); ctx.lineWidth=1; }
-      Art.drawMonster(ctx,m,now,S.x,sp);
+      Art.drawMonster(ctx,m,now,S.x,sp,{quality:fxQ});
       ctx.font="bold 12px sans-serif";
       ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636"; // 主動怪紅名警告
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
@@ -1553,7 +1576,7 @@ function draw(){
       ctx.ellipse(sp.x,sp.y+2,34,17,0,0,7); ctx.stroke(); ctx.lineWidth=1;
       ctx.fillStyle="#e86a5e"; ctx.font="14px sans-serif"; ctx.fillText("▼",sp.x,sp.y-84);
       Art.drawHero(ctx,sp.x,sp.y,o.cls,Math.sin(now/160+o.x)*2.5,o.face,
-        {weaponRar:o.weaponRar,weaponPlus:o.weaponPlus});
+        {weaponRar:o.weaponRar,weaponPlus:o.weaponPlus,quality:fxQ});
       const orr=arenaRankOf(o.rating);
       ctx.font="bold 12px sans-serif"; ctx.fillStyle="#d94f4f";
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
@@ -1563,7 +1586,8 @@ function draw(){
       ctx.fillStyle="#e86a5e"; Art.rr(ctx,sp.x-30,sp.y+10,60*Math.max(0,o.hp/o.maxHp),6,3); ctx.fill();
       continue; }
     if(e.a){ const a=e.a, sp=P(a.x,a.y);
-      Art.drawHero(ctx,sp.x,sp.y,a.role==="healer"?"warlock":a.role==="archer"?"ranger":"knight",Math.sin(now/170+a.x)*2.2);
+      Art.drawHero(ctx,sp.x,sp.y,a.role==="healer"?"warlock":a.role==="archer"?"ranger":"knight",
+        Math.sin(now/170+a.x)*2.2,1,{quality:fxQ});
       ctx.font="bold 12px sans-serif"; ctx.fillStyle="#4e9cc9";
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
       ctx.strokeText(a.name,sp.x,sp.y-66); ctx.fillText(a.name,sp.x,sp.y-66); ctx.lineWidth=1;
@@ -1571,7 +1595,7 @@ function draw(){
       ctx.fillStyle="#7fc86e"; ctx.fillRect(sp.x-24,sp.y+10,48*Math.max(0,a.hp/a.max),5);
       continue; }
     if(e.pet){ const sp=P(petFollow.x,petFollow.y);
-      Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,heroFace,Math.abs(Math.sin(now/180+petFollow.x))*2.2,now);
+      Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,heroFace,Math.abs(Math.sin(now/180+petFollow.x))*2.2,now,{quality:fxQ});
       ctx.font="bold 11px sans-serif"; ctx.fillStyle="#a9744f";
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
       ctx.strokeText(e.pet.name+" Lv."+e.pet.lv,sp.x,sp.y-44);
@@ -1582,7 +1606,8 @@ function draw(){
     ctx.strokeStyle="#f4c95d"; ctx.lineWidth=2.6; ctx.beginPath();
     ctx.ellipse(myP.x,myP.y+2,30,15,0,0,7); ctx.stroke(); ctx.lineWidth=1;
     Art.drawHero(ctx,myP.x,myP.y,S.cls,Math.sin(now/160)*2.5,heroFace,
-      {color:paletteColorOf(),weaponRar:S.equipped.weapon?.rar,weaponPlus:S.weaponPlus,atkAt:heroAtkAt});
+      {color:paletteColorOf(),weaponRar:S.equipped.weapon?.rar,weaponPlus:S.weaponPlus,
+       atkAt:heroAtkAt,quality:fxQ});
     ctx.fillStyle=c.color; ctx.font="bold 13px sans-serif";
     ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
     ctx.strokeText(`${c.name} Lv.${S.level}${S.equipped.weapon?" +"+S.weaponPlus:""}`,myP.x,myP.y-68);
@@ -1604,10 +1629,8 @@ function draw(){
       `👑 守住冠冕 ${Math.max(0,Math.ceil((siege.holdUntil-now)/1000))} 秒`,480,58);
     ctx.font="12px sans-serif"; ctx.fillStyle="#7a6248";
     ctx.fillText(`攻城剩餘 ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`,480,74); }
-  // 雲影緩慢漂移（光影層）
-  ctx.fillStyle="rgba(255,255,255,.13)";
-  for(let i=0;i<3;i++){ const cx=((now/90)+i*380)%1250-150, cy=90+i*170;
-    ctx.beginPath(); ctx.ellipse(cx,cy,150,44,0,0,7); ctx.fill(); }
+  Art.drawAmbientGlows(ctx,z,mode,cam,now,{quality:fxQ,scenery:sceneryList});
+  Art.drawDynamicLights(ctx,cam,now,{quality:fxQ});
   // 斬擊弧光（世界座標投影）
   slashes=slashes.filter(sl=>now-sl.t<240);
   for(const sl of slashes){ const age=(now-sl.t)/240, sp=P(sl.x,sl.y+24);
@@ -1624,6 +1647,8 @@ function draw(){
     ctx.globalAlpha=1-(now-p.t)/p.life; ctx.fillStyle=p.color;
     ctx.beginPath(); ctx.arc(sp.x,sp.y-18+90*age*age,3,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
+  Art.drawColorGrade(ctx,z,mode,now,{quality:fxQ});
+  Art.drawForeground(ctx,z,mode,cam,now,{quality:fxQ});
   floaters=floaters.filter(f=>now-f.t<950);
   for(const f of floaters){ const age=(now-f.t)/1000, sp=P(f.x,f.y);
     ctx.globalAlpha=1-age; ctx.font=`bold ${f.size}px sans-serif`;
@@ -1980,7 +2005,8 @@ function drawHomeCanvas(){
   const cvh=$("home-canvas"); if(!cvh)return;
   const view=homeVisit||{furniture:S.home.furniture,garden:gardenView(),
     pet:activePetOf()};
-  Art.drawHome(cvh.getContext("2d"),cvh.width,cvh.height,view,Date.now());
+  Art.drawHome(cvh.getContext("2d"),cvh.width,cvh.height,view,Date.now(),
+    {quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"});
 }
 setInterval(()=>{ if(window.AetheriaUI&&AetheriaUI.isOpen("home"))drawHomeCanvas(); },700);
 function renderHome(){
@@ -2462,5 +2488,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v3.0（PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v3.1（光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

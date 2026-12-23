@@ -1,13 +1,93 @@
 "use strict";
 /* 蒼穹盟約 程序美術共用檔（零外部資源）— 多人版 online.html 與單機版 src/game.js 共用；
+   v3.1 光影氛圍包：接觸/長投影、環境光、動態光、色彩分級、前景景深（純前端渲染）；
    v2.6 大世界：野外地圖 2140x1340（約舊 960x600 的 5 倍面積）＋鏡頭跟隨捲動；
    副本/攻城維持 960x600 全圖呈現。水彩暈染 blob＋柔和描邊＋粉彩色＋紙紋暖色（原創設計）。 */
 const Art = (() => {
 const ART_CLASSES = { knight:{color:"#e86a5e"}, ranger:{color:"#7fc86e"},
   warlock:{color:"#b79ce0"}, monarch:{color:"#f4c95d"} };
 function seededRand(seed){ let x=seed||1; return ()=>{ x=(x*1103515245+12345)%2147483648; return x/2147483648; }; }
-function shadow(ctx,x,y,w){ ctx.fillStyle="rgba(90,70,40,.28)";
-  ctx.beginPath(); ctx.ellipse(x,y+6,w,w*0.32,0,0,7); ctx.fill(); }
+/* ===== v3.1 光影核心：離屏柔光/陰影精靈快取＋特效密度 =====
+   靜態光斑/陰影/光暈共用 128px 徑向精靈，以 drawImage 縮放，避免每幀大量
+   createRadialGradient；Node/stub 環境無 document 時自動退回漸層繪製。 */
+let lightingQuality="high";
+let lightingStats={quality:"high",shadows:0,dapples:0,beams:0,sparkles:0,glows:0,
+  dynamicLights:0,foreground:0,grade:0,drawOps:0};
+const softSpriteCache=new Map();
+function normalizeQuality(q){ return q==="off"||q===0?"off":q==="low"||q===0.35?"low":"high"; }
+function qualityScale(q){ q=normalizeQuality(q==null?lightingQuality:q);
+  return q==="off"?0:q==="low"?0.35:1; }
+function setLightingQuality(q){ lightingQuality=normalizeQuality(q); return lightingQuality; }
+function getLightingQuality(){ return lightingQuality; }
+function beginLightingFrame(q){ setLightingQuality(q);
+  lightingStats={quality:lightingQuality,shadows:0,dapples:0,beams:0,sparkles:0,glows:0,
+    dynamicLights:0,foreground:0,grade:0,drawOps:0};
+  return lightingStats; }
+function getLightingStats(){ return {...lightingStats,queuedLights:dynamicLights.length,
+  spriteCache:softSpriteCache.size}; }
+function softSprite(color){
+  if(softSpriteCache.has(color))return softSpriteCache.get(color);
+  let sprite=null;
+  try{
+    if(typeof document!=="undefined"&&document.createElement){
+      sprite=document.createElement("canvas"); sprite.width=sprite.height=128;
+      const g=sprite.getContext("2d");
+      const grad=g.createRadialGradient(64,64,2,64,64,64);
+      grad.addColorStop(0,color); grad.addColorStop(0.42,color);
+      grad.addColorStop(1,"rgba(255,255,255,0)");
+      // 以 alpha 遮罩上色：先畫色塊，再用 destination-in 套徑向 alpha
+      g.fillStyle=color; g.fillRect(0,0,128,128);
+      g.globalCompositeOperation="destination-in";
+      const mask=g.createRadialGradient(64,64,2,64,64,64);
+      mask.addColorStop(0,"rgba(0,0,0,1)"); mask.addColorStop(0.45,"rgba(0,0,0,.72)");
+      mask.addColorStop(1,"rgba(0,0,0,0)"); g.fillStyle=mask; g.fillRect(0,0,128,128);
+      void grad;
+    }
+  }catch(e){ sprite=null; }
+  softSpriteCache.set(color,sprite); return sprite;
+}
+function drawSoftEllipse(ctx,x,y,rx,ry,color,alpha=1,rotation=0){
+  if(alpha<=0||rx<=0||ry<=0)return;
+  lightingStats.drawOps++;
+  const sprite=softSprite(color);
+  ctx.save(); ctx.globalAlpha*=Math.max(0,Math.min(1,alpha));
+  if(sprite&&ctx.drawImage){
+    ctx.translate(x,y); if(rotation)ctx.rotate(rotation);
+    ctx.drawImage(sprite,-rx,-ry,rx*2,ry*2);
+  }else{
+    ctx.translate(x,y); if(rotation)ctx.rotate(rotation); ctx.scale(1,ry/rx);
+    const grad=ctx.createRadialGradient(0,0,1,0,0,rx);
+    grad.addColorStop(0,color); grad.addColorStop(0.48,color);
+    grad.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle=grad; ctx.beginPath(); ctx.arc(0,0,rx,0,7); ctx.fill();
+  }
+  ctx.restore();
+}
+/* 接觸陰影：光源固定右上，影子往左下延伸；lift 越高影子越大越淡（跳躍/受擊）。 */
+function shadow(ctx,x,y,w,opts={}){
+  const lift=Math.max(0,opts.lift||0), q=normalizeQuality(opts.quality);
+  const baseAlpha=opts.alpha==null?0.34:opts.alpha;
+  const fade=Math.max(0.42,1-lift/34), spread=1+Math.min(0.55,lift/42);
+  lightingStats.shadows++;
+  if(q==="off"){
+    drawSoftEllipse(ctx,x-w*0.08,y+6,w*0.92,w*0.3,"rgba(74,58,86,1)",baseAlpha*0.72*fade,-0.08);
+    return;
+  }
+  // 長尾（統一光源方向）＋核心接觸面，兩層柔邊不糊成一團
+  drawSoftEllipse(ctx,x-w*(0.34+lift*0.012),y+7+lift*0.08,
+    w*1.18*spread,w*0.34*spread,"rgba(74,58,86,1)",baseAlpha*0.5*fade,-0.16);
+  drawSoftEllipse(ctx,x-w*0.06,y+6,w*0.78*spread,w*0.27*spread,
+    "rgba(62,48,78,1)",baseAlpha*fade,-0.05);
+}
+function longShadow(ctx,x,y,w,h,opts={}){
+  const q=normalizeQuality(opts.quality); if(q==="off")return;
+  const len=w*0.9+h*0.52, alpha=(opts.alpha==null?0.24:opts.alpha)*(q==="low"?0.72:1);
+  lightingStats.shadows++;
+  drawSoftEllipse(ctx,x-len*0.42,y+h*0.07,len*0.72,Math.max(7,w*0.3),
+    "rgba(74,58,86,1)",alpha,-0.24);
+  drawSoftEllipse(ctx,x-w*0.12,y+5,w*0.82,Math.max(6,w*0.27),
+    "rgba(62,48,78,1)",alpha*1.35,-0.06);
+}
 function shade(hex,f){ const n=parseInt(hex.slice(1),16);
   const r=Math.min(255,((n>>16)&255)*f),g=Math.min(255,((n>>8)&255)*f),b=Math.min(255,(n&255)*f);
   return `rgb(${r|0},${g|0},${b|0})`; }
@@ -125,6 +205,320 @@ function isoPoly(c,pts,fill,stroke){ c.beginPath();
   pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y)); c.closePath();
   if(fill){c.fillStyle=fill;c.fill();}
   if(stroke){c.strokeStyle=stroke;c.lineWidth=1;c.stroke();} }
+/* ===== v3.1 各場景光影色溫（暗部藍紫、亮部暖金，各圖專屬）===== */
+const LIGHT_PROFILES={
+  plain:{warm:"rgba(255,214,140,1)",cool:"rgba(92,110,190,1)",beam:0.16,dapple:0.13,
+    gradeWarm:0.10,gradeCool:0.10,fog:"rgba(220,242,250,1)",shadowAlpha:0.30},
+  swamp:{warm:"rgba(214,244,214,1)",cool:"rgba(64,128,150,1)",beam:0.10,dapple:0.10,
+    gradeWarm:0.05,gradeCool:0.15,fog:"rgba(205,238,232,1)",shadowAlpha:0.26},
+  ruin:{warm:"rgba(255,178,110,1)",cool:"rgba(96,82,150,1)",beam:0.15,dapple:0.11,
+    gradeWarm:0.14,gradeCool:0.11,fog:"rgba(248,214,178,1)",shadowAlpha:0.32},
+  mine:{warm:"rgba(255,150,96,1)",cool:"rgba(86,62,112,1)",beam:0.07,dapple:0.06,
+    gradeWarm:0.15,gradeCool:0.12,fog:"rgba(240,190,160,1)",shadowAlpha:0.34},
+  dungeon:{warm:"rgba(168,226,245,1)",cool:"rgba(38,74,140,1)",beam:0.09,dapple:0.07,
+    gradeWarm:0.04,gradeCool:0.18,fog:"rgba(150,205,230,1)",shadowAlpha:0.30},
+  cloud:{warm:"rgba(255,226,190,1)",cool:"rgba(130,140,220,1)",beam:0.14,dapple:0.12,
+    gradeWarm:0.09,gradeCool:0.09,fog:"rgba(235,242,255,1)",shadowAlpha:0.24},
+  onsen:{warm:"rgba(255,196,120,1)",cool:"rgba(54,66,140,1)",beam:0.06,dapple:0.05,
+    gradeWarm:0.10,gradeCool:0.17,fog:"rgba(150,160,220,1)",shadowAlpha:0.34},
+  siege:{warm:"rgba(255,190,120,1)",cool:"rgba(96,82,150,1)",beam:0.13,dapple:0.10,
+    gradeWarm:0.13,gradeCool:0.11,fog:"rgba(248,220,190,1)",shadowAlpha:0.32},
+  arena:{warm:"rgba(255,224,160,1)",cool:"rgba(110,110,180,1)",beam:0.15,dapple:0.09,
+    gradeWarm:0.11,gradeCool:0.08,fog:"rgba(255,240,210,1)",shadowAlpha:0.30}};
+function sceneKey(z,mode){
+  return mode==="arena"?"arena":mode==="siege"?"siege":mode==="onsen"?"onsen"
+    :mode==="dungeon"?"dungeon":(z&&z.id)||"plain";
+}
+function lightProfile(z,mode){ return LIGHT_PROFILES[sceneKey(z,mode)]||LIGHT_PROFILES.plain; }
+function hash2(i,j,seed=0){ let x=(i*73856093)^(j*19349663)^(seed*83492791);
+  x=(x^(x>>13))*1274126177; return ((x^(x>>16))>>>0)/4294967295; }
+/* 造景長投影：在實體繪製前一次畫完（地面層），不覆蓋角色/怪物。 */
+const SCENERY_SHADOW={house:[42,76],tower:[28,104],oak:[54,118],tree:[40,82],
+  willow:[42,82],deadtree:[30,72],pillar:[24,76],wall:[42,42],crystal:[26,48],
+  coral:[28,38],stand:[118,70],banner:[24,88],gate:[74,92],lamp:[20,58],
+  chevaux:[32,32],flag:[24,62],windmill:[40,96],floatisland:[38,54],
+  lanternpost:[24,62],bamboo:[30,66],rock:[30,30],hotspring:[46,18]};
+let shadowLayerCache={key:"",cx:null,cy:null,fit:false,canvas:null,count:0};
+function drawSceneryShadows(ctx,z,mode,cam,opts={}){
+  const q=normalizeQuality(opts.quality); if(q==="off")return 0;
+  const prof=lightProfile(z,mode);
+  const visible=[];
+  for(const item of (opts.scenery||isoScenery(z,mode))){
+    const dim=SCENERY_SHADOW[item.kind]; if(!dim)continue;
+    const p=Iso.project(item.x,item.y,cam);
+    if(Iso.inView(p,190))visible.push({item,p,dim});
+  }
+  // 低密度只畫最高的造景投影（建築/樹優先），上限 72；高密度上限 170
+  visible.sort((a,b)=>b.dim[1]-a.dim[1]);
+  const list=visible.slice(0,q==="low"?72:170);
+  const renderInto=(target,offsetX=0,offsetY=0)=>{
+    for(const {item,p,dim} of list){
+      const sc=item.s||1;
+      longShadow(target,p.x+offsetX,p.y+3+offsetY,dim[0]*sc,dim[1]*sc,
+        {quality:q,alpha:prof.shadowAlpha*(q==="low"?0.8:1)});
+    }
+  };
+  // 靜態陰影離屏快取：鏡頭小幅移動只平移貼圖，位移過大/換場景才重畫
+  try{
+    if(typeof document!=="undefined"&&document.createElement&&ctx.drawImage){
+      const key=sceneKey(z,mode)+"|"+q+"|"+(cam&&cam.fit?"fit":"world");
+      const refNow=Iso.project(1000,700,cam);
+      const refOld=shadowLayerCache.canvas
+        ?Iso.project(1000,700,shadowLayerCache.fit?{fit:true,x:0,y:0}
+          :{cx:shadowLayerCache.cx,cy:shadowLayerCache.cy,scale:Iso.SCALE}):null;
+      const dx=refOld?refNow.x-refOld.x:0, dy=refOld?refNow.y-refOld.y:0;
+      if(shadowLayerCache.key!==key||!shadowLayerCache.canvas||Math.abs(dx)>72||Math.abs(dy)>72){
+        const layer=document.createElement("canvas"); layer.width=960; layer.height=600;
+        renderInto(layer.getContext("2d"));
+        shadowLayerCache={key,cx:cam&&cam.cx,cy:cam&&cam.cy,fit:!!(cam&&cam.fit),
+          canvas:layer,count:list.length};
+        lightingStats.shadowCacheMisses=(lightingStats.shadowCacheMisses||0)+1;
+        ctx.drawImage(layer,0,0); lightingStats.drawOps++;
+      }else{
+        ctx.drawImage(shadowLayerCache.canvas,dx,dy); lightingStats.drawOps++;
+        lightingStats.shadowCacheHits=(lightingStats.shadowCacheHits||0)+1;
+      }
+      return shadowLayerCache.count;
+    }
+  }catch(e){ /* 退回直接繪製 */ }
+  renderInto(ctx);
+  return list.length;
+}
+/* 環境光：地面樹影光斑（世界格確定性，捲動不閃爍）＋斜射光柱＋水面波光。
+   數量依特效密度封頂；低密度約 1/3，關閉完全跳過。 */
+function drawEnvironmentLight(ctx,z,mode,cam,now=Date.now(),opts={}){
+  const q=normalizeQuality(opts.quality); if(q==="off")return {dapples:0,beams:0,sparkles:0};
+  const key=sceneKey(z,mode), prof=lightProfile(z,mode), t=now/1000;
+  const cap=q==="low"?{dapple:16,beam:2,sparkle:12}:{dapple:42,beam:4,sparkle:30};
+  let dapples=0,beams=0,sparkles=0;
+  // 樹影斑駁：以世界格 hash 決定位置/大小，風吹時緩慢晃動
+  const corners=[[0,0],[960,0],[0,600],[960,600]].map(([sx,sy])=>Iso.unproject(sx,sy,cam));
+  const minX=Math.min(...corners.map(p=>p.x))-180,maxX=Math.max(...corners.map(p=>p.x))+180;
+  const minY=Math.min(...corners.map(p=>p.y))-180,maxY=Math.max(...corners.map(p=>p.y))+180;
+  const cell=190;
+  ctx.save(); ctx.globalCompositeOperation="lighter";
+  for(let j=Math.floor(minY/cell);j<=Math.floor(maxY/cell)&&dapples<cap.dapple;j++)
+    for(let i=Math.floor(minX/cell);i<=Math.floor(maxX/cell)&&dapples<cap.dapple;i++){
+      const h=hash2(i,j,key.length*17); if(h<0.34)continue;
+      const wx=(i+h)*cell, wy=(j+hash2(j,i,9))*cell;
+      const p=Iso.project(wx,wy,cam); if(!Iso.inView(p,90))continue;
+      const sway=Math.sin(t*0.9+h*12)*7, swayY=Math.cos(t*0.7+h*9)*3;
+      const a=prof.dapple*(0.55+0.45*Math.sin(t*1.3+h*20))*(q==="low"?0.8:1);
+      drawSoftEllipse(ctx,p.x+sway,p.y+swayY,34+h*54,13+h*20,prof.warm,a,-0.22);
+      dapples++;
+    }
+  // 斜射光柱：自右上灑落，緩慢漂移；夜/副本改淡藍月光柱
+  const beamCount=key==="mine"||key==="onsen"?Math.min(2,cap.beam):cap.beam;
+  for(let i=0;i<beamCount;i++){
+    const drift=Math.sin(t*0.16+i*1.7)*36;
+    const x=650+i*118+drift, w=54+i*17;
+    const grad=ctx.createLinearGradient(x,0,x-260,600);
+    const col=key==="onsen"||key==="dungeon"?"168,205,255":"255,226,160";
+    grad.addColorStop(0,`rgba(${col},${prof.beam})`);
+    grad.addColorStop(0.55,`rgba(${col},${prof.beam*0.42})`);
+    grad.addColorStop(1,`rgba(${col},0)`);
+    ctx.fillStyle=grad; ctx.beginPath();
+    ctx.moveTo(x,-20); ctx.lineTo(x+w,-20); ctx.lineTo(x+w-300,620); ctx.lineTo(x-300,620);
+    ctx.closePath(); ctx.fill(); lightingStats.drawOps++; beams++;
+  }
+  ctx.restore();
+  // 水面波光：釣魚點＋水窪/溫泉造景＋水晶/熔岩閃點（封頂）
+  const points=[];
+  for(const n of (opts.nodes||[])) if(n.kind==="fish")points.push({x:n.x,y:n.y,kind:"water"});
+  for(const item of (opts.scenery||isoScenery(z,mode))){
+    if(["pond","hotspring","crystal","lava","coral"].includes(item.kind))
+      points.push({x:item.x,y:item.y,kind:item.kind});
+  }
+  ctx.save(); ctx.globalCompositeOperation="lighter"; ctx.lineCap="round";
+  for(const pt of points){
+    if(sparkles>=cap.sparkle)break;
+    const p=Iso.project(pt.x,pt.y,cam); if(!Iso.inView(p,90))continue;
+    const base=hash2(Math.round(pt.x),Math.round(pt.y),31);
+    const glints=q==="low"?2:3;
+    for(let k=0;k<glints&&sparkles<cap.sparkle;k++){
+      const ph=(t*0.7+base+k/glints)%1, tw=Math.sin(ph*Math.PI);
+      if(tw<0.25)continue;
+      const gx=p.x+Math.sin(base*40+k*2.4)*24, gy=p.y-4+Math.cos(base*31+k*1.9)*7;
+      const len=5+tw*13;
+      ctx.strokeStyle=pt.kind==="lava"?"rgba(255,190,110,.95)"
+        :pt.kind==="crystal"?"rgba(220,240,255,.95)":"rgba(255,252,220,.95)";
+      ctx.globalAlpha=tw*0.85; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.moveTo(gx-len,gy); ctx.lineTo(gx+len,gy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx,gy-len*0.36); ctx.lineTo(gx,gy+len*0.36); ctx.stroke();
+      lightingStats.drawOps+=2; sparkles++;
+    }
+  }
+  ctx.restore(); ctx.globalAlpha=1;
+  lightingStats.dapples+=dapples; lightingStats.beams+=beams; lightingStats.sparkles+=sparkles;
+  return {dapples,beams,sparkles};
+}
+/* 暖光暈染：燈籠/窗戶/壁爐感造景、熔岩、水晶、珊瑚自發光。
+   實體之後以 lighter 疊加，數量封頂（高 20／低 8）。 */
+const GLOW_KINDS={lamp:["rgba(255,205,120,1)",54,-44],lanternpost:["rgba(255,196,110,1)",62,-40],
+  house:["rgba(255,220,150,1)",66,-34],tower:["rgba(255,220,150,1)",52,-58],
+  gate:["rgba(255,214,150,1)",82,-72],banner:["rgba(255,220,170,1)",42,-70],
+  crystal:["rgba(190,225,255,1)",52,-28],lava:["rgba(255,150,90,1)",64,-8],
+  coral:["rgba(255,180,205,1)",48,-18],hotspring:["rgba(170,225,245,1)",66,-14],
+  windmill:["rgba(255,226,170,1)",54,-48]};
+function drawAmbientGlows(ctx,z,mode,cam,now=Date.now(),opts={}){
+  const q=normalizeQuality(opts.quality); if(q==="off")return 0;
+  const cap=q==="low"?8:20, t=now/1000; let drawn=0;
+  const visible=[];
+  for(const item of (opts.scenery||isoScenery(z,mode))){
+    const g=GLOW_KINDS[item.kind]; if(!g)continue;
+    const p=Iso.project(item.x,item.y,cam);
+    if(Iso.inView(p,150))visible.push({item,p,g});
+  }
+  visible.sort((a,b)=>b.g[1]-a.g[1]);
+  ctx.save(); ctx.globalCompositeOperation="lighter";
+  for(const {item,p,g} of visible.slice(0,cap)){
+    const sc=item.s||1, flicker=0.86+0.14*Math.sin(t*5.2+(item.seed||0)*17);
+    drawSoftEllipse(ctx,p.x,p.y+g[2]*sc,g[1]*sc,g[1]*0.72*sc,g[0],
+      (q==="low"?0.16:0.22)*flicker);
+    drawn++;
+  }
+  ctx.restore(); lightingStats.glows+=drawn; return drawn;
+}
+/* 動態光佇列：技能/爆擊/升級光柱/煙火/傳送。世界座標、數量上限 24，
+   以 lighter 合成照亮周圍環境；特效關閉時不入列。 */
+const dynamicLights=[];
+const MAX_DYNAMIC_LIGHTS=24;
+function addLight(light={}){
+  if(normalizeQuality(light.quality)==="off"||lightingQuality==="off")return null;
+  const now=light.t||Date.now();
+  const entry={x:light.x||0,y:light.y||0,color:light.color||"rgba(255,224,160,1)",
+    radius:Math.max(24,Math.min(340,light.radius||110)),
+    strength:Math.max(0.05,Math.min(1,light.strength==null?0.5:light.strength)),
+    life:Math.max(80,Math.min(2400,light.life||520)),t:now,
+    pillar:!!light.pillar,groundY:light.groundY};
+  dynamicLights.push(entry);
+  while(dynamicLights.length>MAX_DYNAMIC_LIGHTS)dynamicLights.shift();
+  return entry;
+}
+function clearDynamicLights(){ dynamicLights.length=0; }
+function drawDynamicLights(ctx,cam,now=Date.now(),opts={}){
+  const q=normalizeQuality(opts.quality);
+  for(let i=dynamicLights.length-1;i>=0;i--)
+    if(now-dynamicLights[i].t>dynamicLights[i].life)dynamicLights.splice(i,1);
+  if(q==="off"||!dynamicLights.length)return 0;
+  const list=q==="low"?dynamicLights.slice(-10):dynamicLights;
+  let drawn=0;
+  ctx.save(); ctx.globalCompositeOperation="lighter";
+  for(const L of list){
+    const age=(now-L.t)/L.life, fade=Math.sin(Math.min(1,age)*Math.PI);
+    const p=Iso.project(L.x,L.y,cam);
+    if(!Iso.inView(p,L.radius+80))continue;
+    const gy=L.groundY==null?p.y:Iso.project(L.x,L.groundY,cam).y;
+    // 地面光暈（照亮周圍環境）
+    drawSoftEllipse(ctx,p.x,gy,L.radius,L.radius*0.46,L.color,
+      L.strength*fade*(q==="low"?0.72:1));
+    // 核心亮點
+    drawSoftEllipse(ctx,p.x,p.y-24,L.radius*0.42,L.radius*0.42,L.color,
+      L.strength*0.75*fade);
+    if(L.pillar){ // 升級/傳送光柱
+      const h=210*(0.7+0.3*fade), w=L.radius*0.34;
+      const grad=ctx.createLinearGradient(0,gy-h,0,gy);
+      grad.addColorStop(0,"rgba(255,255,255,0)");
+      grad.addColorStop(0.35,L.color); grad.addColorStop(1,L.color);
+      ctx.save(); ctx.globalAlpha=L.strength*0.5*fade; ctx.fillStyle=grad;
+      ctx.beginPath();
+      ctx.moveTo(p.x-w*0.45,gy); ctx.lineTo(p.x-w*0.2,gy-h);
+      ctx.lineTo(p.x+w*0.2,gy-h); ctx.lineTo(p.x+w*0.45,gy);
+      ctx.closePath(); ctx.fill(); ctx.restore(); lightingStats.drawOps++;
+      ctx.save(); ctx.globalAlpha=L.strength*0.55*fade;
+      ctx.strokeStyle=L.color; ctx.lineWidth=2.4;
+      ctx.beginPath(); ctx.ellipse(p.x,gy,w*(1+age*1.6),w*0.42*(1+age*1.6),0,0,7);
+      ctx.stroke(); ctx.restore(); lightingStats.drawOps++;
+    }
+    drawn++;
+  }
+  ctx.restore(); lightingStats.dynamicLights+=drawn; return drawn;
+}
+/* 色彩分級：上暖下冷漸層＋藍紫暗角＋暖金中心，強度克制不糊畫面。 */
+function drawColorGrade(ctx,z,mode,now=Date.now(),opts={}){
+  const q=normalizeQuality(opts.quality); if(q==="off")return 0;
+  const prof=lightProfile(z,mode), mul=q==="low"?0.62:1;
+  const hr=new Date(now).getHours();
+  const nightMul=(hr<6||hr>=19)?1.35:hr>=17?1.15:1;
+  ctx.save();
+  const lin=ctx.createLinearGradient(0,0,0,600);
+  lin.addColorStop(0,prof.warm.replace(",1)",`,${prof.gradeWarm*mul})`));
+  lin.addColorStop(0.48,"rgba(255,250,238,0)");
+  lin.addColorStop(1,prof.cool.replace(",1)",`,${prof.gradeCool*mul*nightMul})`));
+  ctx.fillStyle=lin; ctx.fillRect(0,0,960,600);
+  const rad=ctx.createRadialGradient(480,292,250,480,300,690);
+  rad.addColorStop(0,prof.warm.replace(",1)",`,${0.05*mul})`));
+  rad.addColorStop(0.62,"rgba(255,250,238,0)");
+  rad.addColorStop(1,prof.cool.replace(",1)",`,${0.16*mul*nightMul})`));
+  ctx.fillStyle=rad; ctx.fillRect(0,0,960,600);
+  ctx.restore(); lightingStats.grade++; lightingStats.drawOps+=2; return 1;
+}
+/* 前景景深＋遠景霧化：只在畫面邊緣，不擋戰鬥中心。 */
+function drawForeground(ctx,z,mode,cam,now=Date.now(),opts={}){
+  const q=normalizeQuality(opts.quality); if(q==="off")return 0;
+  const key=sceneKey(z,mode), prof=lightProfile(z,mode), t=now/1000;
+  let drawn=0;
+  // 遠景大氣透視霧帶（上緣）
+  ctx.save();
+  for(let i=0;i<(q==="low"?1:2);i++){
+    const fy=34+i*44+Math.sin(t*0.22+i*2)*5;
+    drawSoftEllipse(ctx,480+Math.sin(t*0.12+i)*70,fy,560,34+i*12,prof.fog,
+      (key==="onsen"||key==="dungeon"?0.16:0.11)*(q==="low"?0.7:1));
+    drawn++;
+  }
+  ctx.restore();
+  // 邊緣前景：草叢/花朵/竹影/珊瑚/砂草（依場景），左右下角與上緣葉影
+  const count=q==="low"?14:30;
+  const cols={plain:["#5da84e","#86cc62","#ff9eb5"],swamp:["#5f9c72","#8fc7a8","#fff3a6"],
+    ruin:["#a8c686","#86cc62","#f2c48d"],mine:["#c98a72","#e8a87c","#ffd166"],
+    cloud:["#86cc62","#ffd9e8","#fff3a6"],dungeon:["#f2a0b5","#7fc4de","#a8ddef"],
+    onsen:["#5e9c62","#8fc7a8","#ffb36b"],siege:["#a8c686","#e8dcc0","#e86a5e"],
+    arena:["#d8b67e","#e8c48d","#d94f4f"]}[key]||["#86cc62"];
+  ctx.save(); ctx.lineCap="round";
+  for(let i=0;i<count;i++){
+    const side=i%2?1:-1, h=hash2(i,key.length,77);
+    const edgeX=side<0?h*118:960-h*118;
+    const baseY=600-h*46, sway=Math.sin(t*1.5+i*1.7)*4;
+    const len=26+h*54;
+    ctx.strokeStyle=cols[i%cols.length]; ctx.globalAlpha=0.34+h*0.3;
+    ctx.lineWidth=3+h*3.4;
+    ctx.beginPath(); ctx.moveTo(edgeX,baseY+8);
+    ctx.quadraticCurveTo(edgeX-side*8+sway,baseY-len*0.55,
+      edgeX-side*(14+h*18)+sway,baseY-len);
+    ctx.stroke(); lightingStats.drawOps++;
+    if(i%4===0){ circ(ctx,edgeX-side*(14+h*18)+sway,baseY-len,3+h*3,
+      cols[(i+2)%cols.length],0.75); lightingStats.drawOps++; }
+    drawn++;
+  }
+  // 上緣垂葉/竹影（只壓邊角）
+  const topCount=q==="low"?5:10;
+  for(let i=0;i<topCount;i++){
+    const side=i%2?1:-1,h=hash2(i,99,key.length);
+    const x=side<0?h*150:960-h*150, sway=Math.sin(t*1.1+i)*5;
+    drawSoftEllipse(ctx,x+sway,-14-h*16,34+h*30,22+h*18,cols[i%cols.length],
+      0.34+h*0.2,side*0.35);
+    ell(ctx,x-side*12+sway,2+h*16,10+h*8,5+h*4,cols[(i+1)%cols.length],0.4);
+    lightingStats.drawOps++; drawn++;
+  }
+  ctx.restore(); ctx.globalAlpha=1;
+  lightingStats.foreground+=drawn; return drawn;
+}
+/* 環境漂浮光塵（螢幕空間）：高 26／低 9／關 0，沿用粒子氛圍層。 */
+function drawAmbientMotes(ctx,z,mode,now=Date.now(),opts={}){
+  const q=normalizeQuality(opts.quality); if(q==="off")return 0;
+  const key=sceneKey(z,mode), count=q==="low"?9:26;
+  ctx.save();
+  ctx.fillStyle=key==="dungeon"||key==="onsen"?"rgba(190,235,250,.9)"
+    :key==="mine"?"rgba(255,190,130,.92)":"rgba(255,248,214,.92)";
+  for(let i=0;i<count;i++){
+    const px=(i*173+now/38*(1+i%3))%960;
+    const py=(i*97+Math.sin(now/700+i)*16+600)%600;
+    ctx.globalAlpha=0.3+0.4*Math.abs(Math.sin(now/500+i));
+    ctx.beginPath(); ctx.arc(px,py,1.8,0,7); ctx.fill(); lightingStats.drawOps++;
+  }
+  ctx.restore(); ctx.globalAlpha=1; return count;
+}
+
 /* ===== 地面：分塊繪製（v2.6）=====
    不再整圖離屏快取（大世界整圖快取記憶體過大）：只繪製視野內的等角地磚格
    （每格以座標種子決定明暗/暈染/細節，捲動時圖案固定不閃爍），
@@ -132,7 +526,8 @@ function isoPoly(c,pts,fill,stroke){ c.beginPath();
 const ISO_GROUND_OFF={x:0,y:0}; // 相容舊呼叫
 function cellRand(seed){ let x=(seed%2147483646)+1;
   return ()=>{ x=(x*1103515245+12345)%2147483648; return x/2147483648; }; }
-function drawGround(c,z,mode,cam,now=Date.now()){
+function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
+  const fxQ=normalizeQuality(opts.quality);
   const key=mode==="arena"?"arena":mode==="siege"?"siege":mode==="onsen"?"onsen":mode==="dungeon"?"dungeon":z.id;
   const pal=ISO_PALETTES[key]||ISO_PALETTES.plain;
   const small=!!(cam&&cam.fit), WW=small?Iso.SW:Iso.W, HH=small?Iso.SH:Iso.H;
@@ -142,6 +537,7 @@ function drawGround(c,z,mode,cam,now=Date.now()){
   bg.addColorStop(0,pal.sky[0]); bg.addColorStop(0.45,pal.sky[1]); bg.addColorStop(1,pal.sky[2]);
   c.fillStyle=bg; c.fillRect(0,0,960,600);
   const par=small?0:((cam.cx*0.06)%220);
+  if(fxQ!=="off")drawSoftEllipse(c,812,44,96,96,pal.sun,fxQ==="low"?0.20:0.30);
   circ(c,812,44,54,pal.sun,0.32); circ(c,812,44,33,"#fffbe8",0.95);
   if(key==="onsen"){ circ(c,812,44,28,"#fdf3d8",0.95); circ(c,800,36,24,pal.sky[0],0.92);
     const rnd=cellRand(777); for(let i=0;i<110;i++)
@@ -179,7 +575,9 @@ function drawGround(c,z,mode,cam,now=Date.now()){
           circ(c,px,py-5,1.8,"#f4c95d"); }
       } else if(pal.detail==="reed"){
         wline(c,px,py,px+(rnd()*8-4),py-13-rnd()*14,"#5f9c72",2.1,0.8);
-        if(rnd()<0.22)ell(c,px,py+2,14+rnd()*16,5.4,"rgba(210,240,248,.5)",0.75);
+        if(rnd()<0.22){ ell(c,px,py+2,14+rnd()*16,5.4,"rgba(210,240,248,.5)",0.75);
+          if(fxQ!=="off"&&rnd()<0.5){ const tw=0.5+0.5*Math.sin(t*2.6+px*0.05);
+            wline(c,px-8*tw,py,px+8*tw,py,"rgba(255,252,220,.95)",1.5,0.35+0.55*tw); } }
       } else if(pal.detail==="crystal"){
         if(rnd()<0.3){ c.fillStyle=k%2?"rgba(255,180,120,.9)":"rgba(186,230,253,.95)";
           c.beginPath(); c.moveTo(px-4,py); c.lineTo(px,py-12-rnd()*10);
@@ -312,11 +710,13 @@ function isoScenery(z,mode){
   }
   isoSceneryCache={key,list}; return list;
 }
-function drawIsoScenery(ctx,item,cam,alpha=1){
+function drawIsoScenery(ctx,item,cam,alpha=1,opts={}){
   const p=Iso.project(item.x,item.y,cam),s=item.s||1,kind=item.kind;
   const t=Date.now()/1000, seed=(item.seed||0.3)*10;
+  if(!opts.skipShadow){ const dim=SCENERY_SHADOW[kind];
+    if(dim)longShadow(ctx,p.x,p.y+3,dim[0]*s,dim[1]*s,{quality:opts.quality,alpha:0.27});
+    else shadow(ctx,p.x,p.y+3,28*s,{quality:opts.quality}); }
   ctx.save(); ctx.globalAlpha=alpha; ctx.translate(p.x,p.y); ctx.scale(s,s);
-  ell(ctx,0,4,30,10,"rgba(90,70,40,.26)");
   const box=(w,h,top,left,right)=>{ // 等角立方體：頂菱形＋左右面（柔描邊）
     isoPoly(ctx,[{x:0,y:-h-w/2},{x:w,y:-h},{x:0,y:-h+w/2},{x:-w,y:-h}],top,INK);
     isoPoly(ctx,[{x:-w,y:-h},{x:0,y:-h+w/2},{x:0,y:w/2},{x:-w,y:0}],left,INK);
@@ -416,6 +816,8 @@ function drawIsoScenery(ctx,item,cam,alpha=1){
       isoPoly(ctx,[{x:dx-8,y:0},{x:dx,y:-h},{x:dx,y:0}],shade(col,0.88),INK);
       isoPoly(ctx,[{x:dx,y:-h},{x:dx+8,y:0},{x:dx,y:0}],shade(col,1.12),INK); }
     const tw=0.5+0.5*Math.sin(t*2.6+seed*8);
+    if(normalizeQuality(opts.quality)!=="off")
+      drawSoftEllipse(ctx,0,-40,30,34,"rgba(190,225,255,1)",0.16*tw);
     circ(ctx,0,-54,7,"rgba(255,255,255,.55)",tw*0.7);
     wline(ctx,-6,-54,6,-54,"rgba(255,255,255,.9)",1.6,tw);
     wline(ctx,0,-60,0,-48,"rgba(255,255,255,.9)",1.6,tw);
@@ -594,7 +996,8 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const col=opts.color||(ART_CLASSES[cls]||ART_CLASSES.knight).color, t=Date.now()/1000;
   const skin="#ffe0c2";
   const hairCol={knight:"#7a4a2b",ranger:"#5e8a4e",warlock:"#6b5a9e",monarch:"#a9744f"}[cls]||"#7a4a2b";
-  shadow(ctx,x,y+4,22);
+  if(!opts.skipShadow)shadow(ctx,x,y+4,22,
+    {lift:Math.max(0,-bob)+(opts.lift||0),quality:opts.quality,alpha:0.36});
   ctx.save(); ctx.translate(x,y+bob); ctx.scale(face,1);
   const wv=Math.sin(t*4.2)*4;
   // 披風/圍巾尾（水彩擺動，色票色）
@@ -751,13 +1154,14 @@ function monKind(m){
   if(/狼|犬|虎|豹|熊|豬|獸/.test(m.name)) return "beast";
   return "brute";
 }
-function drawMonster(ctx,m,now,playerX=480,at=null){
+function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
   const sx=at?at.x:m.x, sy=at?at.y:m.y;
   const kind=monKind(m), sc=m.boss?1.55:1, t=now/1000;
   const bob=m.moving?Math.abs(Math.sin(now/110+m.x))*3.4:Math.sin(now/300+m.x)*2;
   let hash=0; for(const ch of m.name) hash=(hash*31+ch.charCodeAt(0))%997;
   const col=MON_PALETTE[hash%MON_PALETTE.length];
-  shadow(ctx,sx,sy+4,24*sc);
+  if(!opts.skipShadow)shadow(ctx,sx,sy+4,24*sc,
+    {lift:bob+(now<m.flashUntil?5:0),quality:opts.quality,alpha:m.boss?0.4:0.34});
   const lunge=m.atkAt&&now-m.atkAt<260?Math.sin((now-m.atkAt)/260*Math.PI)*13:0;
   const ldx=playerX>m.x?lunge:-lunge;
   const hurt=now<m.flashUntil;
@@ -1104,9 +1508,9 @@ function drawMonster(ctx,m,now,playerX=480,at=null){
   ctx.restore();
 }
 /* ===== v2.5 寵物（原創水彩圓潤造型，6 種）===== */
-function drawPet(ctx,x,y,kind,face=1,bob=0,now=Date.now()){
+function drawPet(ctx,x,y,kind,face=1,bob=0,now=Date.now(),opts={}){
   const t=now/1000;
-  shadow(ctx,x,y+3,15);
+  if(!opts.skipShadow)shadow(ctx,x,y+3,15,{lift:Math.max(0,bob),quality:opts.quality,alpha:0.32});
   ctx.save(); ctx.translate(x,y+bob); ctx.scale(face<0?-1:1,1);
   const body=(bx,by,rx,ry,fill)=>{ const g=ctx.createLinearGradient(0,by-ry,0,by+ry);
     g.addColorStop(0,shade(fill,1.16)); g.addColorStop(1,shade(fill,0.87));
@@ -1213,10 +1617,10 @@ function homeCellAt(px,py,w,h){
   }
   return bd<w*0.085?best:null;
 }
-function drawFurniture(ctx,fid,x,y,s,now){
+function drawFurniture(ctx,fid,x,y,s,now,opts={}){
   const t=now/1000;
+  if(!opts.skipShadow)longShadow(ctx,x,y+2,24*s,30*s,{quality:opts.quality,alpha:0.22});
   ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
-  shadow(ctx,0,2,20);
   const box=(bx,by,bw,bh,col,r=3)=>{ ctx.fillStyle=col; rr(ctx,bx,by,bw,bh,r); ctx.fill(); softStroke(ctx,1.4); };
   if(fid==="chair"){ box(-9,-22,18,16,"#c98a5e",4); box(-11,-8,22,6,"#e0aa74",3);
     wline(ctx,-8,-2,-8,4,"#8a5a3b",3.4); wline(ctx,8,-2,8,4,"#8a5a3b",3.4); }
@@ -1235,6 +1639,9 @@ function drawFurniture(ctx,fid,x,y,s,now){
     circ(ctx,-7,-19,2.2,"#f4c95d"); circ(ctx,7,-19,2.2,"#ff9eb5");
     blob(ctx,0,-24,5,"#86cc62",0.95,4); }
   else if(fid==="lamp"){ wline(ctx,0,-44,0,-34,"#8a5a3b",2.6);
+    if(normalizeQuality(opts.quality)!=="off"){
+      ctx.save(); ctx.globalCompositeOperation="lighter";
+      drawSoftEllipse(ctx,0,-22,34,34,"rgba(255,196,110,1)",0.30); ctx.restore(); }
     circ(ctx,0,-22,17,"rgba(255,196,110,.4)");
     ell(ctx,0,-22,11,13,"#ffb36b");
     ctx.strokeStyle="rgba(201,111,74,.6)"; ctx.lineWidth=1.4;
@@ -1265,6 +1672,9 @@ function drawFurniture(ctx,fid,x,y,s,now){
     ctx.moveTo(-10,2); ctx.lineTo(-10,-14); ctx.quadraticCurveTo(0,-24,10,-14);
     ctx.lineTo(10,2); ctx.closePath(); ctx.fill();
     const fl=1+Math.sin(t*9)*0.16;
+    if(normalizeQuality(opts.quality)!=="off"){
+      ctx.save(); ctx.globalCompositeOperation="lighter";
+      drawSoftEllipse(ctx,0,-10,42,36,"rgba(255,160,90,1)",0.28*fl); ctx.restore(); }
     blob(ctx,0,-8,8*fl,"#f49a4e",0.95,3); blob(ctx,0,-6,5*fl,"#ffd166",0.95,7);
     box(-21,-42,42,6,"#8a5a3b",3); circ(ctx,0,-46,3.4,"#86cc62"); }
   else if(fid==="piano"){ ctx.fillStyle="#5b4636"; ctx.beginPath();
@@ -1309,10 +1719,19 @@ function drawFurniture(ctx,fid,x,y,s,now){
   ctx.restore();
 }
 function drawHome(ctx,w,h,home,now,opts={}){
-  const t=now/1000, rnd=seededRand(20251223);
+  const t=now/1000, rnd=seededRand(20251223), fxQ=normalizeQuality(opts.quality);
   const sky=ctx.createLinearGradient(0,0,0,h);
   sky.addColorStop(0,"#bfe6f5"); sky.addColorStop(0.55,"#e8f6e9"); sky.addColorStop(1,"#fdf6e3");
   ctx.fillStyle=sky; ctx.fillRect(0,0,w,h);
+  if(fxQ!=="off"){ drawSoftEllipse(ctx,w*0.87,h*0.14,w*0.16,w*0.16,"rgba(255,214,140,1)",0.30);
+    ctx.save(); ctx.globalCompositeOperation="lighter";
+    for(let i=0;i<(fxQ==="low"?1:3);i++){ const bx=w*(0.62+i*0.13)+Math.sin(t*0.2+i)*8;
+      const grad=ctx.createLinearGradient(bx,0,bx-w*0.24,h);
+      grad.addColorStop(0,"rgba(255,226,160,.16)"); grad.addColorStop(1,"rgba(255,226,160,0)");
+      ctx.fillStyle=grad; ctx.beginPath();
+      ctx.moveTo(bx,0); ctx.lineTo(bx+w*0.07,0); ctx.lineTo(bx-w*0.17,h); ctx.lineTo(bx-w*0.24,h);
+      ctx.closePath(); ctx.fill(); }
+    ctx.restore(); }
   circ(ctx,w*0.87,h*0.14,20,"#ffd166"); circ(ctx,w*0.87,h*0.14,30,"rgba(255,209,102,.35)");
   for(let i=0;i<4;i++){ const cx=((i*0.27+t*0.006)%1.2-0.1)*w, cy=h*(0.08+i*0.05);
     blob(ctx,cx,cy,26,"rgba(255,255,255,.92)",0.95,i*3+1);
@@ -1328,8 +1747,8 @@ function drawHome(ctx,w,h,home,now,opts={}){
     if(i%6===0)circ(ctx,gx,gy-3,2.2,["#ff9eb5","#ffd166","#ffffff"][i%3]); }
   // 小屋（左後）
   const hx=w*0.16, hy=h*0.52, hs=Math.min(w,h)/300;
+  if(fxQ!=="off")longShadow(ctx,hx,hy+4,62*hs,86*hs,{quality:fxQ,alpha:0.26});
   ctx.save(); ctx.translate(hx,hy); ctx.scale(hs,hs);
-  shadow(ctx,0,4,58);
   ctx.fillStyle="#fdf6e9"; rr(ctx,-46,-58,92,60,6); ctx.fill(); softStroke(ctx,2);
   ctx.fillStyle="#f0e0c2"; rr(ctx,8,-58,38,60,6); ctx.fill();
   isoPoly(ctx,[{x:-56,y:-56},{x:0,y:-94},{x:56,y:-56},{x:0,y:-40}],"#c2553c",INK);
@@ -1348,8 +1767,8 @@ function drawHome(ctx,w,h,home,now,opts={}){
   function box2(c,bx,by,bw,bh,col){ c.fillStyle=col; rr(c,bx,by,bw,bh,2); c.fill(); softStroke(c,1.3); }
   // 大樹＋鞦韆（右後）
   const tx=w*0.86, ty=h*0.54;
+  if(fxQ!=="off")longShadow(ctx,tx,ty+4,48*hs,104*hs,{quality:fxQ,alpha:0.26});
   ctx.save(); ctx.translate(tx,ty); ctx.scale(hs,hs);
-  shadow(ctx,0,4,44);
   wline(ctx,0,2,-4,-58,"#8a5a3b",13); wline(ctx,-2,-44,-30,-64,"#8a5a3b",7);
   blob(ctx,0,-84,42,"#74bd5a",0.96,3); blob(ctx,-30,-68,26,"#86cc62",0.96,7);
   blob(ctx,30,-70,26,"#68b050",0.96,9); blob(ctx,0,-104,28,"#86cc62",0.96,5);
@@ -1381,7 +1800,7 @@ function drawHome(ctx,w,h,home,now,opts={}){
   const furn=(home?.furniture||[]).filter(f=>f.x!=null)
     .slice().sort((a,b)=>(a.x+a.y)-(b.x+b.y));
   for(const f of furn){ const p=homeCellPos(f.x,f.y,w,h);
-    drawFurniture(ctx,f.fid,p.x,p.y,Math.min(w,h)/340,now); }
+    drawFurniture(ctx,f.fid,p.x,p.y,Math.min(w,h)/340,now,{quality:fxQ}); }
   // 花圃（前排 6 格）
   const garden=home?.garden||[];
   for(let i=0;i<6;i++){ const gx=w*0.10+i*w*0.135, gy=h*0.90;
@@ -1407,7 +1826,24 @@ function drawHome(ctx,w,h,home,now,opts={}){
   if(home?.pet){ const px=w*0.52+Math.sin(t*0.45)*w*0.13,
       py=h*0.80+Math.cos(t*0.45)*h*0.025;
     drawPet(ctx,px,py,home.pet.kind,Math.cos(t*0.45)>=0?1:-1,
-      Math.abs(Math.sin(t*5))*2.4,now); }
+      Math.abs(Math.sin(t*5))*2.4,now,{quality:fxQ}); }
+  if(fxQ!=="off"){ // 窗戶暖光＋邊緣前景草花＋水彩分級
+    ctx.save(); ctx.globalCompositeOperation="lighter";
+    drawSoftEllipse(ctx,hx,hy-30*hs,74*hs,52*hs,"rgba(255,220,150,1)",0.20);
+    ctx.restore();
+    ctx.save(); ctx.lineCap="round";
+    const n=fxQ==="low"?10:22;
+    for(let i=0;i<n;i++){ const side=i%2?1:-1, hh=hash2(i,7,3);
+      const ex=side<0?hh*w*0.12:w-hh*w*0.12, sway=Math.sin(t*1.5+i)*3;
+      ctx.strokeStyle=i%3?"#5da84e":"#ff9eb5"; ctx.globalAlpha=0.36+hh*0.3;
+      ctx.lineWidth=3+hh*3; ctx.beginPath(); ctx.moveTo(ex,h+4);
+      ctx.quadraticCurveTo(ex-side*8+sway,h-h*0.08,ex-side*16+sway,h-h*(0.1+hh*0.1));
+      ctx.stroke(); }
+    ctx.restore(); ctx.globalAlpha=1;
+    const grade=ctx.createLinearGradient(0,0,0,h);
+    grade.addColorStop(0,"rgba(255,214,140,.09)"); grade.addColorStop(0.5,"rgba(255,250,238,0)");
+    grade.addColorStop(1,"rgba(92,110,190,.10)"); ctx.fillStyle=grade; ctx.fillRect(0,0,w,h);
+  }
   // 紙紋暖色暗角
   const vg=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.42,w/2,h/2,Math.max(w,h)*0.72);
   vg.addColorStop(0,"rgba(255,248,214,0)"); vg.addColorStop(1,"rgba(169,116,79,.20)");
@@ -1415,7 +1851,8 @@ function drawHome(ctx,w,h,home,now,opts={}){
 }
 
 /* ===== v2.9 節慶佈置：村莊安全區燈籠串＋彩旗（活動期間顯示）===== */
-function drawFestival(ctx,cam,now=Date.now()){
+function drawFestival(ctx,cam,now=Date.now(),opts={}){
+  const fxQ=normalizeQuality(opts.quality);
   if(cam&&cam.fit)return; // 副本/攻城小場景不佈置
   const t=now/1000, P=(x,y)=>Iso.project(x,y,cam);
   const cols=["#e86a5e","#f4c95d","#ff9eb5","#7fc8e8","#a5dd82","#c4b0e8"];
@@ -1434,6 +1871,9 @@ function drawFestival(ctx,cam,now=Date.now()){
     for(let k=1;k<6;k++){ const u=k/6;
       const lx=p1.x+(p2.x-p1.x)*u;
       const ly=p1.y-54+(p2.y-p1.y)*u+Math.sin(u*Math.PI)*16+Math.sin(t*2.6+i+k)*1.6;
+      if(fxQ!=="off"&&(fxQ==="high"||k%2===0)){
+        ctx.save(); ctx.globalCompositeOperation="lighter";
+        drawSoftEllipse(ctx,lx,ly,20,20,"rgba(255,209,102,1)",0.30); ctx.restore(); }
       circ(ctx,lx,ly,10,"rgba(255,209,102,.30)");
       ell(ctx,lx,ly,5.6,7.2,cols[(i+k)%cols.length]);
       wline(ctx,lx,ly+7,lx,ly+12,"#c96f4a",1.6); }
@@ -1459,7 +1899,12 @@ function drawFestival(ctx,cam,now=Date.now()){
   }
 }
 return { drawMapLayer, drawIsoGround, drawGround, drawFestival, isoScenery, drawIsoScenery, ISO_GROUND_OFF, Iso,
-    drawHero, drawMonster, drawPet, drawHome, homeCellPos, homeCellAt,
-    seededRand, shadow, shade, rr };
+    drawHero, drawMonster, drawPet, drawHome, drawFurniture, homeCellPos, homeCellAt,
+    seededRand, shadow, longShadow, shade, rr,
+    LIGHT_PROFILES, lightProfile, sceneKey, normalizeQuality, qualityScale,
+    setLightingQuality, getLightingQuality, beginLightingFrame, getLightingStats,
+    drawSoftEllipse, drawSceneryShadows, drawEnvironmentLight, drawAmbientGlows,
+    addLight, clearDynamicLights, drawDynamicLights, MAX_DYNAMIC_LIGHTS,
+    drawColorGrade, drawForeground, drawAmbientMotes };
 })();
 if (typeof module !== "undefined") module.exports = Art;

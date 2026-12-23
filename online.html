@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v3.0</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v3.1</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.0（PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.1（光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -133,7 +133,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v3.0（PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v3.1（光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -193,8 +193,16 @@ const SFX={atk:()=>AU.SFX.attack(me?me.cls:"knight"),skill:()=>{},
   levelup:()=>AU.SFX.levelup(),potion:()=>AU.SFX.potion(),coin:()=>AU.SFX.coin(),
   equip:()=>AU.SFX.equip(),death:()=>AU.SFX.death(),boss:()=>AU.SFX.boss()};
 function floater(x,y,text,color="#fff",size=16){floaters.push({x,y,text,color,size,t:Date.now()});}
-function burst(x,y,color,n=14){n=Math.round(n*UI.effectScale());for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*110;
-  particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400});}}
+function burst(x,y,color,n=14){if(n>=22)Art.addLight({x,y:y+120,groundY:y+150,color,
+    radius:90+n*2.2,strength:0.42,life:620,quality:UI.settings.effects});
+  n=Math.round(n*UI.effectScale());for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*110;
+  particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400});}
+  if(particles.length>420)particles.splice(0,particles.length-420);}
+function skillLight(x,y,cls,idx=0,pillar=false){
+  const colors={knight:"rgba(255,224,160,1)",ranger:"rgba(165,221,130,1)",
+    warlock:"rgba(196,176,232,1)",monarch:"rgba(255,209,102,1)"};
+  Art.addLight({x,y,color:colors[cls]||colors.knight,radius:idx===3?230:150,
+    strength:idx===3?0.62:0.46,life:pillar?1100:560,pillar,quality:UI.settings.effects});}
 function log(t){const li=document.createElement("li");li.textContent=t;$("log").prepend(li);
   while($("log").children.length>40)$("log").lastChild.remove();}
 async function api(path,body){
@@ -233,15 +241,19 @@ function attack(){
   heroAtkAt=Date.now(); const my=myPlayer(); if(my)heroFace=m.x>=my.x?1:-1;
   send({type:"attack",targetId:m.id}); }
 function cast(idx){
-  if(scope==="arena"){ const opp=arenaOpponent();
+  if(scope==="arena"){ const opp=arenaOpponent(); const my=myPlayer();
     heroAtkAt=Date.now(); AU.SFX.skill(me?me.cls:"knight",idx);
+    if(my)skillLight(opp&&idx!==1?opp.x:my.x,opp&&idx!==1?opp.y:my.y,me?me.cls:"knight",idx);
     send({type:"skill",idx,targetId:opp?opp.id:""}); return; }
   const m=lockedMonster();
   heroAtkAt=Date.now(); AU.SFX.skill(me?me.cls:"knight",idx);
   const aoeIdx={knight:[1],ranger:[1],warlock:[1,3],monarch:[2]}[me?me.cls:"knight"]||[];
   if(aoeIdx.includes(idx)){ const my=myPlayer();
     const c=idx===3||me.cls==="knight"||me.cls==="monarch"?(my||m):(m||my);
-    if(c)Feel.telegraph(c.x,c.y,idx===3?190:140,420,me.cls==="warlock"?"#c084fc":"#f87171"); }
+    if(c){Feel.telegraph(c.x,c.y,idx===3?190:140,420,me.cls==="warlock"?"#c084fc":"#f87171");
+      skillLight(c.x,c.y,me?me.cls:"knight",idx);} }
+  else { const my=myPlayer(); const c=m||my;
+    if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
 $("btn-connect").onclick=async()=>{
   try{
@@ -283,6 +295,8 @@ function onEvent(m){
   if(m.kind==="damage"&&m.x!=null){
     floater(m.x,m.y-34,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?24:16);
     slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#fde68a"});
+    if(m.crit)Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,
+      strength:0.66,life:300,quality:UI.settings.effects});
     if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
       if(m.crit){Feel.hitStop(70);if(UI.settings.shake)shakeUntil=Date.now()+260;}}
   }
@@ -296,9 +310,11 @@ function onEvent(m){
     else if(m.lootRar)AU.SFX.loot(m.lootRar);
     refreshMe();}
   if(m.kind==="levelup"){SFX.levelup();const p=myPlayer();
-    if(p){burst(p.x,p.y,"#facc15",40);floater(p.x,p.y-56,"LEVEL UP!","#facc15",26);}refreshMe();}
+    if(p){burst(p.x,p.y,"#facc15",40);skillLight(p.x,p.y,p.cls,3,true);
+      floater(p.x,p.y-56,"LEVEL UP!","#facc15",26);}refreshMe();}
   if(m.kind==="potion")SFX.potion();
-  if(m.kind==="teleport"&&String(m.text).includes("瞬間移動"))AU.SFX.teleport();
+  if(m.kind==="teleport"&&String(m.text).includes("瞬間移動")){AU.SFX.teleport();
+    const p=myPlayer(); if(p)skillLight(p.x,p.y,p.cls,2,true);}
   if(m.kind==="siege"&&String(m.text).includes("勝利"))AU.SFX.victory();
   else if(m.kind==="siege"&&String(m.text).includes("發起攻城"))AU.SFX.horn();
 
@@ -316,6 +332,8 @@ function onEvent(m){
   if(m.kind==="arena-damage"&&m.x!=null){
     floater(m.x,m.y-40,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?26:18);
     slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#f87171"});
+    if(m.crit)Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,
+      strength:0.66,life:300,quality:UI.settings.effects});
     if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
       if(m.crit){Feel.hitStop(70);if(UI.settings.shake)shakeUntil=Date.now()+260;}}
     else AU.SFX.hurt();
@@ -734,7 +752,8 @@ function drawHomeCanvas(){
   const cvh=$("home-canvas"); if(!cvh||!meData||!meData.home)return;
   const view=homeVisit||{...meData.home,
     pet:meData.pet&&meData.pet.pets.find(p=>p.id===meData.pet.activeId)||null};
-  Art.drawHome(cvh.getContext("2d"),cvh.width,cvh.height,view,Date.now());
+  Art.drawHome(cvh.getContext("2d"),cvh.width,cvh.height,view,Date.now(),
+    {quality:UI.settings.effects});
 }
 setInterval(()=>{ if(UI&&UI.isOpen("home"))drawHomeCanvas(); },700);
 function fmtLeft(sec){ if(sec<=0)return"可收成";
@@ -1043,15 +1062,19 @@ setInterval(refreshMe,6000);
     cam=Iso.cameraFor(myR?myR.x:Iso.SAFE.x,myR?myR.y:Iso.SAFE.y,cam,{fit:small});
     if(myR)UI.setSelf(myR.x,myR.y,small,ZONES[zoneIdx].name,zoneIdx);
     const P=(x,y)=>Iso.project(x,y,cam);
+    const fxQ=UI.settings.effects; Art.beginLightingFrame(fxQ);
     ctx.save();
     if(UI.settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
     const mode=scope==="arena"?"arena":scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null;
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
-    Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now);
-    if(eventInfo&&eventInfo.active&&scope.startsWith("zone:"))Art.drawFestival(ctx,cam,now);
-    const hr=new Date().getHours();
-    ctx.fillStyle=hr<6||hr>=19?"rgba(90,110,180,.14)":hr<9?"rgba(255,200,140,.10)":hr>=17?"rgba(255,170,110,.12)":"rgba(255,248,214,.05)";
-    ctx.fillRect(0,0,960,600);
+    Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ});
+    const sceneryList=Art.isoScenery(ZONES[zoneIdx],mode);
+    Art.drawSceneryShadows(ctx,ZONES[zoneIdx],mode,cam,{quality:fxQ,scenery:sceneryList});
+    Art.drawEnvironmentLight(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,
+      scenery:sceneryList,nodes:scope.startsWith("zone:")?lifeNodes:[]});
+    if(eventInfo&&eventInfo.active&&scope.startsWith("zone:"))
+      Art.drawFestival(ctx,cam,now,{quality:fxQ});
+    Art.drawAmbientMotes(ctx,ZONES[zoneIdx],mode,now,{quality:fxQ});
     ctx.textAlign="center";
     ctx.fillStyle="#7a5c33";ctx.font="bold 17px sans-serif";
     ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
@@ -1095,7 +1118,7 @@ setInterval(refreshMe,6000);
     const seen=new Set();
     const myP=myR?P(myR.x,myR.y):null, myDepth=myR?Iso.depth(myR.x,myR.y):0;
     const ents=[];
-    for(const sc of Art.isoScenery(ZONES[zoneIdx],mode)){if(Iso.inView(P(sc.x,sc.y),170))ents.push({d:Iso.depth(sc.x,sc.y),sc});}
+    for(const sc of sceneryList){if(Iso.inView(P(sc.x,sc.y),170))ents.push({d:Iso.depth(sc.x,sc.y),sc});}
     for(const m of monsters){if(Iso.inView(P(m.x,m.y),170))ents.push({d:Iso.depth(m.x,m.y),m});}
     for(const p of players){if(Iso.inView(P(p.x,p.y),170))ents.push({d:Iso.depth(p.x,p.y),p});
       if(p.pet&&scope!=="arena"){ let pp=petPos.get(p.name);
@@ -1109,7 +1132,7 @@ setInterval(refreshMe,6000);
     for(const e of ents){
       if(e.sc){const sp=P(e.sc.x,e.sc.y);
         const occludes=myP&&e.d>myDepth&&Math.abs(sp.x-myP.x)<76&&sp.y>myP.y-120&&sp.y<myP.y+30;
-        Art.drawIsoScenery(ctx,e.sc,cam,occludes?0.45:1);continue;}
+        Art.drawIsoScenery(ctx,e.sc,cam,occludes?0.45:1,{quality:fxQ,skipShadow:true});continue;}
       if(e.m){const m=e.m;seen.add(m.id);const r=lerpEnt(m.id,m.x,m.y);const sp=P(r.x,r.y);
         if(lockedId===m.id){ctx.strokeStyle="#e86a5e";ctx.lineWidth=2;
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,m.boss?54:40,m.boss?27:20,0,0,7);ctx.stroke();ctx.lineWidth=1;
@@ -1118,7 +1141,7 @@ setInterval(refreshMe,6000);
         if(m.boss&&!m.tower){ctx.strokeStyle="rgba(244,201,93,.8)";ctx.lineWidth=3;
           const rr2=54+5*Math.sin(now/220);
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7);ctx.stroke();ctx.lineWidth=1;}
-        Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480,sp);
+        Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480,sp,{quality:fxQ});
         ctx.font="bold 12px sans-serif";
         ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636"; // 主動怪紅名警告
         ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
@@ -1133,7 +1156,7 @@ setInterval(refreshMe,6000);
         hg.addColorStop(0,"#e86a5e");hg.addColorStop(1,"#f49a6e");
         ctx.fillStyle=hg;Art.rr(ctx,sp.x-bw/2,sp.y+10,bw*Math.max(0,m.hp/m.max),6,3);ctx.fill();
       }else if(e.pet){const sp=P(e.pp.x,e.pp.y);
-        Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,1,Math.abs(Math.sin(now/180+e.pp.x))*2.2,now);
+        Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,1,Math.abs(Math.sin(now/180+e.pp.x))*2.2,now,{quality:fxQ});
         ctx.font="bold 11px sans-serif";ctx.fillStyle="#a9744f";
         ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
         ctx.strokeText(e.pet.name+" Lv."+e.pet.lv,sp.x,sp.y-44);
@@ -1143,7 +1166,8 @@ setInterval(refreshMe,6000);
         if(mine){ctx.strokeStyle="#f4c95d";ctx.lineWidth=2.6;
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,30,15,0,0,7);ctx.stroke();ctx.lineWidth=1;}
         Art.drawHero(ctx,sp.x,sp.y,p.cls,Math.sin(now/160+r.x)*2.5,
-          mine?heroFace:(p.face||1),{weaponRar:p.weaponRar,weaponPlus:p.weaponPlus,color:p.paletteColor,atkAt:mine?heroAtkAt:0});
+          mine?heroFace:(p.face||1),{weaponRar:p.weaponRar,weaponPlus:p.weaponPlus,
+           color:p.paletteColor,atkAt:mine?heroAtkAt:0,quality:fxQ});
         ctx.font="bold 13px sans-serif";ctx.fillStyle=mine?"#d99a2b":"#5b4636";
         ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
         const label=scope==="arena"
@@ -1159,6 +1183,8 @@ setInterval(refreshMe,6000);
       }
     }
     for(const id of [...renderPos.keys()])if(!seen.has(id))renderPos.delete(id);
+    Art.drawAmbientGlows(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,scenery:sceneryList});
+    Art.drawDynamicLights(ctx,cam,now,{quality:fxQ});
     UI.setTarget(scope==="arena"&&arenaOpponent()
       ? {...arenaOpponent(),max:arenaOpponent().maxHp,temper:"aggro",state:"chase",alert:true}
       : monsters.find(m=>m.id===lockedId)||null); // v2.8 DOM 目標資訊窗
@@ -1176,6 +1202,8 @@ setInterval(refreshMe,6000);
       ctx.globalAlpha=1-(now-pt.t)/pt.life;ctx.fillStyle=pt.color;
       ctx.beginPath();ctx.arc(sp.x,sp.y-18+90*age*age,3,0,7);ctx.fill();}
     ctx.globalAlpha=1;
+    Art.drawColorGrade(ctx,ZONES[zoneIdx],mode,now,{quality:fxQ});
+    Art.drawForeground(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ});
     floaters=floaters.filter(f=>now-f.t<950);
     for(const f of floaters){const age=(now-f.t)/1000;const sp=P(f.x,f.y);
       ctx.globalAlpha=1-age;ctx.font=`bold ${f.size}px sans-serif`;
