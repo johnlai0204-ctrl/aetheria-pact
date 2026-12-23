@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v4.8（戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v4.9（邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "4.8";
+export const VERSION = "4.9";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -2458,6 +2458,7 @@ function mePayload(ch){
     siege: siege ? { phase:siege.phase, guildId:siege.guildId } : null,
     party: p ? { leader:p.leader, members:p.members.map(u=>state.characters[u]?.name||u) } : null,
     partyInvite: partyInvites.get(ch.username) || null,
+    inviteCount: ch.inviteCount||0,
     friends: (ch.friends||[]).map(un => { const f = state.characters[un];
       return f ? { name:f.name, level:f.level, online:!!clientOf(un) } : null; }).filter(Boolean),
     guilds: Object.values(state.guilds).map(g=>({ id:g.id, name:g.name, level:g.level, members:g.members.length })),
@@ -2586,7 +2587,9 @@ export function createServer(){
       if (!validName(body.username) || typeof body.password !== "string" || body.password.length < 6)
         return json(res, 400, { error:"帳號 2-16 字、密碼至少 6 字" });
       if (state.accounts[body.username]) return json(res, 409, { error:"帳號已存在" });
-      state.accounts[body.username] = { ...hashPw(body.password), banned:false, banReason:"", bannedAt:0, lastLoginAt:0, sessionEpoch:0, createdAt:Date.now() }; save();
+      const inviter = (typeof body.invite === "string" && body.invite !== body.username
+        && state.accounts[body.invite] && state.characters[body.invite]) ? body.invite : "";
+      state.accounts[body.username] = { ...hashPw(body.password), banned:false, banReason:"", bannedAt:0, lastLoginAt:0, sessionEpoch:0, createdAt:Date.now(), invitedBy:inviter }; save();
       return json(res, 201, { ok:true });
     }
     if (url.pathname === "/api/login" && req.method === "POST"){
@@ -2619,7 +2622,22 @@ export function createServer(){
       if (!validName(body.name) || !CLASSES[body.cls]) return json(res, 400, { error:"角色名或職業不合法" });
       if (Object.values(state.characters).some(c => c.name === body.name))
         return json(res, 409, { error:"角色名已被使用（全世界唯一）" });
-      return json(res, 201, { character: makeCharacter(user, body.name, body.cls) });
+      const newCh = makeCharacter(user, body.name, body.cls);
+      const invBy = state.accounts[user]?.invitedBy;
+      if (invBy && state.characters[invBy]){ // v4.9 邀請獎勵：雙方鑽石＋自動好友
+        const invCh = migrateChar(state.characters[invBy]);
+        newCh.diamond = (newCh.diamond||0) + 30;
+        newCh.potions = (newCh.potions||0) + 10;
+        invCh.diamond = (invCh.diamond||0) + 30;
+        invCh.inviteCount = (invCh.inviteCount||0) + 1;
+        if (!newCh.friends.includes(invBy)) newCh.friends.push(invBy);
+        if (!invCh.friends.includes(user) && invCh.friends.length < 50) invCh.friends.push(user);
+        for (const c of clients.values())
+          if (c.username === invBy)
+            eventTo(c, "social", `🎁 你邀請的 ${newCh.name} 加入了蒼穹盟約！邀請獎勵 +30 鑽石`);
+        save();
+      }
+      return json(res, 201, { character: newCh });
     }
     if (url.pathname === "/api/me"){
       if (need()) return;

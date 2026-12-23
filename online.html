@@ -2,14 +2,19 @@
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#12141c">
+<meta property="og:title" content="蒼穹盟約 Aetheria Pact — 水彩風 MMORPG">
+<meta property="og:description" content="免費瀏覽器 MMORPG：組隊打王、血盟攻城、無盡深淵，手機電腦都能玩，點連結直接進世界！">
+<meta property="og:image" content="https://johnlai0204-ctrl.github.io/aetheria-pact/icon-512.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v4.8 戰鬥打擊感</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v4.9 邀請推廣</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.8 戰鬥打擊感（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.9 邀請推廣（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -141,6 +146,8 @@
     <div id="friends">—</div>
     <input id="friendname" placeholder="好友角色名" size="12">
     <button id="btn-friend-add">加好友</button></div>
+    <div style="margin-top:8px"><button id="btn-invite">🎁 複製邀請連結（雙方 +30 鑽石）</button>
+    <span class="muted" id="invite-count"></span></div>
   <div class="card" data-group="social"><h2>🩸 血盟</h2><div id="guild">—</div>
     <input id="guildname" placeholder="血盟名稱" size="12">
     <button id="btn-guild-create">創立血盟（君主20級+5萬金）</button>
@@ -170,7 +177,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v4.8（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v4.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -311,7 +318,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="4.8";
+const CLIENT_VERSION="4.9";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -366,7 +373,8 @@ $("btn-connect").onclick=async()=>{
     localStorage.setItem("aetheria-user",$("user").value);
     localStorage.setItem("aetheria-cname",$("cname").value);
     await wakeServer();
-    try{ await api("/api/register",{username:$("user").value,password:$("pass").value}); log("✅ 帳號建立"); }
+    try{ await api("/api/register",{username:$("user").value,password:$("pass").value,
+      invite:new URLSearchParams(location.search).get("invite")||""}); log("✅ 帳號建立"); }
     catch(e){ if(!String(e.message).includes("已存在")) throw e; }
     token=(await api("/api/login",{username:$("user").value,password:$("pass").value})).token;
     localStorage.setItem("aetheria-token",token); // v3.4 自動登入（簽章 token 30 天有效）
@@ -743,9 +751,9 @@ function renderPanels(){
   const codex=Object.entries(me.codex||{});
   if(open==="char")$("codex").innerHTML=(codex.length?(UI?UI.pageSlice("codex",codex,40).items:codex).map(([n,k])=>`${esc(n)}：${k} 隻${k>=3?" ✅":""}`).join("<br>")+(UI?UI.pageSlice("codex",codex,40).moreHtml:""):"擊殺怪物累積圖鑑。")
     +"<br><small>⚠紅名＝主動攻擊，🌿被動，🐾膽小受傷低血會逃跑回血。</small>";
-  if(open==="social")$("friends").innerHTML="💌 好友："+((meData.friends||[]).length
+  if(open==="social"){renderInviteCount(meData.inviteCount);$("friends").innerHTML="💌 好友："+((meData.friends||[]).length
     ?meData.friends.map(f=>`${f.online?"🟢":"⚪"}${esc(f.name)} Lv${f.level}`).join("｜")
-    :"尚無好友，加一個吧（上線會通知你）");
+    :"尚無好友，加一個吧（上線會通知你）");}
   if(open==="social")$("party").innerHTML=(meData.party?`隊伍：${meData.party.members.map(esc).join("、")}（同場經驗加成）`:"尚未組隊。邀請真玩家一起打怪。")+
     (meData.partyInvite?`<br>🎁 ${esc(meData.partyInvite.fromName)} 邀請你組隊`:"");
   const g=meData.guild;
@@ -1196,6 +1204,13 @@ $("btn-abyss").onclick=()=>act("/api/dungeon/start",{dungeon:"abyss"});
 $("btn-wboss").onclick=()=>act("/api/worldboss/challenge");
 $("btn-draw").onclick=()=>act("/api/collection/draw");
 $("btn-achieve").onclick=()=>act("/api/achievement/claim");
+function renderInviteCount(n){ const el=$("invite-count");
+  if(el) el.textContent = n ? `已成功邀請 ${n} 人` : ""; }
+$("btn-invite").onclick=async()=>{
+  const link="https://johnlai0204-ctrl.github.io/aetheria-pact/?invite="+encodeURIComponent(me.username||"");
+  try{ await navigator.clipboard.writeText("來玩蒼穹盟約！用我的邀請連結註冊，雙方各得 30 鑽石 🎁 "+link);
+    log("🎁 邀請連結已複製，貼給朋友吧！"); }
+  catch(e){ prompt("複製邀請連結：", link); } };
 $("btn-friend-add").onclick=async()=>{ try{
   const r=await api("/api/friend/add",{name:$("friendname").value.trim()});
   log(r.text); refreshMe();
