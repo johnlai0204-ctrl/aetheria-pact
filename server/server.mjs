@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v5.4（跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v5.5（幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "5.4";
+export const VERSION = "5.5";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -1929,20 +1929,21 @@ function killMonster(client, m){
     });
     broadcast({ type:"event", kind:"boss", text:`🐲【全服公告】蒼穹古龍已被討伐！拍賣成交 ${bid} 金，${parts.length} 位參與者分紅${dmgRank.length?`；傷害王：${state.characters[dmgRank[0][0]]?.name||dmgRank[0][0]}`:""}` });
   }
-  const gold = Math.floor(m.exp*(0.9+Math.random()*0.9) * petMul(ch,"gold")); // 小狗自動拾取加成
+  const lucky = Date.now() < (ch.luckyUntil||0); // v5.5 幸運時刻：60 秒金幣/經驗/掉落翻倍
+  const gold = Math.floor(m.exp*(0.9+Math.random()*0.9) * petMul(ch,"gold") * (lucky?2:1)); // 小狗自動拾取加成
   ch.gold += gold; ledger(ch.id,"gold",gold,"kill:"+m.name);
   // 組隊經驗：擊殺者 +10%/同場隊員，其他同場隊員分享 30%
   const mates = partyMembersOnline(client.username).filter(c => c !== client && scopeKey(c) === scopeKey(client));
   const nightMul = scope.startsWith("zone:")
     ? Weather.bonusesAt(Date.now(), ZONES[+scope.slice(5)].id).expMul : 1; // v3.2 夜晚經驗 +10%
-  gainExp(ch, Math.floor(m.exp*(1+mates.length*0.1)*nightMul), client);
+  gainExp(ch, Math.floor(m.exp*(1+mates.length*0.1)*nightMul*(lucky?2:1)), client);
   for (const mate of mates) gainExp(mate.char, Math.floor(m.exp*0.3*nightMul), mate);
   const g = guildOf(ch);
   if (g && !m.siege){ g.contrib++;
     if (g.contrib >= g.level*100){ g.contrib = 0; g.level++;
       broadcast({ type:"event", kind:"guild", text:`🩸 血盟【${g.name}】升級！Lv.${g.level}` }); } }
   let lootText = "", lootRar = null;
-  if (Math.random() < (m.boss ? 1 : 0.45)){
+  if (Math.random() < (m.boss ? 1 : lucky ? 0.9 : 0.45)){
     const inRift = scope === "zone:5";
     const item = makeItem(ch.level,
       inRift && m.boss ? RARITIES[Math.random()<0.3?4:3] : null, null,
@@ -1956,6 +1957,10 @@ function killMonster(client, m){
     ch.petEggs = (ch.petEggs||0)+1; eggText = "，掉落🥚寵物蛋！（寵物面板孵化）"; }
   eventTo(client,"kill",`⚔️ 擊敗 ${m.name}，+${m.exp} 經驗、+${gold} 金${lootText}${extra}${eggText}${shardText}`,
     { x:Math.round(m.x), y:Math.round(m.y), lootRar });
+  if (!lucky && !m.siege && Math.random() < 0.015){
+    ch.luckyUntil = Date.now() + 60000;
+    eventTo(client,"announce","🍀 幸運時刻！接下來 60 秒金幣、經驗、裝備掉落率全部翻倍，衝啊！");
+  }
   // 副本進層 / 通關（組隊實例：在場隊員各得一份獎勵，rewarded 防重領）
   if (scope === "dungeon"){
     const d = dungeonOf(client);
@@ -2146,6 +2151,21 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
     else if (state.worldBossNextAt - now <= 60000 && state.worldBossWarnedFor !== state.worldBossNextAt){
       state.worldBossWarnedFor = state.worldBossNextAt;
       broadcast({ type:"event", kind:"boss", text:"📢【全服公告】世界 BOSS「蒼穹古龍」將於 1 分鐘後降臨試煉平原！" });
+    }
+  }
+  // v5.5 整點幸運抽獎：在線玩家隨機抽 1 人得 20 鑽石
+  const hourKey = Math.floor(now/3600000);
+  if (state.luckyDrawHour !== hourKey){
+    const first = state.luckyDrawHour === undefined;
+    state.luckyDrawHour = hourKey;
+    const online = [...clients].filter(c=>c.char);
+    if (!first && online.length){
+      const winner = online[Math.floor(Math.random()*online.length)];
+      winner.char.diamond += 20;
+      ledger(winner.char.id,"diamond",20,"lucky:hourly");
+      save();
+      broadcast({ type:"event", kind:"announce",
+        text:`🎰 整點幸運抽獎：恭喜【${winner.char.name}】抽中 20 鑽石！在線就有機會，下個整點再抽` });
     }
   }
   // 怪物 AI（依 scope 分組，只追同場玩家）
