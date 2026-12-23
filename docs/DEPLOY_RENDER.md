@@ -25,7 +25,7 @@ Render Dashboard → New → Blueprint → 連接 GitHub repo → 它會讀 `ren
 
 ## 三、驗證
 部署完成後開 `https://<服務名>.onrender.com/health`，看到
-`{"ok":true,"version":"1.0","storage":"postgres",...}` 就代表存檔已走 PostgreSQL。
+`{"ok":true,"version":"2.3","storage":"postgres",...}` 就代表存檔已走 PostgreSQL。
 再開根目錄就是遊戲登入頁，把網址傳給朋友即可，手機瀏覽器也能玩。
 
 ## 四、啟用 PostgreSQL 存檔（已上線的舊部署升級）
@@ -53,3 +53,28 @@ Render Dashboard → New → Blueprint → 連接 GitHub repo → 它會讀 `ren
 
 ## 六、之後更新遊戲
 本機改完 `git add .` → `git commit -m "說明"` → `git push`，Render 自動重新部署，存檔在 PostgreSQL 不受影響。重新部署時伺服器收到 SIGTERM 會先寫入最後一次存檔再關閉。
+
+## 七、GM 後台（v2.3）
+管理員後台在 `https://<服務名>.onrender.com/admin`，用環境變數 `ADMIN_TOKEN` 驗證。
+**未設定 ADMIN_TOKEN 時後台自動停用**（不會有預設密碼），設定步驟：
+
+1. 先把 v2.3 推上 GitHub（`git push`）。`render.yaml` 已新增 `ADMIN_TOKEN`（`sync: false`，值不寫進 repo）。
+2. Render Dashboard → 左側 **Blueprints** → `aetheria-pact` → **Manual sync / Apply**，
+   同步時 Render 會請你填 `ADMIN_TOKEN` 的值：自訂一組**強密碼**（至少 8 字，建議 16 字以上亂數）。
+   （也可以手動加：Web Service 頁面 → **Environment** → Add Environment Variable，
+   Key 填 `ADMIN_TOKEN`、Value 填強密碼 → Save，服務會自動重新部署。）
+3. 部署完成後開 `/admin`，輸入剛設的 token 進入後台。
+
+功能：總覽（線上人數/帳號角色數/今日活躍/uptime/存檔模式）、玩家查詢與詳情、
+全服公告（即時推播）、封號/解封（被封無法登入、線上即踢）、踢下線、
+發放補償（指定角色或全服，金幣/鑽石/印章，單次有上限）、
+經濟監控（全服貨幣總量、交易所掛單/成交、近 7 日金幣產出/回收快照）、
+存檔備份下載（完整 JSON，檔名含日期）、操作紀錄（audit log，隨存檔保存）。
+
+安全提醒：
+- **ADMIN_TOKEN 等同最高權限，絕對不要外流**，不要寫進 GitHub repo 或傳給玩家。
+- token 以 header 傳送、timing-safe 比較；登入失敗 10 次會鎖 10 分鐘。
+- 備份檔含帳號密碼雜湊與全部角色資料，下載後請妥善保管。
+- 經濟快照自 v2.3 上線起每日累積（最多 90 天）；金幣產出/回收依 ledger 當日彙總
+  （排除交易所買賣的玩家間轉移），ledger 只保留最近 5000 筆，無法回溯更早歷史。
+- 今日活躍＝今日（台灣時間）有登入紀錄的帳號數；v2.3 前的舊帳號下次登入起才開始記錄。

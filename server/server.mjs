@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v2.2（吉卜力風水彩美術；新增第五地圖雲端花園＋副本星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v2.3（GM 後台＋營運基礎；吉卜力風水彩美術、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "2.2";
+export const VERSION = "2.3";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -131,7 +131,8 @@ const todayStr = () => new Date().toDateString();
 // ---------- 狀態與持久化（DATABASE_URL 有設用 PostgreSQL，否則本機 JSON）----------
 const storage = createStorage({ dataFile: DATA_FILE });
 let state = { accounts:{}, characters:{}, market:[], marketHistory:[], guilds:{}, ledger:[], audit:[],
-  castle:{ ownerGuildId:null, ownerName:"夜幕盟約", lastSiegeAt:0, lastSiegeWinner:"" }, worldBossNextAt:0, worldBossWarnedFor:0 };
+  castle:{ ownerGuildId:null, ownerName:"夜幕盟約", lastSiegeAt:0, lastSiegeWinner:"" }, worldBossNextAt:0, worldBossWarnedFor:0,
+  econSnapshots:[] };
 {
   // PostgreSQL 連不上時重試幾次（Render 冷啟動 DB 可能慢一點），仍失敗就退出讓平台重啟，
   // 絕不默默用空世界開服、之後又把空狀態寫回 DB 蓋掉真存檔。
@@ -154,11 +155,54 @@ let state = { accounts:{}, characters:{}, market:[], marketHistory:[], guilds:{}
 state.marketHistory ??= []; state.castle ??= { ownerGuildId:null, ownerName:"夜幕盟約" };
 state.castle.lastSiegeAt ??= 0; state.castle.lastSiegeWinner ??= "";
 state.worldBossNextAt ??= 0; state.worldBossWarnedFor ??= 0;
+state.audit = Array.isArray(state.audit) ? state.audit : [];
+state.econSnapshots = Array.isArray(state.econSnapshots) ? state.econSnapshots : [];
+state.ledger = Array.isArray(state.ledger) ? state.ledger : [];
+// 帳號 migration：封號/最後登入欄位自動補齊（舊帳號 lastLoginAt=0，下次登入起記錄）
+for (const acc of Object.values(state.accounts)){
+  if (!acc || typeof acc !== "object") continue;
+  acc.banned ??= false; acc.banReason ??= ""; acc.bannedAt ??= 0;
+  acc.lastLoginAt ??= 0; acc.createdAt ??= 0;
+}
 function save(){ storage.scheduleSave(() => state); }
 export const __storage = storage; // 測試/關機 flush 用
 function ledger(charId, currency, delta, reason){
   state.ledger.push({ t:Date.now(), charId, currency, delta, reason });
   if (state.ledger.length > 5000) state.ledger = state.ledger.slice(-5000);
+}
+// ---------- GM 後台 / 營運 ----------
+const taipeiDateStr = (t=Date.now()) => taipei(t).toISOString().slice(0,10);
+function auditLog(action, target, detail=""){
+  state.audit.push({ t:Date.now(), action, target:String(target||""), detail:String(detail||"").slice(0,200) });
+  if (state.audit.length > 500) state.audit = state.audit.slice(-500);
+}
+function econTotals(){
+  const chars = Object.values(state.characters);
+  return { gold:chars.reduce((a,c)=>a+(c.gold||0),0),
+    diamond:chars.reduce((a,c)=>a+(c.diamond||0),0),
+    seal:chars.reduce((a,c)=>a+(c.seal||0),0),
+    listings:state.market.length,
+    listingValue:state.market.reduce((a,l)=>a+(l.price||0),0) };
+}
+// 每日經濟快照（台灣日期）：總量取當下值，金幣產出/回收依 ledger 當日彙總
+// （交易所買賣雙邊入帳屬玩家間轉移，排除以免放大流水；ledger 只保留最近 5000 筆，
+//   更早的歷史無法回溯，快照自 v2.3 上線起累積，最多保留 90 天）
+function takeEconSnapshot(){
+  const date = taipeiDateStr();
+  let goldIn = 0, goldOut = 0;
+  for (const e of state.ledger){
+    if (e.currency !== "gold" || taipeiDateStr(e.t) !== date) continue;
+    if (e.reason === "market:buy" || e.reason === "market:sell") continue;
+    if (e.delta > 0) goldIn += e.delta; else goldOut += -e.delta;
+  }
+  const marketVolume = state.marketHistory
+    .filter(h => taipeiDateStr(h.t) === date).reduce((a,h)=>a+(h.price||0),0);
+  const snap = { date, t:Date.now(), ...econTotals(), goldIn, goldOut, marketVolume };
+  const i = state.econSnapshots.findIndex(x => x.date === date);
+  if (i >= 0) state.econSnapshots[i] = snap; else state.econSnapshots.push(snap);
+  state.econSnapshots.sort((a,b)=>a.date<b.date?-1:1);
+  if (state.econSnapshots.length > 90) state.econSnapshots = state.econSnapshots.slice(-90);
+  return snap;
 }
 
 // ---------- 舊存檔 migration（Lai 的 john 等舊角色欄位自動補齊，不壞檔）----------
@@ -587,8 +631,10 @@ function castSkill(client, idx, targetId){
   dealDamage(client, m, mult, "✨"+name, ch.cls==="knight" && idx===0);
 }
 
+let lastEconAt = 0;
 const tickTimer = setInterval(() => {  // 10 Hz tick
   const dt = 0.1, now = Date.now();
+  if (now - lastEconAt > 3600*1000){ lastEconAt = now; takeEconSnapshot(); save(); }
   for (const client of clients){
     const ch = client.char, c = CLASSES[ch.cls];
     ch.atkCd -= dt;
@@ -750,7 +796,7 @@ function rateOk(ip){
 }
 function json(res, code, obj){
   res.writeHead(code, { "Content-Type":"application/json; charset=utf-8",
-    "Access-Control-Allow-Origin":CORS, "Access-Control-Allow-Headers":"Content-Type,Authorization",
+    "Access-Control-Allow-Origin":CORS, "Access-Control-Allow-Headers":"Content-Type,Authorization,X-Admin-Token",
     "Access-Control-Allow-Methods":"GET,POST,OPTIONS" });
   res.end(JSON.stringify(obj));
 }
@@ -815,13 +861,59 @@ function mainQuestProgress(ch, q){
   return 0;
 }
 
+// GM 驗證：ADMIN_TOKEN 環境變數（未設定或太短＝後台停用，絕不預設弱密碼）
+const adminToken = () => process.env.ADMIN_TOKEN || "";
+const adminEnabled = () => adminToken().length >= 8;
+function tokenEq(a, b){
+  const ha = crypto.createHash("sha256").update(String(a)).digest();
+  const hb = crypto.createHash("sha256").update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+const adminFails = new Map(); // ip -> [失敗時間]，10 分鐘內失敗 10 次鎖定
+function adminAuth(req, res){
+  if (!adminEnabled()){
+    json(res, 503, { error:"GM 後台未啟用：請先在伺服器環境變數設定 ADMIN_TOKEN（至少 8 字）" });
+    return false;
+  }
+  const ip = req.socket.remoteAddress || "?";
+  const now = Date.now();
+  const fails = (adminFails.get(ip) || []).filter(t => now-t < 10*60*1000);
+  if (fails.length >= 10){
+    adminFails.set(ip, fails);
+    json(res, 429, { error:"GM 登入失敗次數過多，請 10 分鐘後再試" });
+    return false;
+  }
+  if (!tokenEq(req.headers["x-admin-token"] || "", adminToken())){
+    fails.push(now); adminFails.set(ip, fails);
+    json(res, 401, { error:"GM token 不正確" });
+    return false;
+  }
+  adminFails.delete(ip);
+  return true;
+}
+const GRANT_CAPS = { gold:1000000, diamond:10000, seal:10000 };
+function kickClient(client, text){
+  if (!client) return false;
+  eventTo(client, "kick", text);
+  setTimeout(() => client.socket.destroy(), 60); // 讓訊息先送出；close 處理器負責清理
+  return true;
+}
+function adminPlayerRow(ch){
+  const acc = state.accounts[ch.username] || {};
+  return { name:ch.name, username:ch.username, cls:ch.cls, clsName:CLASSES[ch.cls]?.name || ch.cls,
+    level:ch.level, gold:ch.gold, diamond:ch.diamond, seal:ch.seal, kills:ch.kills,
+    guildName:guildOf(ch)?.name || null, online:!!clientOf(ch.username),
+    banned:!!acc.banned, banReason:acc.banReason || "", lastLoginAt:acc.lastLoginAt || 0 };
+}
+
 export function createServer(){
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
     if (req.method === "OPTIONS") return json(res, 204, {});
     if (!rateOk(req.socket.remoteAddress || "?")) return json(res, 429, { error:"too many requests" });
     const body = req.method === "POST" ? await readBody(req) : {};
-    const user = authUser(req);
+    let user = authUser(req);
+    if (user && state.accounts[user]?.banned) user = null; // 被封帳號既有 token 一律失效
     const ch = user ? migrateChar(state.characters[user]) : null;
     const need = () => { if (!ch){ json(res, 401, { error:"請先登入並建立角色" }); return true; } return false; };
     const ok = (extra={}) => json(res, 200, { ok:true, ...extra, me: ch ? mePayload(ch) : undefined });
@@ -834,13 +926,16 @@ export function createServer(){
       if (!validName(body.username) || typeof body.password !== "string" || body.password.length < 6)
         return json(res, 400, { error:"帳號 2-16 字、密碼至少 6 字" });
       if (state.accounts[body.username]) return json(res, 409, { error:"帳號已存在" });
-      state.accounts[body.username] = hashPw(body.password); save();
+      state.accounts[body.username] = { ...hashPw(body.password), banned:false, banReason:"", bannedAt:0, lastLoginAt:0, createdAt:Date.now() }; save();
       return json(res, 201, { ok:true });
     }
     if (url.pathname === "/api/login" && req.method === "POST"){
       const acc = state.accounts[body.username];
       if (!acc || hashPw(String(body.password||""), acc.salt).hash !== acc.hash)
         return json(res, 401, { error:"帳號或密碼錯誤" });
+      if (acc.banned)
+        return json(res, 403, { error:"此帳號已被封鎖"+(acc.banReason?`（${acc.banReason}）`:"")+"，如有疑問請聯絡管理員" });
+      acc.lastLoginAt = Date.now(); save();
       const token = crypto.randomBytes(32).toString("hex");
       tokens.set(token, body.username);
       return json(res, 200, { token, hasCharacter: !!state.characters[body.username] });
@@ -1322,9 +1417,148 @@ export function createServer(){
         .sort((a,b) => b.level-a.level || b.kills-a.kills).slice(0,50)
         .map(c => ({ name:c.name, cls:c.cls, level:c.level, kills:c.kills })) });
 
+
+    // ----- GM 後台 API（全部需 X-Admin-Token；未設 ADMIN_TOKEN 時停用）-----
+    if (url.pathname === "/api/admin/status")
+      return json(res, 200, { enabled:adminEnabled(), version:VERSION });
+    if (url.pathname.startsWith("/api/admin/")){
+      if (!adminAuth(req, res)) return;
+      const route = url.pathname;
+      if (route === "/api/admin/overview" && req.method === "GET"){
+        takeEconSnapshot();
+        const today = taipeiDateStr();
+        return json(res, 200, { ok:true, version:VERSION, storage:storage.kind,
+          uptime:Math.floor(process.uptime()), ccu:clients.size,
+          accounts:Object.keys(state.accounts).length,
+          characters:Object.keys(state.characters).length,
+          guilds:Object.keys(state.guilds).length,
+          banned:Object.values(state.accounts).filter(a=>a.banned).length,
+          // 今日活躍：今日（台灣時間）有登入紀錄的帳號數（v2.3 前舊帳號下次登入起才有紀錄）
+          activeToday:Object.values(state.accounts)
+            .filter(a=>a.lastLoginAt && taipeiDateStr(a.lastLoginAt)===today).length,
+          econ:econTotals() });
+      }
+      if (route === "/api/admin/players" && req.method === "GET"){
+        const q = (url.searchParams.get("q")||"").trim();
+        const sort = url.searchParams.get("sort")||"level";
+        let rows = Object.values(state.characters).map(c=>adminPlayerRow(migrateChar(c)));
+        if (q) rows = rows.filter(r => r.name.includes(q) || r.username.includes(q) ||
+          (r.guildName||"").includes(q));
+        const by = { level:(a,b)=>b.level-a.level||b.kills-a.kills,
+          gold:(a,b)=>b.gold-a.gold, diamond:(a,b)=>b.diamond-a.diamond,
+          lastLogin:(a,b)=>b.lastLoginAt-a.lastLoginAt,
+          name:(a,b)=>a.name.localeCompare(b.name,"zh-Hant") };
+        rows.sort(by[sort] || by.level);
+        return json(res, 200, { players:rows.slice(0,500), total:rows.length });
+      }
+      if (route === "/api/admin/player" && req.method === "GET"){
+        const target = charByName(url.searchParams.get("name")||"");
+        if (!target) return json(res, 404, { error:"找不到該角色" });
+        migrateChar(target); ensureDaily(target); ensureWeekly(target); ensurePass(target);
+        const q = MAINQUESTS[target.mainIdx];
+        const itemBrief = it => it ? { name:it.name, icon:it.icon, rar:it.rar, rarName:it.rarName,
+          slot:it.slot, affix:it.affix } : null;
+        return json(res, 200, { player:{ ...adminPlayerRow(target),
+          exp:target.exp, expNeed:expNeed(target.level), hp:Math.floor(target.hp), maxHp:maxHp(target),
+          zone:ZONES[target.zone]?.name, weaponPlus:target.weaponPlus, title:titleNameOf(target),
+          palette:target.palette, potions:target.potions, scrolls:target.scrolls,
+          equipped:{ weapon:itemBrief(target.equipped.weapon), armor:itemBrief(target.equipped.armor),
+            accessory:itemBrief(target.equipped.accessory) },
+          invCount:target.inv.length,
+          invRarity:target.inv.reduce((a,i)=>(a[i.rar]=(a[i.rar]||0)+1,a),{}),
+          mats:target.mats, cards:Object.keys(target.cards||{}).length,
+          guardians:Object.keys(target.guardians||{}).length,
+          mainQuest:q ? { idx:target.mainIdx, name:q.name, progress:mainQuestProgress(target,q), need:q.need }
+            : { idx:target.mainIdx, name:"主線已全部完成", progress:0, need:0 },
+          commissionsDone:target.commissionsDone, signinStreak:target.signinStreak,
+          daily:{ kills:target.dailyKills, claimed:target.dailyClaimed.length },
+          weekly:{ kills:target.weeklyKills, dungeon:target.weeklyDungeon, claimed:target.weeklyClaimed.length },
+          pass:{ season:target.passSeason, exp:target.passExp, tier:passTierOf(target) },
+          dungeonToday:{ temple:target.dungeonDate===todayStr()?target.dungeonCount:0,
+            onsen:target.onsenDate===todayStr()?target.onsenCount:0 } } });
+      }
+      if (route === "/api/admin/announce" && req.method === "POST"){
+        const text = String(body.text||"").trim().slice(0,200);
+        if (!text) return json(res, 400, { error:"公告內容不可空白" });
+        broadcast({ type:"event", kind:"announce", text:`📢【全服公告】${text}` });
+        auditLog("announce", "全服", text); save();
+        return json(res, 200, { ok:true, delivered:clients.size });
+      }
+      if (route === "/api/admin/ban" && req.method === "POST"){
+        const target = charByName(String(body.name||"")) ||
+          (state.accounts[body.username] ? { username:body.username,
+            name:state.characters[body.username]?.name || body.username } : null);
+        if (!target) return json(res, 404, { error:"找不到該角色/帳號" });
+        const acc = state.accounts[target.username];
+        if (!acc) return json(res, 404, { error:"帳號不存在" });
+        const banned = !!body.banned;
+        acc.banned = banned;
+        acc.banReason = banned ? String(body.reason||"").trim().slice(0,100) : "";
+        acc.bannedAt = banned ? Date.now() : 0;
+        let kicked = false;
+        if (banned){
+          for (const [tok,u] of tokens) if (u === target.username) tokens.delete(tok);
+          kicked = kickClient(clientOf(target.username),
+            "⛔ 你的帳號已被管理員封鎖"+(acc.banReason?`（${acc.banReason}）`:""));
+        }
+        auditLog(banned?"ban":"unban", target.name, acc.banReason); save();
+        return json(res, 200, { ok:true, name:target.name, banned, kicked });
+      }
+      if (route === "/api/admin/kick" && req.method === "POST"){
+        const target = charByName(String(body.name||""));
+        if (!target) return json(res, 404, { error:"找不到該角色" });
+        const kicked = kickClient(clientOf(target.username), "👋 你已被管理員請離線");
+        auditLog("kick", target.name, kicked?"線上踢除":"不在線上"); save();
+        return json(res, 200, { ok:true, name:target.name, kicked });
+      }
+      if (route === "/api/admin/grant" && req.method === "POST"){
+        const amounts = {};
+        for (const k of ["gold","diamond","seal"]){
+          const v = body[k] === undefined ? 0 : Math.floor(+body[k]);
+          if (!Number.isFinite(v) || v < 0 || v > GRANT_CAPS[k])
+            return json(res, 400, { error:`${k} 金額不合法（單次上限 ${GRANT_CAPS[k]}）` });
+          amounts[k] = v;
+        }
+        if (!amounts.gold && !amounts.diamond && !amounts.seal)
+          return json(res, 400, { error:"至少填一種貨幣（大於 0）" });
+        const all = body.target === "all";
+        const targets = all ? Object.values(state.characters)
+          : [charByName(String(body.target||""))].filter(Boolean);
+        if (!targets.length) return json(res, 404, { error:"找不到發放對象" });
+        const label = [amounts.gold&&`${amounts.gold} 金`, amounts.diamond&&`${amounts.diamond} 鑽`,
+          amounts.seal&&`${amounts.seal} 印章`].filter(Boolean).join("、");
+        for (const t of targets){
+          migrateChar(t);
+          for (const k of ["gold","diamond","seal"]) if (amounts[k]){
+            t[k] += amounts[k]; ledger(t.id, k, amounts[k], "admin:grant"); }
+          eventTo(clientOf(t.username), "announce", `🎁 管理員發放補償：+${label}`);
+        }
+        auditLog("grant", all?"全服":targets[0].name, `${label}（${targets.length} 人）`); save();
+        return json(res, 200, { ok:true, count:targets.length, amounts });
+      }
+      if (route === "/api/admin/economy" && req.method === "GET"){
+        takeEconSnapshot(); save();
+        return json(res, 200, { ok:true, totals:econTotals(),
+          snapshots:state.econSnapshots.slice(-7),
+          recentTrades:state.marketHistory.slice(-20).reverse(),
+          note:"金幣產出/回收依 ledger 當日彙總（排除交易所買賣轉移）；快照自 v2.3 上線起累積，ledger 僅保留最近 5000 筆" });
+      }
+      if (route === "/api/admin/audit" && req.method === "GET")
+        return json(res, 200, { audit:state.audit.slice(-100).reverse() });
+      if (route === "/api/admin/backup" && req.method === "GET"){
+        auditLog("backup", "存檔匯出", ""); save();
+        const date = taipeiDateStr();
+        res.writeHead(200, { "Content-Type":"application/json; charset=utf-8",
+          "Content-Disposition":`attachment; filename="aetheria-backup-${date}.json"`,
+          "Access-Control-Allow-Origin":CORS });
+        return res.end(JSON.stringify({ exportedAt:new Date().toISOString(), version:VERSION, state }));
+      }
+      return json(res, 404, { error:"unknown admin route" });
+    }
+
     const STATIC = { "/":"online.html", "/online.html":"online.html", "/index.html":"index.html",
       "/src/game.js":"src/game.js", "/src/style.css":"src/style.css", "/src/art.js":"src/art.js", "/src/audio.js":"src/audio.js", "/src/immersive.js":"src/immersive.js",
-      "/manifest.webmanifest":"manifest.webmanifest", "/icon-192.png":"icon-192.png", "/icon-512.png":"icon-512.png" };
+      "/admin":"admin.html", "/manifest.webmanifest":"manifest.webmanifest", "/icon-192.png":"icon-192.png", "/icon-512.png":"icon-512.png" };
     if (req.method === "GET" && STATIC[url.pathname]){
       const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
       const file = path.join(root, STATIC[url.pathname]);
@@ -1340,7 +1574,8 @@ export function createServer(){
   server.on("upgrade", (req, socket) => {
     const url = new URL(req.url, "http://x");
     const username = tokens.get(url.searchParams.get("token") || "");
-    const ch = username ? migrateChar(state.characters[username]) : null;
+    const ch = username && !state.accounts[username]?.banned
+      ? migrateChar(state.characters[username]) : null;
     if (url.pathname !== "/ws" || !ch) return socket.destroy();
     wsAccept(req, socket);
     const client = { socket, username, char:ch, move:{dx:0,dy:0}, scope:null, msgAt:[], chatAt:0 };

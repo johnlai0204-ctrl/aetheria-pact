@@ -21,3 +21,6 @@ services:
         fromDatabase:
           name: aetheria-db
           property: connectionString
+      # GM 後台管理員 token：值不要寫進 repo，在 Render 後台 Environment 自行設定強密碼
+      - key: ADMIN_TOKEN
+        sync: false

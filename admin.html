@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fdf6e3">
+<title>蒼穹盟約 — GM 後台</title>
+<style>
+  :root{--cream:#fdf6e3;--paper:#fffaf0;--wood:#8b5e3c;--wood2:#a9744f;--ink:#4a3525;
+    --muted:#8a7360;--accent:#e07856;--green:#6aa84f;--red:#c0392b;--line:#e8d9bd}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    background:linear-gradient(180deg,#fdf6e3,#f7ead0);color:var(--ink);padding:14px}
+  h1{font-size:22px;margin:4px 0 2px}
+  h2{font-size:16px;margin:0 0 10px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card{background:var(--paper);border:2px solid var(--line);border-radius:16px;
+    padding:14px;margin-bottom:14px;box-shadow:0 2px 0 rgba(139,94,60,.15)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .stat b{display:block;font-size:22px;color:var(--wood)}
+  .stat span{font-size:12px;color:var(--muted)}
+  input,select,textarea{font:inherit;padding:9px 11px;border:1.5px solid var(--line);
+    border-radius:10px;background:#fff;color:var(--ink);max-width:100%}
+  input[type=number]{width:110px}
+  button{font:inherit;cursor:pointer;border:1.5px solid var(--wood2);background:#fff;
+    color:var(--wood);border-radius:999px;padding:8px 16px;box-shadow:0 2px 0 rgba(139,94,60,.35)}
+  button:active{transform:translateY(1px);box-shadow:none}
+  button.primary{background:var(--accent);border-color:#c85a3a;color:#fff}
+  button.danger{background:#fdecea;border-color:var(--red);color:var(--red)}
+  button.small{padding:3px 10px;font-size:13px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+  .tablewrap{overflow-x:auto}
+  tr.clickable{cursor:pointer} tr.clickable:hover{background:#fdf1d7}
+  .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:#eaf3e2;color:#4c7a3a}
+  .tag.off{background:#f0e6d6;color:var(--muted)} .tag.ban{background:#fdecea;color:var(--red)}
+  #msg{position:sticky;top:8px;z-index:5;display:none;padding:10px 14px;border-radius:12px;
+    background:#fff8e6;border:1.5px solid var(--wood2);margin-bottom:12px}
+  #msg.err{background:#fdecea;border-color:var(--red);color:var(--red)}
+  .bar{height:14px;background:#f0e6d6;border-radius:7px;overflow:hidden;min-width:60px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#a8d08d,#6aa84f)}
+  .bar.out i{background:linear-gradient(90deg,#f0b27a,#e07856)}
+  pre{white-space:pre-wrap;word-break:break-all;background:#fff;border:1px solid var(--line);
+    border-radius:10px;padding:10px;font-size:13px;max-height:300px;overflow:auto}
+  .muted{color:var(--muted);font-size:13px}
+  #login{max-width:420px;margin:8vh auto}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="msg"></div>
+
+<section id="login" class="card">
+  <h1>🌿 蒼穹盟約 GM 後台</h1>
+  <p class="sub" id="login-hint">輸入管理員 token（伺服器環境變數 ADMIN_TOKEN）。token 只存在這個分頁的 sessionStorage，關閉分頁即清除。</p>
+  <div class="row">
+    <input id="token" type="password" placeholder="ADMIN_TOKEN" autocomplete="off" style="flex:1">
+    <button class="primary" id="btn-login">進入後台</button>
+  </div>
+</section>
+
+<main id="panel" hidden>
+  <h1>🌿 蒼穹盟約 GM 後台 <small id="ver" class="muted"></small></h1>
+  <div class="sub">營運總覽與玩家管理。封號／發放補償會二次確認，所有操作寫入操作紀錄。
+    <button class="small" id="btn-refresh">🔄 重新整理</button>
+    <button class="small" id="btn-logout">登出</button></div>
+
+  <section class="card"><h2>📊 總覽</h2><div class="grid" id="overview"></div></section>
+
+  <section class="card"><h2>📢 全服公告</h2>
+    <div class="row"><input id="announce-text" placeholder="公告內容（即時推播給線上玩家）" maxlength="200" style="flex:1">
+    <button class="primary" id="btn-announce">發送公告</button></div>
+  </section>
+
+  <section class="card"><h2>🎁 發放補償</h2>
+    <div class="row">
+      <input id="grant-target" placeholder="角色名，或填 all = 全服">
+      <label>金幣 <input id="grant-gold" type="number" min="0" max="1000000" value="0"></label>
+      <label>鑽石 <input id="grant-diamond" type="number" min="0" max="10000" value="0"></label>
+      <label>印章 <input id="grant-seal" type="number" min="0" max="10000" value="0"></label>
+      <button class="primary" id="btn-grant">發放</button>
+    </div>
+    <p class="muted">單次上限：金幣 1,000,000／鑽石 10,000／印章 10,000（全服發放為每人一份）。</p>
+  </section>
+
+  <section class="card"><h2>👥 玩家查詢</h2>
+    <div class="row">
+      <input id="q" placeholder="搜尋角色名／帳號／血盟" style="flex:1">
+      <select id="sort">
+        <option value="level">依等級</option><option value="gold">依金幣</option>
+        <option value="diamond">依鑽石</option><option value="lastLogin">依最後登入</option>
+        <option value="name">依名稱</option>
+      </select>
+      <button id="btn-search">搜尋</button>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>角色</th><th>職業</th><th>等級</th><th>金幣</th><th>鑽石</th>
+      <th>血盟</th><th>最後登入</th><th>狀態</th><th>操作</th></tr></thead>
+      <tbody id="players"></tbody>
+    </table></div>
+    <div id="detail"></div>
+  </section>
+
+  <section class="card"><h2>💰 經濟監控</h2>
+    <div class="grid" id="econ-totals"></div>
+    <h3 style="margin:14px 0 6px;font-size:14px">近 7 日快照（金幣產出／回收）</h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>日期</th><th>金幣總量</th><th>產出</th><th></th><th>回收</th><th></th>
+      <th>交易所成交額</th><th>掛單</th></tr></thead>
+      <tbody id="econ-snaps"></tbody>
+    </table></div>
+    <p class="muted" id="econ-note"></p>
+    <h3 style="margin:14px 0 6px;font-size:14px">近期交易所成交</h3>
+    <div id="econ-trades" class="muted">—</div>
+  </section>
+
+  <section class="card"><h2>💾 存檔備份</h2>
+    <div class="row"><button id="btn-backup">⬇️ 下載完整存檔 JSON</button>
+    <span class="muted">含帳號雜湊與全部角色資料，請妥善保管、勿外流。</span></div>
+  </section>
+
+  <section class="card"><h2>🧾 操作紀錄（最近 100 筆）</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>時間</th><th>動作</th><th>對象</th><th>明細</th></tr></thead>
+      <tbody id="audit"></tbody>
+    </table></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => (+n || 0).toLocaleString("zh-Hant");
+const fmtTime = t => t ? new Date(t).toLocaleString("zh-Hant",{hour12:false}) : "—";
+let token = sessionStorage.getItem("aetheriaAdminToken") || "";
+
+function showMsg(text, err=false){
+  const m = $("msg"); m.textContent = text; m.className = err ? "err" : "";
+  m.style.display = "block";
+  clearTimeout(showMsg._t); showMsg._t = setTimeout(()=>m.style.display="none", 6000);
+}
+async function api(path, body){
+  const r = await fetch(path, { method: body ? "POST" : "GET",
+    headers: { "Content-Type":"application/json", "X-Admin-Token": token },
+    body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  return data;
+}
+async function loadAll(){
+  const ov = await api("/api/admin/overview");
+  $("ver").textContent = "v" + ov.version + "・存檔 " + ov.storage;
+  const stats = [["線上人數",ov.ccu],["註冊帳號",ov.accounts],["角色數",ov.characters],
+    ["今日活躍",ov.activeToday],["血盟數",ov.guilds],["封鎖帳號",ov.banned],
+    ["運行時間",Math.floor(ov.uptime/3600)+" 小時 "+Math.floor(ov.uptime%3600/60)+" 分"]];
+  $("overview").innerHTML = stats.map(([k,v]) =>
+    `<div class="stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  await loadPlayers(); await loadEcon(); await loadAudit();
+}
+async function loadPlayers(){
+  const q = encodeURIComponent($("q").value.trim());
+  const { players, total } = await api(`/api/admin/players?q=${q}&sort=${$("sort").value}`);
+  $("players").innerHTML = players.map(p => `<tr class="clickable" data-name="${esc(p.name)}">
+    <td><b>${esc(p.name)}</b><br><span class="muted">${esc(p.username)}</span></td>
+    <td>${esc(p.clsName)}</td><td>Lv.${p.level}</td><td>${fmt(p.gold)}</td><td>${fmt(p.diamond)}</td>
+    <td>${esc(p.guildName || "—")}</td><td>${fmtTime(p.lastLoginAt)}</td>
+    <td>${p.banned ? `<span class="tag ban">封鎖中</span>`
+        : p.online ? `<span class="tag">在線</span>` : `<span class="tag off">離線</span>`}</td>
+    <td>
+      ${p.online ? `<button class="small" data-act="kick" data-name="${esc(p.name)}">踢下線</button>` : ""}
+      ${p.banned
+        ? `<button class="small" data-act="unban" data-name="${esc(p.name)}">解封</button>`
+        : `<button class="small danger" data-act="ban" data-name="${esc(p.name)}">封號</button>`}
+    </td></tr>`).join("") ||
+    `<tr><td colspan="9" class="muted">查無玩家（共 ${total} 筆）</td></tr>`;
+}
+async function loadDetail(name){
+  const { player:p } = await api("/api/admin/player?name=" + encodeURIComponent(name));
+  const eq = s => p.equipped[s] ? `${p.equipped[s].icon}【${esc(p.equipped[s].rarName)}】${esc(p.equipped[s].name)}` : "（空）";
+  $("detail").innerHTML = `<pre>👤 ${esc(p.name)}（帳號 ${esc(p.username)}）${p.title?`【${esc(p.title)}】`:""}
+職業 ${esc(p.clsName)} Lv.${p.level}（EXP ${fmt(p.exp)}/${fmt(p.expNeed)}）HP ${fmt(p.hp)}/${fmt(p.maxHp)}
+位置 ${esc(p.zone)}・武器 +${p.weaponPlus}・擊殺 ${fmt(p.kills)}・血盟 ${esc(p.guildName||"—")}
+金幣 ${fmt(p.gold)}・鑽石 ${fmt(p.diamond)}・印章 ${fmt(p.seal)}・藥水 ${p.potions}・瞬移卷 ${p.scrolls}
+裝備 武器 ${eq("weapon")}／防具 ${eq("armor")}／飾品 ${eq("accessory")}
+背包 ${p.invCount} 件 ${esc(JSON.stringify(p.invRarity))}・材料 ${esc(JSON.stringify(p.mats))}
+怪物卡 ${p.cards} 種・守護精靈 ${p.guardians} 隻・簽到連續 ${p.signinStreak} 天
+主線 [${p.mainQuest.idx}] ${esc(p.mainQuest.name)} ${p.mainQuest.progress}/${p.mainQuest.need}・委託完成 ${p.commissionsDone} 次
+每日擊殺 ${p.daily.kills}・每週擊殺 ${p.weekly.kills}/副本 ${p.weekly.dungeon}・通行證 ${esc(p.pass.season)} 第 ${p.pass.tier} 階（${fmt(p.pass.exp)} 經驗）
+今日副本 神殿 ${p.dungeonToday.temple}/3・溫泉鄉 ${p.dungeonToday.onsen}/2
+狀態 ${p.banned ? "⛔ 封鎖中 "+esc(p.banReason) : p.online ? "🟢 在線" : "⚪ 離線"}・最後登入 ${fmtTime(p.lastLoginAt)}</pre>`;
+  $("detail").scrollIntoView({ behavior:"smooth", block:"nearest" });
+}
+async function loadEcon(){
+  const e = await api("/api/admin/economy");
+  const t = e.totals;
+  $("econ-totals").innerHTML = [["全服金幣",fmt(t.gold)],["全服鑽石",fmt(t.diamond)],
+    ["全服印章",fmt(t.seal)],["交易所掛單",t.listings],["掛單總值",fmt(t.listingValue)]]
+    .map(([k,v])=>`<div class="stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
+  const max = Math.max(1, ...e.snapshots.flatMap(s=>[s.goldIn,s.goldOut]));
+  $("econ-snaps").innerHTML = e.snapshots.map(s => `<tr>
+    <td>${esc(s.date)}</td><td>${fmt(s.gold)}</td><td>${fmt(s.goldIn)}</td>
+    <td><div class="bar"><i style="width:${Math.round(s.goldIn/max*100)}%"></i></div></td>
+    <td>${fmt(s.goldOut)}</td>
+    <td><div class="bar out"><i style="width:${Math.round(s.goldOut/max*100)}%"></i></div></td>
+    <td>${fmt(s.marketVolume)}</td><td>${s.listings}</td></tr>`).join("") ||
+    `<tr><td colspan="8" class="muted">尚無快照</td></tr>`;
+  $("econ-note").textContent = e.note;
+  $("econ-trades").innerHTML = e.recentTrades.length
+    ? e.recentTrades.map(h=>`${fmtTime(h.t)} ${esc(h.seller)} → ${esc(h.buyer)}：${esc(h.name)} ${fmt(h.price)} 金`).join("<br>")
+    : "尚無成交紀錄";
+}
+async function loadAudit(){
+  const { audit } = await api("/api/admin/audit");
+  const names = { announce:"📢 公告", ban:"⛔ 封號", unban:"✅ 解封", kick:"👋 踢下線",
+    grant:"🎁 發放", backup:"💾 備份匯出" };
+  $("audit").innerHTML = audit.map(a => `<tr><td>${fmtTime(a.t)}</td>
+    <td>${esc(names[a.action] || a.action)}</td><td>${esc(a.target)}</td><td>${esc(a.detail)}</td></tr>`).join("") ||
+    `<tr><td colspan="4" class="muted">尚無操作紀錄</td></tr>`;
+}
+async function enter(){
+  token = $("token").value.trim() || token;
+  if (!token) return showMsg("請輸入 ADMIN_TOKEN", true);
+  try {
+    await loadAll();
+    sessionStorage.setItem("aetheriaAdminToken", token);
+    $("login").hidden = true; $("panel").hidden = false;
+    showMsg("✅ 已進入 GM 後台");
+  } catch (e){ showMsg("❌ " + e.message, true); }
+}
+$("btn-login").onclick = enter;
+$("token").addEventListener("keydown", e => { if (e.key === "Enter") enter(); });
+$("btn-logout").onclick = () => { sessionStorage.removeItem("aetheriaAdminToken"); location.reload(); };
+$("btn-refresh").onclick = () => loadAll().then(()=>showMsg("🔄 已重新整理")).catch(e=>showMsg("❌ "+e.message,true));
+$("btn-search").onclick = () => loadPlayers().catch(e=>showMsg("❌ "+e.message,true));
+$("sort").onchange = () => loadPlayers().catch(()=>{});
+$("btn-announce").onclick = async () => {
+  const text = $("announce-text").value.trim();
+  if (!text) return showMsg("公告內容不可空白", true);
+  if (!confirm(`確定發送全服公告？\n「${text}」`)) return;
+  try { const r = await api("/api/admin/announce", { text });
+    $("announce-text").value = ""; showMsg(`📢 公告已送出（線上 ${r.delivered} 人）`); loadAudit();
+  } catch(e){ showMsg("❌ "+e.message, true); }
+};
+$("btn-grant").onclick = async () => {
+  const target = $("grant-target").value.trim();
+  const body = { target, gold:+$("grant-gold").value||0,
+    diamond:+$("grant-diamond").value||0, seal:+$("grant-seal").value||0 };
+  if (!target) return showMsg("請填發放對象（角色名或 all）", true);
+  const label = [body.gold&&body.gold+" 金", body.diamond&&body.diamond+" 鑽",
+    body.seal&&body.seal+" 印章"].filter(Boolean).join("、") || "（無）";
+  if (!confirm(`確定發放補償？\n對象：${target==="all"?"全服每位角色":target}\n內容：${label}`)) return;
+  try { const r = await api("/api/admin/grant", body);
+    showMsg(`🎁 已發放給 ${r.count} 位角色`); loadAll();
+  } catch(e){ showMsg("❌ "+e.message, true); }
+};
+$("players").addEventListener("click", async e => {
+  const btn = e.target.closest("button[data-act]");
+  const row = e.target.closest("tr[data-name]");
+  if (btn){
+    const name = btn.dataset.name, act = btn.dataset.act;
+    try {
+      if (act === "kick"){
+        if (!confirm(`確定把 ${name} 踢下線？`)) return;
+        const r = await api("/api/admin/kick", { name });
+        showMsg(r.kicked ? `👋 已踢下線：${name}` : `${name} 不在線上`);
+      } else if (act === "ban"){
+        const reason = prompt(`封鎖 ${name} 的原因（可留空）：`, "");
+        if (reason === null) return;
+        if (!confirm(`確定封鎖帳號 ${name}？被封後無法登入，線上會立即踢除。`)) return;
+        await api("/api/admin/ban", { name, banned:true, reason });
+        showMsg(`⛔ 已封鎖：${name}`);
+      } else if (act === "unban"){
+        if (!confirm(`確定解除 ${name} 的封鎖？`)) return;
+        await api("/api/admin/ban", { name, banned:false });
+        showMsg(`✅ 已解封：${name}`);
+      }
+      loadAll();
+    } catch(err){ showMsg("❌ "+err.message, true); }
+    return;
+  }
+  if (row) loadDetail(row.dataset.name).catch(err=>showMsg("❌ "+err.message,true));
+});
+$("btn-backup").onclick = async () => {
+  if (!confirm("下載完整存檔 JSON？內含帳號雜湊與全部角色資料，請妥善保管。")) return;
+  try {
+    const r = await fetch("/api/admin/backup", { headers:{ "X-Admin-Token": token } });
+    if (!r.ok) throw new Error((await r.json().catch(()=>({}))).error || ("HTTP "+r.status));
+    const blob = await r.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = (r.headers.get("Content-Disposition")||"").match(/filename="([^"]+)"/)?.[1]
+      || "aetheria-backup.json";
+    a.click(); URL.revokeObjectURL(a.href);
+    showMsg("💾 備份已下載"); loadAudit();
+  } catch(e){ showMsg("❌ "+e.message, true); }
+};
+// 開頁先確認後台是否啟用；sessionStorage 有 token 就直接進
+(async () => {
+  try {
+    const st = await (await fetch("/api/admin/status")).json();
+    if (!st.enabled){
+      $("login-hint").textContent = "⚠️ GM 後台尚未啟用：請先在伺服器環境變數設定 ADMIN_TOKEN（至少 8 字強密碼）並重新部署，設定方法見 docs/DEPLOY_RENDER.md。";
+      $("btn-login").disabled = true; $("token").disabled = true;
+      return;
+    }
+  } catch {}
+  if (token){ $("token").value = token; enter(); }
+})();
+</script>
+</body>
+</html>
