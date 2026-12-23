@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v4.0（無盡深淵爬塔；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v4.1（賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -15,7 +15,7 @@ export { Weather };
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "4.0";
+export const VERSION = "4.1";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -710,7 +710,7 @@ function migrateChar(ch){
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
     passPremium:false, passPremiumClaimed:[],
     mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
-    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, abyssCoins:0, abyssBest:0, abyssWeek:"", abyssWeekBest:0, abyssCount:0, abyssDate:"", onsenClears:0, onsenDate:"", onsenCount:0,
+    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, paragon:0, paragonExp:0, abyssCoins:0, abyssBest:0, abyssWeek:"", abyssWeekBest:0, abyssCount:0, abyssDate:"", onsenClears:0, onsenDate:"", onsenCount:0,
     palettes:["default"], crafts:0, dailyLife:0, lifeInv:[], foodBuff:null,
     life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
     home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
@@ -934,7 +934,8 @@ const collectionBuff = ch => 1 + Math.min(0.10, Object.keys(ch.cards||{}).length
      * (1+((ch.guardians[ch.guardianEquipped]||1)-1)*0.3)/100 : 0);
 const setBonus = ch => { const rars = Object.values(ch.equipped).filter(Boolean).map(i=>i.rar);
   return rars.length===3 && new Set(rars).size===1 ? 1.08 : 1; };
-const maxHp = ch => Math.floor((CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp")) * petMul(ch,"hp"));
+export const paragonMul = ch => 1 + Math.min(100, ch.paragon||0) * 0.002;
+const maxHp = ch => Math.floor((CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp")) * petMul(ch,"hp") * paragonMul(ch));
 const maxMp = ch => CLASSES[ch.cls].mp + (ch.level-1)*9;
 const foodBuffOf = ch => (ch.foodBuff && Date.now() < ch.foodBuff.until) ? ch.foodBuff : null;
 const homeBuffOf = ch => (ch.homeBuff && Date.now() < ch.homeBuff.until) ? ch.homeBuff : null;
@@ -949,7 +950,7 @@ const comfortOf = ch => (ch.home?.furniture||[]).filter(f=>f.x!=null)
 const atkOf = ch => { const fb = foodBuffOf(ch);
   return Math.floor((CLASSES[ch.cls].atk + ch.level*2.6 + gearBonus(ch,"weapon")
   + Math.floor(gearBonus(ch,"accessory")/2)) * guildBuff(ch) * collectionBuff(ch) * setBonus(ch)
-  * (fb && fb.kind === "atk" ? 1 + fb.pct/100 : 1) * petMul(ch,"atk")) + affixSum(ch,"atk"); };
+  * (fb && fb.kind === "atk" ? 1 + fb.pct/100 : 1) * petMul(ch,"atk") * paragonMul(ch)) + affixSum(ch,"atk"); };
 const defOf = ch => Math.floor((CLASSES[ch.cls].def + Math.floor(ch.level*0.8) + gearBonus(ch,"armor")
   + affixSum(ch,"def")) * (ch.buffKind==="def" && Date.now()<ch.buffUntil ? 1.5 : 1) * petMul(ch,"def"));
 export const titleUnlocked = (ch,id) => { const t=TITLES.find(x=>x.id===id);
@@ -1701,6 +1702,13 @@ function gainExp(ch, n, client){
   const hb = homeBuffOf(ch);
   if (hb) n = Math.floor(n * (1 + hb.pct/100));
   n = Math.floor(n * petMul(ch,"exp"));
+  if (ch.level >= 60 && (ch.paragon||0) < 100){ // v4.1 巔峰等級
+    ch.paragonExp = (ch.paragonExp||0) + Math.floor(n*0.1);
+    while (ch.paragonExp >= 10000 && ch.paragon < 100){
+      ch.paragonExp -= 10000; ch.paragon++;
+      eventTo(client,"levelup",`⭐ 巔峰等級提升！巔峰 ${ch.paragon}（攻擊/生命 +${(ch.paragon*0.2).toFixed(1)}%）`);
+    }
+  }
   ch.exp += n;
   while (ch.exp >= expNeed(ch.level)){
     ch.exp -= expNeed(ch.level); ch.level++; ch.hp = maxHp(ch); ch.mp = maxMp(ch);
@@ -1788,6 +1796,14 @@ function siegeWave(n){
   }
   broadcast({ type:"event", kind:"siege", text:`⚔️ 守城軍增援 ${n} 名！` });
 }
+export function siegeSeasonBoard(){
+  const key = seasonKeyOf();
+  if (!state.siegeSeason || state.siegeSeason.key !== key)
+    state.siegeSeason = { key, points:{} };
+  return Object.entries(state.siegeSeason.points)
+    .map(([gid,pts]) => ({ guild:state.guilds[gid]?.name||gid, points:pts }))
+    .sort((a,b)=>b.points-a.points).slice(0,10);
+}
 function endSiege(win, reason){
   if (!siege) return;
   state.castle.lastSiegeAt = Date.now();
@@ -1800,7 +1816,9 @@ function endSiege(win, reason){
       c.char.siegeWins++; grantReward(c.char, { gold:5000, diamond:20, seal:10 });
       eventTo(c,"siege",`👑 攻城勝利！【${g.name}】佔領城邦，+5000 金、+20 鑽、+10 印章`);
     }
-    broadcast({ type:"event", kind:"siege", text:`👑【全服公告】血盟【${g.name}】攻城勝利，成為新城主！` });
+    siegeSeasonBoard(); // 確保賽季資料為本月
+    state.siegeSeason.points[g.id] = (state.siegeSeason.points[g.id]||0) + 10;
+    broadcast({ type:"event", kind:"siege", text:`👑【全服公告】血盟【${g.name}】攻城勝利，成為新城主！賽季積分 +10（目前 ${state.siegeSeason.points[g.id]} 分）` });
   } else {
     for (const c of parts) eventTo(c,"siege",`🏰 攻城結束：${reason}`);
   }
@@ -1857,7 +1875,15 @@ function killMonster(client, m){
       const cl = [...clients].find(c=>c.username===uname);
       eventTo(cl,"boss",`🐲 世界 BOSS 討伐成功！拍賣成交 ${bid} 金，你分紅 ${share} 金＋15 鑽石`);
     }
-    broadcast({ type:"event", kind:"boss", text:`🐲【全服公告】蒼穹古龍已被討伐！拍賣成交 ${bid} 金，${parts.length} 位參與者分紅` });
+    const dmgRank = Object.entries(m.dmgBy||{}).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const rankBonus = [30,20,10];
+    dmgRank.forEach(([uname,dmg],i)=>{
+      const pc = state.characters[uname]; if (!pc) return;
+      pc.diamond += rankBonus[i]; ledger(pc.id,"diamond",rankBonus[i],"worldboss:rank");
+      eventTo([...clients].find(c=>c.username===uname),"boss",
+        `🏆 世界 BOSS 傷害第 ${i+1} 名（${dmg} 傷害），額外 +${rankBonus[i]} 鑽石`);
+    });
+    broadcast({ type:"event", kind:"boss", text:`🐲【全服公告】蒼穹古龍已被討伐！拍賣成交 ${bid} 金，${parts.length} 位參與者分紅${dmgRank.length?`；傷害王：${state.characters[dmgRank[0][0]]?.name||dmgRank[0][0]}`:""}` });
   }
   const gold = Math.floor(m.exp*(0.9+Math.random()*0.9) * petMul(ch,"gold")); // 小狗自動拾取加成
   ch.gold += gold; ledger(ch.id,"gold",gold,"kill:"+m.name);
@@ -1943,6 +1969,24 @@ function dealDamage(client, m, mult, label, stun=false){
     + (petBonusOf(ch)?.kind==="crit" ? petBonusOf(ch).pct/100 : 0);
   const dmg = Math.max(1, Math.floor(atkOf(ch)*mult*(0.85+Math.random()*0.3)*(crit?1.6:1)));
   m.hp -= dmg; m.flashUntil = Date.now()+140;
+  if (m.worldBoss){
+    m.dmgBy = m.dmgBy || {};
+    m.dmgBy[client.username] = (m.dmgBy[client.username]||0) + dmg;
+    if (!m.enraged && m.hp > 0 && m.hp < m.max*0.3){ // v4.1 二階狂暴
+      m.enraged = true; m.atk = Math.floor(m.atk*1.5); m.name = "蒼穹古龍・狂暴";
+      broadcast({ type:"event", kind:"boss",
+        text:"🔥【全服公告】蒼穹古龍血量低於 30%，進入狂暴形態並召喚龍裔！" });
+      for (let i=0;i<3;i++){
+        const minion = { id:"m"+(++monSeq), name:"狂暴龍裔", level:m.level-4,
+          hp:Math.floor(m.max*0.04), max:Math.floor(m.max*0.04), atk:Math.floor(m.atk*0.5),
+          exp:800, icon:"🐉", zone:0, boss:false, temper:"aggro", region:"boss",
+          x:m.x+(Math.random()*240-120), y:m.y+(Math.random()*160-40),
+          cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() };
+        minion.homeX = minion.x; minion.homeY = minion.y;
+        initMonsterAI(minion); fieldMonsters[0].push(minion);
+      }
+    }
+  }
   damageMonsterThreat(m, client.username, dmg, monstersOf(client)); // 仇恨/膽小逃跑/群體支援
   if (stun) m.stunUntil = Date.now()+2000;
   const s = scopeKey(client);
@@ -2355,6 +2399,8 @@ function mePayload(ch){
     guilds: Object.values(state.guilds).map(g=>({ id:g.id, name:g.name, level:g.level, members:g.members.length })),
     atk:atkOf(ch), def:defOf(ch), maxHp:maxHp(ch), maxMp:maxMp(ch), expNeed:expNeed(ch.level),
     retention: retentionPayload(ch), tutorial: tutorialPayload(ch), returnPending: ch.returnPending || null,
+    season: { key:seasonKeyOf(), siegeBoard:siegeSeasonBoard(),
+      paragon:ch.paragon||0, paragonExp:ch.paragonExp||0 },
     abyss: (()=>{ ensureAbyssWeek(ch); return { coins:ch.abyssCoins||0,
       shards:ch.riftShards||0, best:ch.abyssBest||0, weekBest:ch.abyssWeekBest||0,
       shop:ABYSS_SHOP, leaderboard:abyssLeaderboard() }; })(),
