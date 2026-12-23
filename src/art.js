@@ -1,6 +1,6 @@
 "use strict";
-/* 蒼穹盟約 程序美術共用檔（零外部資源）— 多人版 online.html 使用；
-   單機版 src/game.js 內含同一套繪圖邏輯，兩邊獨立不互相破壞。 */
+/* 蒼穹盟約 程序美術共用檔（零外部資源）— 多人版 online.html 與單機版 src/game.js 共用；
+   v2.0 等角投影/地面/造景/角色/怪物，原創程序繪製。 */
 const Art = (() => {
 const ART_CLASSES = { knight:{color:"#f59e0b"}, ranger:{color:"#4ade80"},
   warlock:{color:"#c084fc"}, monarch:{color:"#ffd970"} };
@@ -12,81 +12,208 @@ function shade(hex,f){ const n=parseInt(hex.slice(1),16);
   return `rgb(${r|0},${g|0},${b|0})`; }
 function rr(c,x,y,w,h,r){ c.beginPath();
   if(c.roundRect) c.roundRect(x,y,w,h,r); else c.rect(x,y,w,h); } // 舊版 Safari 相容
-let mapCache={key:"",cv:null};
-function drawMapLayer(z, mode){
+/* ===== v2.0 等角投影（2.5D）=====
+   世界座標不變（960x600 平面，伺服器/存檔完全不動），僅渲染時投影：
+   u=x/960, v=y/600；sx=480+(u-v)*430，sy=64+(u+v)*218（菱形 860x436，約 2:1）。
+   深度 = u+v（等同螢幕 y），越大越靠前。 */
+const Iso = (() => {
+  const W=960,H=600,CX=480,TOP=64,HW=430,HH=218;
+  const project=(x,y,cam)=>{ const u=x/W,v=y/H;
+    return {x:CX+(u-v)*HW+(cam?cam.x:0), y:TOP+(u+v)*HH+(cam?cam.y:0)}; };
+  const unproject=(sx,sy,cam)=>{ const a=(sx-(cam?cam.x:0)-CX)/HW,
+      b=(sy-(cam?cam.y:0)-TOP)/HH, u=(a+b)/2, v=(b-a)/2;
+    return {x:u*W, y:v*H}; };
+  const depth=(x,y)=>x/W+y/H;
+  const sortByDepth=list=>list.slice().sort((p,q)=>depth(p.x,p.y)-depth(q.x,q.y));
+  /* 螢幕方向（搖桿/鍵盤）→ 世界方向：搖桿上 = 畫面上方移動 */
+  const screenVecToWorld=(dx,dy)=>{ if(!dx&&!dy)return{dx:0,dy:0};
+    const mag=Math.min(1,Math.hypot(dx,dy)), a=dx/HW, b=dy/HH;
+    let wx=((a+b)/2)*W, wy=((b-a)/2)*H; const n=Math.hypot(wx,wy)||1;
+    return {dx:wx/n*mag, dy:wy/n*mag}; };
+  /* 鏡頭微平移跟隨玩家（世界一屏完整呈現，偏移夾限避免露邊） */
+  const cameraFor=(px,py,prev)=>{ const p=project(px,py);
+    const tx=Math.max(-64,Math.min(64,(CX-p.x)*0.32));
+    const ty=Math.max(-40,Math.min(40,(282-p.y)*0.32));
+    if(!prev)return{x:tx,y:ty};
+    return {x:prev.x+(tx-prev.x)*0.07, y:prev.y+(ty-prev.y)*0.07}; };
+  return {W,H,CX,TOP,HW,HH,project,unproject,depth,sortByDepth,screenVecToWorld,cameraFor};
+})();
+const ISO_PALETTES={
+  plain:{tile:"#3a4630",tile2:"#313d29",edge:"#232b1e",accent:"#c9a227"},
+  swamp:{tile:"#24382f",tile2:"#1d2f28",edge:"#14211b",accent:"#5eead4"},
+  ruin:{tile:"#403a2e",tile2:"#373126",edge:"#26221a",accent:"#d6b25e"},
+  mine:{tile:"#3a2721",tile2:"#31201b",edge:"#201511",accent:"#fb923c"},
+  dungeon:{tile:"#24344a",tile2:"#1e2c40",edge:"#141f2e",accent:"#7dd3fc"},
+  siege:{tile:"#3c2b30",tile2:"#332429",edge:"#22181c",accent:"#f87171"}};
+function isoPoly(c,pts,fill,stroke){ c.beginPath();
+  pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y)); c.closePath();
+  if(fill){c.fillStyle=fill;c.fill();}
+  if(stroke){c.strokeStyle=stroke;c.lineWidth=1;c.stroke();} }
+let isoGroundCache={key:"",cv:null};
+const ISO_GROUND_OFF={x:90,y:70};
+function drawIsoGround(z,mode){
   const key=mode==="siege"?"siege":mode==="dungeon"?"dungeon":z.id;
-  if(mapCache.key===key) return mapCache.cv;
-  const cv=document.createElement("canvas"); cv.width=960; cv.height=600;
-  const c=cv.getContext("2d"), rnd=seededRand(key.length*997+(z.rec||7)*131);
-  const base=mode==="siege"?"#3a2a2e":mode==="dungeon"?"#1b3049":z.bg;
-  const g=c.createLinearGradient(0,0,0,600);
-  g.addColorStop(0,shade(base.startsWith("#")?base:"#2a3a2a",1.25));
-  g.addColorStop(1,shade(base.startsWith("#")?base:"#2a3a2a",0.55));
-  c.fillStyle=g; c.fillRect(0,0,960,600);
-  // 地表質地：色塊＋碎石/草叢筆觸
-  for(let i=0;i<260;i++){ const x=rnd()*960,y=rnd()*600,r=14+rnd()*46;
-    c.globalAlpha=0.05+rnd()*0.08; c.fillStyle=rnd()<0.5?"#ffffff":"#000000";
-    c.beginPath(); c.ellipse(x,y,r,r*0.45,rnd()*3,0,7); c.fill(); }
-  c.globalAlpha=1;
-  // 通往村莊的土路
-  c.strokeStyle="rgba(214,178,116,.28)"; c.lineWidth=44; c.lineCap="round";
-  c.beginPath(); c.moveTo(480,600); c.quadraticCurveTo(430+rnd()*100,380,480,120); c.stroke();
-  c.strokeStyle="rgba(214,178,116,.16)"; c.lineWidth=26;
-  c.beginPath(); c.moveTo(480,600); c.quadraticCurveTo(430,380,480,120); c.stroke();
-  // 主題造景（形狀繪製，取代 emoji 散佈）
-  const kind=mode==="siege"?"siege":mode==="dungeon"?"dungeon":z.id;
-  const spots=[]; for(let i=0;i<34;i++) spots.push([20+rnd()*920,50+rnd()*500,0.7+rnd()*0.9]);
-  spots.sort((a,b)=>a[1]-b[1]);
-  for(const [x,y,sc] of spots){
-    c.fillStyle="rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(x,y+4,20*sc,6*sc,0,0,7); c.fill();
-    if(kind==="plain"){ // 樹
-      c.fillStyle="#5a3d22"; c.fillRect(x-3*sc,y-16*sc,6*sc,18*sc);
-      for(const [dx,dy,r,col] of [[0,-34,20,"#2f6b33"],[-13,-24,14,"#38823d"],[13,-24,14,"#27602c"],[0,-46,13,"#43a047"]]){
-        c.fillStyle=col; c.beginPath(); c.arc(x+dx*sc,y+dy*sc,r*sc,0,7); c.fill(); }
-      c.fillStyle="rgba(255,255,255,.18)"; c.beginPath(); c.arc(x-7*sc,y-42*sc,7*sc,0,7); c.fill();
-    } else if(kind==="swamp"){ // 沼澤水窪＋蘆葦
-      c.fillStyle="rgba(56,130,140,.5)"; c.beginPath(); c.ellipse(x,y,30*sc,11*sc,0,0,7); c.fill();
-      c.fillStyle="rgba(190,240,255,.35)"; c.beginPath(); c.ellipse(x-8*sc,y-3*sc,14*sc,4*sc,0,0,7); c.fill();
-      c.strokeStyle="#4d7c4f"; c.lineWidth=2.4*sc;
-      for(let k=-2;k<=2;k++){ c.beginPath(); c.moveTo(x+k*6*sc,y);
-        c.quadraticCurveTo(x+k*8*sc,y-20*sc,x+k*11*sc,y-30*sc); c.stroke(); }
-    } else if(kind==="ruin"||kind==="dungeon"){ // 石柱/殘牆
-      const h=(34+rnd()*36)*sc;
-      c.fillStyle="#8b8fa3"; c.fillRect(x-9*sc,y-h,18*sc,h);
-      c.fillStyle="#a7abc0"; c.fillRect(x-12*sc,y-h-7*sc,24*sc,8*sc);
-      c.fillRect(x-12*sc,y-6*sc,24*sc,7*sc);
-      c.strokeStyle="rgba(40,44,60,.55)"; c.lineWidth=1.4;
-      for(let k=1;k<4;k++){ c.beginPath(); c.moveTo(x-9*sc,y-h+k*h/4); c.lineTo(x+9*sc,y-h+k*h/4); c.stroke(); }
-      if(kind==="dungeon"){ c.fillStyle="rgba(96,200,255,.75)";
-        c.beginPath(); c.arc(x,y-h-16*sc,4*sc,0,7); c.fill(); }
-    } else if(kind==="mine"){ // 水晶＋熔岩裂縫
-      for(const [dx,h,col] of [[-10,26,"#7c3aed"],[0,40,"#a855f7"],[10,22,"#6d28d9"]]){
-        c.fillStyle=col; c.beginPath();
-        c.moveTo(x+(dx-7)*sc,y); c.lineTo(x+dx*sc,y-h*sc); c.lineTo(x+(dx+7)*sc,y); c.closePath(); c.fill();
-        c.fillStyle="rgba(255,255,255,.35)"; c.beginPath();
-        c.moveTo(x+dx*sc,y-h*sc); c.lineTo(x+(dx+7)*sc,y); c.lineTo(x+dx*sc,y); c.closePath(); c.fill(); }
-      c.strokeStyle="rgba(249,115,22,.8)"; c.lineWidth=2.4*sc;
-      c.beginPath(); c.moveTo(x-26*sc,y+8*sc); c.lineTo(x-6*sc,y+3*sc); c.lineTo(x+14*sc,y+9*sc); c.stroke();
-    } else { // 攻城：拒馬＋旗幟
-      c.strokeStyle="#6b4a2a"; c.lineWidth=4*sc; c.lineCap="round";
-      for(const a of [-0.7,0,0.7]){ c.beginPath();
-        c.moveTo(x-Math.sin(a)*22*sc,y); c.lineTo(x+Math.sin(a)*22*sc,y-30*sc); c.stroke(); }
-      c.fillStyle="#b91c1c"; c.beginPath();
-      c.moveTo(x,y-52*sc); c.lineTo(x+24*sc,y-44*sc); c.lineTo(x,y-36*sc); c.closePath(); c.fill();
-      c.strokeStyle="#4a3421"; c.lineWidth=3*sc;
-      c.beginPath(); c.moveTo(x,y); c.lineTo(x,y-54*sc); c.stroke();
-    }
+  if(isoGroundCache.key===key)return isoGroundCache.cv;
+  const pal=ISO_PALETTES[key]||ISO_PALETTES.plain;
+  const cv=document.createElement("canvas"); cv.width=1140; cv.height=740;
+  const c=cv.getContext("2d"); c.translate(ISO_GROUND_OFF.x,ISO_GROUND_OFF.y);
+  const rnd=seededRand(key.length*997+(z.rec||7)*131+7);
+  // 暗黑底幕＋遠景剪影
+  const bg=c.createLinearGradient(0,-70,0,670);
+  bg.addColorStop(0,"#0d0f16"); bg.addColorStop(0.55,"#161a26"); bg.addColorStop(1,"#0a0c12");
+  c.fillStyle=bg; c.fillRect(-90,-70,1140,740);
+  c.fillStyle="rgba(20,24,38,.9)";
+  for(let i=0;i<9;i++){ const bx=-60+i*125+rnd()*40,bh=60+rnd()*90;
+    c.beginPath(); c.moveTo(bx,120); c.lineTo(bx+34,120-bh); c.lineTo(bx+52,120-bh+22);
+    c.lineTo(bx+86,120); c.closePath(); c.fill(); }
+  c.fillStyle="rgba(255,217,112,.10)";
+  c.beginPath(); c.arc(790,28,34,0,7); c.fill();
+  c.fillStyle="rgba(255,236,180,.75)";
+  c.beginPath(); c.arc(790,28,22,0,7); c.fill();
+  // 菱形地磚（20x12）
+  const COLS=20,ROWS=12;
+  for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
+    const x0=i*960/COLS,y0=j*600/ROWS,x1=(i+1)*960/COLS,y1=(j+1)*600/ROWS;
+    const pts=[Iso.project(x0,y0),Iso.project(x1,y0),Iso.project(x1,y1),Iso.project(x0,y1)];
+    const f=0.9+rnd()*0.22;
+    isoPoly(c,pts,shade((i+j)%2?pal.tile:pal.tile2,f),"rgba(0,0,0,.28)");
+    if(rnd()<0.16){ const p=Iso.project(x0+rnd()*48,y0+rnd()*50);
+      c.globalAlpha=0.10+rnd()*0.12; c.fillStyle=rnd()<0.5?"#fff":"#000";
+      c.beginPath(); c.ellipse(p.x,p.y,10+rnd()*16,5+rnd()*7,0,0,7); c.fill(); c.globalAlpha=1; }
   }
-  // 村莊安全區光圈
-  const vg=c.createRadialGradient(480,520,10,480,520,86);
-  vg.addColorStop(0,"rgba(255,217,112,.30)"); vg.addColorStop(1,"rgba(255,217,112,0)");
-  c.fillStyle=vg; c.beginPath(); c.arc(480,520,86,0,7); c.fill();
+  // 道路（世界 x=480 兩側帶狀投影）
+  isoPoly(c,[Iso.project(438,600),Iso.project(522,600),Iso.project(505,90),Iso.project(455,90)],
+    "rgba(190,155,95,.20)");
+  isoPoly(c,[Iso.project(462,600),Iso.project(498,600),Iso.project(492,90),Iso.project(468,90)],
+    "rgba(214,178,116,.16)");
+  // 村莊安全區（等角橢圓）
+  const sv=Iso.project(480,520);
+  const vg=c.createRadialGradient(sv.x,sv.y,6,sv.x,sv.y,92);
+  vg.addColorStop(0,"rgba(255,217,112,.34)"); vg.addColorStop(1,"rgba(255,217,112,0)");
+  c.save(); c.translate(sv.x,sv.y); c.scale(1,0.5); c.translate(-sv.x,-sv.y);
+  c.fillStyle=vg; c.beginPath(); c.arc(sv.x,sv.y,92,0,7); c.fill(); c.restore();
+  c.strokeStyle="rgba(255,217,112,.55)"; c.lineWidth=2; c.setLineDash([7,6]);
+  c.beginPath(); c.ellipse(sv.x,sv.y,84,42,0,0,7); c.stroke(); c.setLineDash([]);
+  // 邊界崖壁（菱形下兩邊立體擠出）
+  const L=Iso.project(0,600),B=Iso.project(960,600),R=Iso.project(960,0),D=34;
+  isoPoly(c,[L,B,{x:B.x,y:B.y+D},{x:L.x,y:L.y+D}],shade(pal.edge,0.75));
+  isoPoly(c,[B,R,{x:R.x,y:R.y+D},{x:B.x,y:B.y+D}],shade(pal.edge,0.55));
+  c.strokeStyle=pal.accent; c.globalAlpha=0.5; c.lineWidth=2;
+  c.beginPath(); const T=Iso.project(0,0);
+  c.moveTo(T.x,T.y); c.lineTo(R.x,R.y); c.lineTo(B.x,B.y); c.lineTo(L.x,L.y); c.closePath(); c.stroke();
+  c.globalAlpha=1;
   // 暗角
-  const vn=c.createRadialGradient(480,290,240,480,300,640);
-  vn.addColorStop(0,"rgba(0,0,0,0)"); vn.addColorStop(1,"rgba(0,0,0,.42)");
-  c.fillStyle=vn; c.fillRect(0,0,960,600);
-  mapCache={key,cv}; return cv;
+  const vn=c.createRadialGradient(480,282,230,480,300,640);
+  vn.addColorStop(0,"rgba(0,0,0,0)"); vn.addColorStop(1,"rgba(0,0,0,.45)");
+  c.fillStyle=vn; c.fillRect(-90,-70,1140,740);
+  isoGroundCache={key,cv}; return cv;
 }
+let isoSceneryCache={key:"",list:[]};
+function isoScenery(z,mode){
+  const key=mode==="siege"?"siege":mode==="dungeon"?"dungeon":z.id;
+  if(isoSceneryCache.key===key)return isoSceneryCache.list;
+  const rnd=seededRand(key.length*613+(z.rec||7)*197+31);
+  const kinds={plain:["tree","tree","tree","house","tower","rock"],
+    swamp:["deadtree","pond","pond","rock","deadtree"],
+    ruin:["pillar","wall","house","pillar","rock"],
+    mine:["crystal","rock","crystal","lava","rock"],
+    dungeon:["pillar","crystal","pillar","wall"],
+    siege:["chevaux","flag","chevaux","wall","flag"]}[key]||["tree"];
+  const list=[];
+  // 村莊建築（安全區附近固定，營造立體村落）
+  if(key==="plain"){ list.push({x:330,y:500,kind:"house",s:1.15});
+    list.push({x:640,y:505,kind:"house",s:1});
+    list.push({x:610,y:430,kind:"tower",s:1}); }
+  let guard=0;
+  while(list.length<30&&guard++<300){
+    const x=40+rnd()*880,y=40+rnd()*520;
+    if(Math.abs(x-480)<78)continue;                    // 避開道路
+    if(y>430&&Math.abs(x-480)<170)continue;            // 避開安全區
+    if(list.some(o=>Math.hypot(o.x-x,o.y-y)<74))continue;
+    list.push({x,y,kind:kinds[(rnd()*kinds.length)|0],s:0.75+rnd()*0.65,seed:rnd()});
+  }
+  isoSceneryCache={key,list}; return list;
+}
+function drawIsoScenery(ctx,item,cam,alpha=1){
+  const p=Iso.project(item.x,item.y,cam),s=item.s||1,kind=item.kind;
+  ctx.save(); ctx.globalAlpha=alpha; ctx.translate(p.x,p.y); ctx.scale(s,s);
+  ctx.fillStyle="rgba(0,0,0,.34)";
+  ctx.beginPath(); ctx.ellipse(0,3,26,10,0,0,7); ctx.fill();
+  const box=(w,h,top,left,right)=>{ // 等角立方體：頂菱形＋左右面
+    isoPoly(ctx,[{x:0,y:-h-w/2},{x:w,y:-h},{x:0,y:-h+w/2},{x:-w,y:-h}],top);
+    isoPoly(ctx,[{x:-w,y:-h},{x:0,y:-h+w/2},{x:0,y:w/2},{x:-w,y:0}],left);
+    isoPoly(ctx,[{x:w,y:-h},{x:0,y:-h+w/2},{x:0,y:w/2},{x:w,y:0}],right); };
+  if(kind==="house"){
+    box(30,34,"#55463a","#3a2f28","#2e251f");
+    // 屋頂稜柱
+    isoPoly(ctx,[{x:-34,y:-58},{x:0,y:-82},{x:34,y:-58},{x:0,y:-42}],"#6e2f2a");
+    isoPoly(ctx,[{x:-34,y:-58},{x:0,y:-42},{x:0,y:-30},{x:-34,y:-46}],"#57241f");
+    isoPoly(ctx,[{x:34,y:-58},{x:0,y:-42},{x:0,y:-30},{x:34,y:-46}],"#7d3830");
+    ctx.fillStyle="#ffd970"; ctx.fillRect(-16,-34,9,11); ctx.fillRect(8,-30,9,11);
+    ctx.fillStyle="#1c1410"; ctx.fillRect(-4,-22,10,24);
+  }else if(kind==="tower"){
+    box(20,86,"#5a6076","#454b60","#363c4e");
+    ctx.fillStyle="#6b728c";
+    for(let i=-1;i<=1;i++)ctx.fillRect(i*15-5,-104,10,14);
+    ctx.fillStyle="#b91c1c"; ctx.beginPath();
+    ctx.moveTo(0,-122); ctx.lineTo(26,-114); ctx.lineTo(0,-106); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle="#2a2118"; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.moveTo(0,-90); ctx.lineTo(0,-124); ctx.stroke();
+    ctx.fillStyle="#ffd970"; ctx.fillRect(-5,-72,10,13);
+  }else if(kind==="tree"||kind==="deadtree"){
+    ctx.fillStyle="#4a3421"; ctx.fillRect(-4,-34,8,36);
+    if(kind==="deadtree"){ ctx.strokeStyle="#3a3f4a"; ctx.lineWidth=4; ctx.lineCap="round";
+      for(const [dx,dy] of [[-24,-58],[20,-64],[2,-76],[-12,-70]]){
+        ctx.beginPath(); ctx.moveTo(0,-32);
+        ctx.quadraticCurveTo(dx*0.5,-48,dx,dy); ctx.stroke(); }
+    }else{ const cols=["#24452a","#2f5a33","#3a6e3c"];
+      [[0,-78,21],[-17,-58,16],[17,-58,16],[0,-52,19]].forEach(([dx,dy,r],i)=>{
+        ctx.fillStyle=cols[i%3]; ctx.beginPath(); ctx.arc(dx,dy,r,0,7); ctx.fill(); });
+      ctx.fillStyle="rgba(255,220,150,.20)";
+      ctx.beginPath(); ctx.arc(-8,-82,9,0,7); ctx.fill(); }
+  }else if(kind==="pillar"){
+    box(13,64,"#8b8fa3","#6e7285","#585c6e");
+    ctx.fillStyle="#a7abc0"; ctx.fillRect(-17,-82,34,8); ctx.fillRect(-17,-8,34,8);
+    ctx.strokeStyle="rgba(30,34,48,.6)"; ctx.lineWidth=1.4;
+    for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(-13,-64+i*16);ctx.lineTo(13,-64+i*16);ctx.stroke();}
+  }else if(kind==="wall"){
+    box(38,30,"#6e7285","#54586a","#434756");
+    ctx.fillStyle="#7d8299"; for(let i=-2;i<=2;i++)ctx.fillRect(i*16-5,-58,10,11);
+  }else if(kind==="crystal"){
+    for(const [dx,h,col] of [[-13,34,"#6d28d9"],[0,54,"#a855f7"],[13,28,"#7c3aed"]]){
+      isoPoly(ctx,[{x:dx-8,y:0},{x:dx,y:-h},{x:dx,y:0}],shade(col,0.75));
+      isoPoly(ctx,[{x:dx,y:-h},{x:dx+8,y:0},{x:dx,y:0}],shade(col,1.2)); }
+  }else if(kind==="pond"){
+    ctx.fillStyle="rgba(45,110,120,.62)";
+    ctx.beginPath(); ctx.ellipse(0,0,38,17,0,0,7); ctx.fill();
+    ctx.fillStyle="rgba(190,240,255,.32)";
+    ctx.beginPath(); ctx.ellipse(-11,-4,17,6,0,0,7); ctx.fill();
+    ctx.strokeStyle="#4d7c4f"; ctx.lineWidth=2.4; ctx.lineCap="round";
+    for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(i*8,2);
+      ctx.quadraticCurveTo(i*10,-18,i*13,-28);ctx.stroke();}
+  }else if(kind==="lava"){
+    ctx.strokeStyle="rgba(249,115,22,.9)"; ctx.lineWidth=3.4; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(-34,4); ctx.lineTo(-10,-3); ctx.lineTo(8,5); ctx.lineTo(32,-2); ctx.stroke();
+    ctx.strokeStyle="rgba(250,204,21,.85)"; ctx.lineWidth=1.6;
+    ctx.beginPath(); ctx.moveTo(-34,4); ctx.lineTo(-10,-3); ctx.lineTo(8,5); ctx.lineTo(32,-2); ctx.stroke();
+  }else if(kind==="chevaux"){
+    ctx.strokeStyle="#5a4028"; ctx.lineWidth=4.4; ctx.lineCap="round";
+    for(const a of [-0.7,0,0.7]){ctx.beginPath();
+      ctx.moveTo(-Math.sin(a)*26,2); ctx.lineTo(Math.sin(a)*26,-30); ctx.stroke();}
+  }else if(kind==="flag"){
+    ctx.strokeStyle="#3a2c1c"; ctx.lineWidth=3.4;
+    ctx.beginPath(); ctx.moveTo(0,2); ctx.lineTo(0,-62); ctx.stroke();
+    ctx.fillStyle="#8c1f28"; ctx.beginPath();
+    ctx.moveTo(0,-62); ctx.lineTo(30,-53); ctx.lineTo(0,-44); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#ffd970"; ctx.beginPath(); ctx.arc(10,-53,3.4,0,7); ctx.fill();
+  }else{ // rock
+    isoPoly(ctx,[{x:-24,y:2},{x:-10,y:-24},{x:8,y:-30},{x:24,y:2}],"#5c6070");
+    isoPoly(ctx,[{x:-10,y:-24},{x:8,y:-30},{x:4,y:2},{x:-8,y:2}],"#767c8f");
+    isoPoly(ctx,[{x:8,y:-30},{x:24,y:2},{x:4,y:2}],"#4a4e5e");
+  }
+  ctx.restore();
+}
+const drawMapLayer=drawIsoGround; // 相容舊呼叫（回傳等角地面快取，繪製時需扣 ISO_GROUND_OFF）
 function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const col=opts.color||(ART_CLASSES[cls]||ART_CLASSES.knight).color, t=Date.now()/160;
   shadow(ctx,x,y+4,22);
@@ -181,16 +308,17 @@ function monKind(m){
   if(/狼|犬|虎|豹|熊|豬|獸/.test(m.name)) return "beast";
   return "brute";
 }
-function drawMonster(ctx,m,now,playerX=480){
+function drawMonster(ctx,m,now,playerX=480,at=null){
+  const sx=at?at.x:m.x, sy=at?at.y:m.y;
   const kind=monKind(m), sc=m.boss?1.55:1;
   const bob=Math.sin(now/280+m.x)*2.2;
   let hash=0; for(const ch of m.name) hash=(hash*31+ch.charCodeAt(0))%997;
   const col=MON_PALETTE[hash%MON_PALETTE.length];
-  shadow(ctx,m.x,m.y+4,24*sc);
+  shadow(ctx,sx,sy+4,24*sc);
   const lunge=m.atkAt&&now-m.atkAt<260?Math.sin((now-m.atkAt)/260*Math.PI)*14:0;
   const ldx=playerX>m.x?lunge:-lunge;
   const kb=now<m.flashUntil?6:0;
-  ctx.save(); ctx.translate(m.x+ldx+(playerX>m.x?-kb:kb),m.y+bob); ctx.scale(sc*(playerX<m.x?-1:1),sc);
+  ctx.save(); ctx.translate(sx+ldx+(playerX>m.x?-kb:kb),sy+bob); ctx.scale(sc*(playerX<m.x?-1:1),sc);
   ctx.lineWidth=1.6; ctx.strokeStyle="rgba(10,12,20,.6)";
   const body=(x,y,rx,ry,fill)=>{ const g=ctx.createLinearGradient(0,y-ry,0,y+ry);
     g.addColorStop(0,shade(fill,1.3)); g.addColorStop(1,shade(fill,0.62));
@@ -295,6 +423,7 @@ function drawMonster(ctx,m,now,playerX=480){
   if(now<m.stunUntil){ ctx.font="18px serif"; ctx.fillText("💫",0,-66); }
   ctx.restore();
 }
-return { drawMapLayer, drawHero, drawMonster, seededRand, shadow, shade, rr };
+return { drawMapLayer, drawIsoGround, isoScenery, drawIsoScenery, ISO_GROUND_OFF, Iso,
+    drawHero, drawMonster, seededRand, shadow, shade, rr };
 })();
 if (typeof module !== "undefined") module.exports = Art;

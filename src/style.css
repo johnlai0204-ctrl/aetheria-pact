@@ -238,3 +238,36 @@ body.immersive aside .card input,body.immersive aside .card select{font-size:16p
 #immersive-menu{position:relative}
 #immersive-menu.has-badge::after{content:"";position:absolute;top:4px;right:4px;width:11px;height:11px;
   border-radius:50%;background:#ef4444;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+
+/* ===== v2.0 暗黑金 UI（原創設計）＋等角視角 ===== */
+body{background:radial-gradient(120% 100% at 50% 0%,#1a1d2b 0%,#0d0f16 62%);color:#ece5d3}
+header{background:linear-gradient(180deg,#232030,#14121e);border-bottom:2px solid #c9a227;
+  box-shadow:0 2px 14px rgba(0,0,0,.6)}
+h1{color:#f3d98b;letter-spacing:1px;text-shadow:0 1px 3px #000}
+canvas#game{background:#0d0f16;border:2px solid #8a6d1f;border-radius:10px;
+  box-shadow:0 0 0 1px #2a2110,0 10px 34px rgba(0,0,0,.65)}
+.card{background:linear-gradient(165deg,#211d2e,#14121e);border:1px solid #6e5620;
+  box-shadow:inset 0 1px 0 rgba(255,217,112,.14),0 5px 16px rgba(0,0,0,.5)}
+.card h2{color:#f3d98b;border-bottom:1px solid rgba(201,162,39,.35);padding-bottom:5px}
+button,select{background:linear-gradient(180deg,#342d47,#211c30);border:1px solid #a07d24;color:#f3ecd8}
+button:hover{background:linear-gradient(180deg,#443a5e,#2a233d);border-color:#ffd970}
+button:disabled{opacity:.45}
+.bar-wrap{background:#17131f;border:1px solid #6e5620;border-radius:7px;
+  box-shadow:inset 0 2px 5px rgba(0,0,0,.7)}
+.bar-wrap.hp>div{background:linear-gradient(90deg,#7f1d1d,#dc2626 60%,#f87171)}
+.bar-wrap.mp>div{background:linear-gradient(90deg,#1e3a8a,#2563eb 60%,#38bdf8)}
+.bar-wrap.exp>div{background:linear-gradient(90deg,#854d0e,#eab308 60%,#fde68a)}
+.nameplate{background:rgba(16,13,24,.82);border:1px solid #c9a227;color:#ffd970;
+  box-shadow:0 3px 12px rgba(0,0,0,.55)}
+.skillbar button{background:linear-gradient(180deg,rgba(52,45,71,.94),rgba(28,23,42,.94));
+  border:1.5px solid #a07d24;border-radius:12px}
+.skillbar button.on{background:linear-gradient(180deg,#6b5410,#453607);border-color:#ffd970}
+#minimap{border:1.5px solid #a07d24;box-shadow:0 4px 14px rgba(0,0,0,.6)}
+#joy{background:rgba(20,16,30,.35);border:2px solid rgba(201,162,39,.65)}
+#joy-knob{background:radial-gradient(circle at 38% 34%,#ffe9a8,#c9a227)}
+.loginbar input,.card input,.card select{background:#100e18;border:1px solid #6e5620;color:#f3ecd8}
+#tabbar{background:rgba(16,13,24,.97)!important;border-top:1px solid #a07d24!important}
+body.immersive{background:radial-gradient(120% 140% at 50% 40%,#1c1a2c 0%,#0a0c12 72%)}
+body.immersive .skillbar button,body.immersive .fab,body.immersive #immersive-menu,
+body.immersive #immersive-fs{background:rgba(24,20,38,.72);border-color:rgba(201,162,39,.85)}
+body.immersive .bar-wrap{border-color:rgba(201,162,39,.6)}

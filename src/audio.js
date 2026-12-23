@@ -206,18 +206,20 @@ const Feel={
   telegraph(x,y,r=130,ms=420,color="#f87171"){
     this.telegraphs.push({x,y,r,t:Date.now(),ms,color}); },
   hurtFrom(angle){ this.hurtAt=Date.now(); this.hurtAngle=angle; },
-  drawTelegraphs(ctx,now){
+  drawTelegraphs(ctx,now,proj){ // proj: 世界座標→螢幕（等角投影），預警圈畫成等角橢圓
     this.telegraphs=this.telegraphs.filter(g=>now-g.t<g.ms+160);
     for(const g of this.telegraphs){
       const p=Math.min(1,(now-g.t)/g.ms);
+      const c=proj?proj(g.x,g.y):{x:g.x,y:g.y};
+      const rx=g.r*0.72, ry=g.r*0.36;
       ctx.save();
       ctx.globalAlpha=0.16+0.2*p; ctx.fillStyle=g.color;
-      ctx.beginPath(); ctx.arc(g.x,g.y,g.r*p,0,7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(c.x,c.y,rx*p,ry*p,0,0,7); ctx.fill();
       ctx.globalAlpha=0.85; ctx.strokeStyle=g.color; ctx.lineWidth=2.5;
-      ctx.setLineDash([8,6]); ctx.beginPath(); ctx.arc(g.x,g.y,g.r,0,7); ctx.stroke();
+      ctx.setLineDash([8,6]); ctx.beginPath(); ctx.ellipse(c.x,c.y,rx,ry,0,0,7); ctx.stroke();
       ctx.setLineDash([]);
       if(p>=1){ ctx.globalAlpha=Math.max(0,0.5-(now-g.t-g.ms)/320);
-        ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(g.x,g.y,g.r*0.7,0,7); ctx.fill(); }
+        ctx.fillStyle="#fff"; ctx.beginPath(); ctx.ellipse(c.x,c.y,rx*0.7,ry*0.7,0,0,7); ctx.fill(); }
       ctx.restore();
     }
   },
