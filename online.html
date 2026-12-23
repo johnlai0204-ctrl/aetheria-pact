@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v3.8 資料守護</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v3.9 星淵裂隙</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.8 資料守護（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.9 星淵裂隙（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -160,7 +160,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v3.8（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v3.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -201,7 +201,8 @@ const ZONES=[{id:"plain",name:"試煉平原",lv:"Lv1-10",rec:1,bg:"#2c4423"},
   {id:"swamp",name:"蛙沼澤",lv:"Lv8-20",rec:8,bg:"#1f3d33"},
   {id:"ruin",name:"古鎮廢墟",lv:"Lv18-32",rec:18,bg:"#3d3423"},
   {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f"},
-  {id:"cloud",name:"雲端花園",lv:"Lv45-60",rec:45,bg:"#f7e8f4"}];
+  {id:"cloud",name:"雲端花園",lv:"Lv45-60",rec:45,bg:"#f7e8f4"},
+  {id:"rift",name:"星淵裂隙",lv:"Lv60-75",rec:60,bg:"#1b1430"}];
 const TEMPER_LABEL={aggro:"⚠ 主動攻擊",passive:"🌿 被動",coward:"🐾 膽小"};
 const SLOTNAME={weapon:"武器",armor:"防具",accessory:"飾品"};
 const AFFIXNAME={atk:"攻擊",def:"防禦",crit:"暴擊率",hp:"生命"};
@@ -297,7 +298,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="3.8";
+const CLIENT_VERSION="3.9";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){

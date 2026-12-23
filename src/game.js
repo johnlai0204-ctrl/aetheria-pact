@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v3.8（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v3.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -43,6 +43,12 @@ const ZONES = [
     ["星砂鳥",52,3350,110,3150,"🐦","passive"],["彩虹鳥",54,3900,118,3500,"🦜","coward"],
     ["彩虹狐",55,4200,122,3850,"🦊","coward"],["花園蜂衛",56,4550,127,4200,"🐝","aggro",1],
     ["風車守衛",58,4900,132,4500,"🎡","aggro"]]},
+  {id:"rift",name:"星淵裂隙",lv:"Lv60-75",rec:60,bg:"#1b1430",mons:[
+    ["裂隙浮游體",60,5600,145,5200,"🪼","passive"],["星塵傀儡",62,6100,152,5800,"🗿","passive"],
+    ["虛空獵犬",63,6400,160,6300,"🐺","aggro",1],["裂光蝶",65,6800,164,6900,"🦋","coward"],
+    ["星淵祭司",67,7400,172,7700,"🧙","passive"],["碎星甲蟲",69,8100,180,8600,"🪲","aggro"],
+    ["暗物質史萊姆",70,8800,186,9400,"🟣","passive"],["裂隙騎士",72,9600,196,10500,"♞","aggro"],
+    ["星核巨像",74,10600,206,11800,"🤖","aggro"],["裂隙守望者",75,11800,218,13500,"👁️","aggro"]]},
 ];
 // 副本設定：沉沒神殿每日 3 次、星空溫泉鄉每日 2 次（分開計算），與多人版相同
 const DUNGEONS={
@@ -70,6 +76,9 @@ const MAINQUESTS = [
   {name:"盟約之路", desc:"等級達到 30 級，準備挑戰熔火礦坑", need:30, type:"level", reward:{gold:8000,diamond:10}},
   {name:"雲端花園之門", desc:"等級達到 45 級，前往雲端花園", need:45, type:"level", reward:{gold:15000,diamond:15}},
   {name:"花園巡禮", desc:"在雲端花園擊敗怪物 30 隻", need:30, type:"cloudKills", reward:{gold:20000,diamond:20,seal:10}},
+  {name:"星淵之門", desc:"等級達到 60 級，前往星淵裂隙", need:60, type:"level", reward:{gold:30000,diamond:25}},
+  {name:"裂隙巡獵", desc:"在星淵裂隙擊敗怪物 30 隻", need:30, type:"riftKills", reward:{gold:40000,diamond:30,seal:15}},
+  {name:"星淵碎片", desc:"累計收集裂隙碎片 20 個", need:20, type:"riftShards", reward:{gold:50000,diamond:40,seal:20}},
   {name:"星空溫泉鄉", desc:"通關副本「星空溫泉鄉」1 次（建議 45 級＋組隊）", need:1, type:"onsenClears", reward:{gold:25000,diamond:25,seal:15}},
 ];
 const $ = id => document.getElementById(id);
@@ -505,7 +514,7 @@ function fresh(cls="knight"){
     guild:null, party:[], castleOwner:"夜幕盟約", siegeWins:0, taxClaimedAt:0,
     cards:{}, guardians:{}, guardianEquipped:null, achievements:[],
     dungeonDate:"", dungeonCount:0, worldBossAt:0, worldBossKills:0,
-    cloudKills:0, onsenClears:0, onsenDate:"", onsenCount:0,
+    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, onsenClears:0, onsenDate:"", onsenCount:0,
     marketHistory:[], dailyDate:"", dailyKills:0, dailyCommissions:0, dailyClaimed:[],
     signinDate:"", signinStreak:0,
     weeklyKey:"", weeklyKills:0, weeklyDungeon:0, weeklyCommissions:0, weeklyEnhance:0,
@@ -740,6 +749,10 @@ function kill(m){
     log("🏰 守護塔摧毀！盟約冠冕掉落，快去拾取！"); return; }
   S.kills++; S.questKills++; S.codex[m.name]=(S.codex[m.name]||0)+1;
   if(!dungeonRun&&!siege&&S.zone===4) S.cloudKills=(S.cloudKills||0)+1;
+  if(!dungeonRun&&!siege&&S.zone===5){ S.riftKills=(S.riftKills||0)+1;
+    if(m.boss||Math.random()<0.35){ const n=m.boss?5:1;
+      S.riftShards=(S.riftShards||0)+n; S.riftShardsTotal=(S.riftShardsTotal||0)+n;
+      log(`🔮 裂隙碎片 x${n}（持有 ${S.riftShards}）`); } }
   ensureDaily(); ensureWeekly(); if(!m.siege){ S.dailyKills++; S.weeklyKills++; grantPassExp(1); addEventProgress("kill"); }
   if(!m.siege && Math.random()<0.18){ const base=m.name.replace("★","").replace(/王$/,"");
     S.cards[base]=(S.cards[base]||0)+1;
@@ -834,6 +847,8 @@ function mainQuestProgress(q){
   if(q.type==="level") return S.level;
   if(q.type==="codex") return Object.values(S.codex).filter(v=>v>=3).length;
   if(q.type==="cloudKills") return S.cloudKills||0;
+  if(q.type==="riftKills") return S.riftKills||0;
+  if(q.type==="riftShards") return S.riftShardsTotal||0;
   if(q.type==="onsenClears") return S.onsenClears||0;
   return 0;
 }
@@ -2555,5 +2570,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v3.8（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v3.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

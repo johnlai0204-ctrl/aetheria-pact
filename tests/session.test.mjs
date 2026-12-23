@@ -25,7 +25,7 @@ async function api(p, body, token, admin){
 }
 
 test("v3.4 signed session: verify, tamper, expiry", async () => {
-  assert.equal(VERSION, "3.8");
+  assert.equal(VERSION, "3.9");
   await api("/api/register", { username:"sessalice", password:"secret1" });
   const { data } = await api("/api/login", { username:"sessalice", password:"secret1" });
   assert.match(data.token, /^v1\./, "login returns signed token");
@@ -43,7 +43,7 @@ test("v3.4 signed session: verify, tamper, expiry", async () => {
   await api("/api/character", { name:"sessalice", cls:"knight" }, data.token);
   const me = await api("/api/me", null, data.token);
   assert.equal(me.status, 200);
-  assert.equal(me.data.version, "3.8");
+  assert.equal(me.data.version, "3.9");
 });
 
 test("GM kick and ban revoke sessions (epoch)", async () => {
@@ -92,7 +92,7 @@ test("manifest relative paths + Pages workflow test gate, frontend only", () => 
   assert.match(index, /location\.replace\("online\.html"/);
   assert.match(index, /href="single\.html"/);
   const single = fs.readFileSync(new URL("../single.html", import.meta.url), "utf8");
-  assert.match(single, /單機測試版 v3\.8/);
+  assert.match(single, /單機測試版 v3\.9/);
   assert.match(wf, /npm run build/); // dist 含 single.html
   const render = fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8");
   assert.match(render, /SESSION_SECRET/);
@@ -104,10 +104,10 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
   assert.equal(anon.status, 401, "anonymous reports rejected");
   const login = await api("/api/login", { username:"sessalice", password:"secret1" });
   const r1 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"3.8", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"3.9", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r1.status, 200); assert.equal(r1.data.deduped, false);
   const r2 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"3.8", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"3.9", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r2.data.deduped, true, "same message within 60s deduped");
   const ov = await api("/api/admin/overview", null, null, true);
   assert.ok(ov.data.clientErrors24h >= 1);
@@ -121,7 +121,7 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
 test("v3.5 frontend: version banner, reconnect overlay, adaptive quality", () => {
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
-  assert.match(online, /const CLIENT_VERSION="3\.8"/);
+  assert.match(online, /const CLIENT_VERSION="3\.9"/);
   assert.match(online, /function checkVersion\(serverVersion\)/);
   assert.match(online, /id="version-banner"/);
   assert.match(online, /reportClientError\("draw"/);
@@ -250,4 +250,21 @@ test("v3.8 backup status, download records time, restore round-trip", async () =
   const admin = fs.readFileSync(new URL("../admin.html", import.meta.url), "utf8");
   assert.match(admin, /backup-status/);
   assert.match(admin, /btn-restore/);
+});
+
+test("v3.9 rift zone: monsters, quests, titles", async () => {
+  const { ZONES, MAINQUESTS, TITLES } = await import("../server/server.mjs");
+  const rift = ZONES[5];
+  assert.equal(rift.id, "rift");
+  assert.equal(rift.rec, 60);
+  assert.equal(rift.mons.length, 10);
+  assert.equal(rift.mons[9][0], "裂隙守望者");
+  assert.ok(rift.mons[0][2] > ZONES[4].mons.at(-1)[2], "rift mons stronger than cloud");
+  assert.ok(MAINQUESTS.some(q => q.type === "riftKills"));
+  assert.ok(MAINQUESTS.some(q => q.type === "riftShards"));
+  assert.ok(TITLES.some(t => t.id === "riftwalker"));
+  const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
+  assert.match(online, /星淵裂隙/);
+  const game = fs.readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
+  assert.match(game, /星淵裂隙/);
 });

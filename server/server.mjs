@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v3.8（資料備份＋DB 期限防護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v3.9（星淵裂隙 Lv60-75；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -15,7 +15,7 @@ export { Weather };
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "3.8";
+export const VERSION = "3.9";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -59,6 +59,12 @@ export const ZONES = [
     ["星砂鳥",52,3350,110,3150,"🐦","passive"],["彩虹鳥",54,3900,118,3500,"🦜","coward"],
     ["彩虹狐",55,4200,122,3850,"🦊","coward"],["花園蜂衛",56,4550,127,4200,"🐝","aggro",1],
     ["風車守衛",58,4900,132,4500,"🎡","aggro"]]},
+  {id:"rift",name:"星淵裂隙",lv:"Lv60-75",rec:60,bg:"#1b1430",mons:[
+    ["裂隙浮游體",60,5600,145,5200,"🪼","passive"],["星塵傀儡",62,6100,152,5800,"🗿","passive"],
+    ["虛空獵犬",63,6400,160,6300,"🐺","aggro",1],["裂光蝶",65,6800,164,6900,"🦋","coward"],
+    ["星淵祭司",67,7400,172,7700,"🧙","passive"],["碎星甲蟲",69,8100,180,8600,"🪲","aggro"],
+    ["暗物質史萊姆",70,8800,186,9400,"🟣","passive"],["裂隙騎士",72,9600,196,10500,"♞","aggro"],
+    ["星核巨像",74,10600,206,11800,"🤖","aggro"],["裂隙守望者",75,11800,218,13500,"👁️","aggro"]]},
 ];
 // ---------- 大世界（v2.6）：野外 2140x1340（約舊 960x600 的 5 倍面積）----------
 // 分區：南村莊安全區 / 中西部練功區 / 東部菁英區 / 北部 BOSS 區；副本/攻城維持 960x600。
@@ -264,6 +270,9 @@ export const MAINQUESTS = [
   {name:"雲端花園之門",desc:"等級達到 45 級，前往雲端花園",need:45,type:"level",reward:{gold:15000,diamond:15}},
   {name:"花園巡禮",desc:"在雲端花園擊敗怪物 30 隻",need:30,type:"cloudKills",reward:{gold:20000,diamond:20,seal:10}},
   {name:"星空溫泉鄉",desc:"通關副本「星空溫泉鄉」1 次（建議 45 級＋組隊）",need:1,type:"onsenClears",reward:{gold:25000,diamond:25,seal:15}},
+  {name:"星淵之門",desc:"等級達到 60 級，前往星淵裂隙",need:60,type:"level",reward:{gold:30000,diamond:25}},
+  {name:"裂隙巡獵",desc:"在星淵裂隙擊敗怪物 30 隻",need:30,type:"riftKills",reward:{gold:40000,diamond:30,seal:15}},
+  {name:"星淵碎片",desc:"累計收集裂隙碎片 20 個",need:20,type:"riftShards",reward:{gold:50000,diamond:40,seal:20}},
 ];
 const DAILY = [
   {id:"dk30",name:"狩獵 30 隻怪物",need:30,key:"dailyKills",reward:{gold:600}},
@@ -299,6 +308,8 @@ const ACHIEVEMENTS = [
   {id:"card6",name:"收藏家",test:c=>Object.keys(c.cards).length>=6,reward:{seal:8}},
   {id:"wb1",name:"屠龍者",test:c=>c.worldBossKills>=1,reward:{diamond:15}},
   {id:"cloud50",name:"雲端漫步者",test:c=>(c.cloudKills||0)>=50,reward:{diamond:10,seal:8}},
+  {id:"rift50",name:"裂隙行者",test:c=>(c.riftKills||0)>=50,reward:{diamond:20,seal:15}},
+  {id:"lv60",name:"畢業生",test:c=>c.level>=60,reward:{diamond:15}},
   {id:"onsen3",name:"溫泉達人",test:c=>(c.onsenClears||0)>=3,reward:{diamond:15,seal:10}},
   {id:"arena10",name:"競技新星",test:c=>(c.pvp?.wins||0)>=10,reward:{diamond:10,seal:8}},
   {id:"arenaGold",name:"黃金鬥士",test:c=>(c.pvp?.rating||0)>=1400,reward:{diamond:20,seal:15}}];
@@ -323,6 +334,8 @@ export const TITLES = [
   {id:"craft1",name:"鍛造師",desc:"合成裝備成功 1 次",test:c=>(c.crafts||0)>=1},
   {id:"craft10",name:"宗師鍛造師",desc:"合成裝備成功 10 次",test:c=>(c.crafts||0)>=10},
   {id:"lv45",name:"雲端旅人",desc:"等級 45",test:c=>c.level>=45},
+  {id:"riftwalker",name:"裂隙行者",desc:"在星淵裂隙擊敗怪物 30 隻",test:c=>(c.riftKills||0)>=30},
+  {id:"lv75",name:"星淵征服者",desc:"等級 75",test:c=>c.level>=75},
   {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:(c,st)=>!!(c.guildId&&st&&st.castle&&st.castle.ownerGuildId===c.guildId)},
   {id:"newyear2027",name:"跨年星火使者",desc:"蒼穹跨年祭限定兌換",event:true,
     test:c=>(c.event?.exchanged||[]).includes("title")},
@@ -684,7 +697,7 @@ function migrateChar(ch){
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
     passPremium:false, passPremiumClaimed:[],
     mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
-    cloudKills:0, onsenClears:0, onsenDate:"", onsenCount:0,
+    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, onsenClears:0, onsenDate:"", onsenCount:0,
     palettes:["default"], crafts:0, dailyLife:0, lifeInv:[], foodBuff:null,
     life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
     home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
@@ -886,15 +899,15 @@ function rollAffix(rar){
   const base = rar[4];
   return { type, val: type==="crit" ? Math.max(1,Math.round(base/3)) : type==="hp" ? base*8 : base };
 }
-function makeItem(level, forceRar, forceSlot, rarBoost=0){
+function makeItem(level, forceRar, forceSlot, rarBoost=0, prefix=""){
   let rar = forceRar || RARITIES[0];
   if (!forceRar){ let r = Math.random();
     if (rarBoost) r = 1 - Math.pow(1-r, 1+rarBoost); // 高階地圖掉落品質提升
     for (const x of RARITIES){ if (r < x[2]){ rar = x; break; } r -= x[2]; } }
   const pool = forceSlot ? GEAR.filter(x=>x[1]===forceSlot) : GEAR;
   const g = pool[Math.floor(Math.random()*pool.length)];
-  return { id:uid(), name:g[0], slot:g[1], icon:g[2], rar:rar[0], rarName:rar[1],
-    affix:rollAffix(rar), price:Math.floor((20+level*8)*rar[3]), weight:rar[0]==="white"?2:3 };
+  return { id:uid(), name:prefix+g[0], slot:g[1], icon:g[2], rar:rar[0], rarName:rar[1],
+    affix:rollAffix(rar), price:Math.floor((20+level*8)*rar[3]*(prefix?1.5:1)), weight:rar[0]==="white"?2:3 };
 }
 const affixSum = (ch,type) => Object.values(ch.equipped).filter(Boolean)
   .reduce((a,it) => a + (it.affix && it.affix.type===type ? it.affix.val : 0), 0);
@@ -1784,6 +1797,11 @@ function killMonster(client, m){
   }
   ch.kills++; ch.questKills++; ch.codex[m.name] = (ch.codex[m.name]||0)+1;
   if (scope === "zone:4") ch.cloudKills = (ch.cloudKills||0)+1;
+  let shardText = "";
+  if (scope === "zone:5"){ ch.riftKills = (ch.riftKills||0)+1;
+    if (m.boss || Math.random() < 0.35){ const n = m.boss ? 5 : 1;
+      ch.riftShards = (ch.riftShards||0)+n; ch.riftShardsTotal = (ch.riftShardsTotal||0)+n;
+      shardText = `，裂隙碎片 x${n}（持有 ${ch.riftShards}）`; } }
   ensureDaily(ch); ensureWeekly(ch); if (!m.siege){ ch.dailyKills++; ch.weeklyKills++; grantPassExp(ch,1); addEventProgress(ch,"kill",1,client); }
   let extra = "";
   if (!m.siege && Math.random() < 0.18){
@@ -1819,7 +1837,10 @@ function killMonster(client, m){
       broadcast({ type:"event", kind:"guild", text:`🩸 血盟【${g.name}】升級！Lv.${g.level}` }); } }
   let lootText = "", lootRar = null;
   if (Math.random() < (m.boss ? 1 : 0.45)){
-    const item = makeItem(ch.level, null, null, scope==="zone:4" ? 0.35 : 0);
+    const inRift = scope === "zone:5";
+    const item = makeItem(ch.level,
+      inRift && m.boss ? RARITIES[Math.random()<0.3?4:3] : null, null,
+      inRift ? 0.6 : scope==="zone:4" ? 0.35 : 0, inRift ? "星淵" : "");
     ch.inv.push(item); lootRar = item.rar;
     lootText = `，掉落【${item.rarName}】${item.icon}${item.name}`;
   }
@@ -1827,7 +1848,7 @@ function killMonster(client, m){
   let eggText = "";
   if (!m.siege && Math.random() < (m.boss ? 0.10 : 0.02)){
     ch.petEggs = (ch.petEggs||0)+1; eggText = "，掉落🥚寵物蛋！（寵物面板孵化）"; }
-  eventTo(client,"kill",`⚔️ 擊敗 ${m.name}，+${m.exp} 經驗、+${gold} 金${lootText}${extra}${eggText}`,
+  eventTo(client,"kill",`⚔️ 擊敗 ${m.name}，+${m.exp} 經驗、+${gold} 金${lootText}${extra}${eggText}${shardText}`,
     { x:Math.round(m.x), y:Math.round(m.y), lootRar });
   // 副本進層 / 通關（組隊實例：在場隊員各得一份獎勵，rewarded 防重領）
   if (scope === "dungeon"){
@@ -2302,6 +2323,8 @@ function mainQuestProgress(ch, q){
   if (q.type==="codex") return Object.values(ch.codex).filter(v=>v>=3).length;
   if (q.type==="cloudKills") return ch.cloudKills||0;
   if (q.type==="onsenClears") return ch.onsenClears||0;
+  if (q.type==="riftKills") return ch.riftKills||0;
+  if (q.type==="riftShards") return ch.riftShardsTotal||0;
   return 0;
 }
 
