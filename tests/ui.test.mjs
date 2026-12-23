@@ -1,4 +1,4 @@
-// v2.8 操作選單介面優化回歸測試
+// v2.9 節慶活動＋v2.8 操作選單介面優化回歸測試
 // 選單分組/快捷列/紅點、HUD（目標窗/buff/藥水/冷卻）、大地圖、
 // 設定存取、新手引導、三版面（桌面/手機/沉浸）隔離不遮擋。
 import test from "node:test";
@@ -12,9 +12,9 @@ const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const game = readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/server.mjs", import.meta.url), "utf8");
 
-test("v2.8 version everywhere and ui.js loaded before game logic", () => {
-  assert.match(server, /export const VERSION = "2\.8"/);
-  assert.match(index, /v2\.8/); assert.match(online, /v2\.8/);
+test("v2.9 version everywhere and ui.js loaded before game logic", () => {
+  assert.match(server, /export const VERSION = "2\.9"/);
+  assert.match(index, /v2\.9/); assert.match(online, /v2\.9/);
   assert.ok(index.indexOf("src/ui.js") < index.indexOf("src/game.js"));
   assert.ok(online.indexOf("src/ui.js") < online.indexOf("const $="));
   assert.match(server, /"\/src\/ui\.js":"src\/ui\.js"/); // 伺服器託管 ui.js
@@ -27,7 +27,8 @@ test("menu IA: grouped tabs, group heads, quickbar shortcuts", () => {
     assert.ok(ui.includes(head), head);
   // 快捷列一鍵直達：背包/任務/地圖/家園/寵物/設定
   for (const k of ['data-ui-tab="bag"', 'data-ui-tab="quest"', 'id="quick-map"',
-                   'data-ui-card="home"', 'data-ui-card="pet"', 'data-ui-card="settings-card"'])
+                   'data-ui-card="home"', 'data-ui-card="pet"', 'data-ui-card="settings-card"',
+                   'data-ui-card="event"'])
     assert.ok(ui.includes(k), k);
   assert.match(ui, /id = "side-tabs"/);
   assert.match(ui, /function goTab\(tab, cardId\)/);

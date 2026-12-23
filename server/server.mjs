@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v2.8（選單介面優化；怪物生態 AI；大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v2.9（節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "2.8";
+export const VERSION = "2.9";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -318,7 +318,9 @@ export const TITLES = [
   {id:"craft1",name:"鍛造師",desc:"合成裝備成功 1 次",test:c=>(c.crafts||0)>=1},
   {id:"craft10",name:"宗師鍛造師",desc:"合成裝備成功 10 次",test:c=>(c.crafts||0)>=10},
   {id:"lv45",name:"雲端旅人",desc:"等級 45",test:c=>c.level>=45},
-  {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:(c,st)=>!!(c.guildId&&st&&st.castle&&st.castle.ownerGuildId===c.guildId)}];
+  {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:(c,st)=>!!(c.guildId&&st&&st.castle&&st.castle.ownerGuildId===c.guildId)},
+  {id:"newyear2027",name:"跨年星火使者",desc:"蒼穹跨年祭限定兌換",event:true,
+    test:c=>(c.event?.exchanged||[]).includes("title")}];
 // 外觀色票：披風/盔甲主色，金幣購買永久解鎖
 export const PALETTES = [
   {id:"default",name:"職業原色",color:null,cost:0},
@@ -326,7 +328,8 @@ export const PALETTES = [
   {id:"azure",name:"蒼藍",color:"#2563eb",cost:2000},
   {id:"emerald",name:"翡翠",color:"#059669",cost:3000},
   {id:"violet",name:"紫晶",color:"#7c3aed",cost:5000},
-  {id:"golden",name:"鎏金",color:"#d97706",cost:10000}];
+  {id:"golden",name:"鎏金",color:"#d97706",cost:10000},
+  {id:"starlight",name:"跨年星火",color:"#f59e0b",cost:0,event:true}];
 // 副本設定：沉沒神殿每日 3 次、星空溫泉鄉每日 2 次（分開計算）；組隊實例機制共用
 export const DUNGEONS = {
   temple:{id:"temple",name:"沉沒神殿",icon:"🛕",rec:15,daily:3,countKey:"dungeonCount",dateKey:"dungeonDate",
@@ -413,6 +416,7 @@ export const FURNITURE = [
   {id:"fountain",name:"庭院噴泉",icon:"⛲",price:6500,comfort:26},
   {id:"hottub",name:"露天溫泉桶",icon:"♨️",price:8000,comfort:30},
   {id:"treehouse",name:"樹屋平台",icon:"🌳",price:12000,comfort:40},
+  {id:"newyear-arch",name:"跨年燈籠拱門",icon:"🏮",price:0,comfort:18,event:true},
 ];
 export const HOME_LEVELS = [0,15,40,80,140,220]; // 舒適度門檻 -> 家園 Lv.1-6
 export const homeLevelOf = comfort => HOME_LEVELS.filter(t=>comfort>=t).length;
@@ -445,6 +449,36 @@ export function petBonusPct(speciesId, lv){
   if (sp.bonus==="crit") return +(1.5 + t*2).toFixed(1);
   return +(3 + t*2).toFixed(1);
 }
+
+// ---------- 節慶活動系統（v2.9）：伺服器權威，台灣時間排程 ----------
+// 經濟平衡：活動 5 天，活躍玩家每日任務 90＋登入 20，累計任務 360、跨年禮包 50，
+// 理論上限約 960 星火幣；稱號 300＋色票 350＝650 活躍可換，家具 600 努力可換，
+// 鑽石/印章禮包刻意小額，不破壞既有經濟。結束後兌換寬限 7 天。
+export const EVENT_DEF = {
+  id:"newyear2027", name:"蒼穹跨年祭", icon:"🎆", currency:"星火幣", currencyIcon:"✨",
+  startAt:Date.UTC(2026,11,29,16,0,0), endAt:Date.UTC(2027,0,3,15,59,59),
+  graceDays:7, newYearAt:Date.UTC(2026,11,31,16,0,0),
+  loginReward:{coins:20,gold:1000}, newYearGift:{coins:50,diamond:10},
+};
+export const EVENT_TASKS = [
+  {id:"d-kill30",scope:"daily",kind:"kill",name:"每日狩獵 30 隻怪物",need:30,coins:30},
+  {id:"d-life5",scope:"daily",kind:"life",name:"每日生活操作 5 次（釣魚/採集/烹飪）",need:5,coins:20},
+  {id:"d-visit1",scope:"daily",kind:"visit",name:"每日拜訪其他玩家家園 1 次",need:1,coins:15},
+  {id:"d-dungeon1",scope:"daily",kind:"dungeon",name:"每日副本通關 1 次",need:1,coins:25},
+  {id:"t-kill300",scope:"total",kind:"kill",name:"活動期間累計狩獵 300 隻",need:300,coins:120},
+  {id:"t-life30",scope:"total",kind:"life",name:"活動期間生活操作 30 次",need:30,coins:80},
+  {id:"t-dungeon5",scope:"total",kind:"dungeon",name:"活動期間副本通關 5 次",need:5,coins:100},
+  {id:"t-visit5",scope:"total",kind:"visit",name:"活動期間拜訪家園 5 次",need:5,coins:60},
+];
+export const EVENT_SHOP = [
+  {id:"title",name:"限定稱號【跨年星火使者】",icon:"🏷️",cost:300,unique:true,desc:"永久稱號"},
+  {id:"palette",name:"限定色票【跨年星火】",icon:"🎨",cost:350,unique:true,desc:"披風/盔甲星火橘金色"},
+  {id:"furniture",name:"限定家具【跨年燈籠拱門】",icon:"🏮",cost:600,unique:true,desc:"舒適度 +18"},
+  {id:"egg",name:"寵物蛋 x1",icon:"🥚",cost:250,desc:"可重複兌換"},
+  {id:"diamond",name:"鑽石禮包 x10",icon:"💎",cost:200,desc:"可重複兌換"},
+  {id:"seal",name:"印章禮包 x10",icon:"🔖",cost:150,desc:"可重複兌換"},
+  {id:"firework",name:"星火煙火 x3",icon:"🎆",cost:60,desc:"施放後全地圖玩家可見"},
+];
 export const expNeed = lv => Math.floor(60 * Math.pow(lv, 1.9));
 const uid = () => crypto.randomUUID().slice(0, 8);
 const todayStr = () => new Date().toDateString();
@@ -453,7 +487,9 @@ const todayStr = () => new Date().toDateString();
 const storage = createStorage({ dataFile: DATA_FILE });
 let state = { accounts:{}, characters:{}, market:[], marketHistory:[], guilds:{}, ledger:[], audit:[],
   castle:{ ownerGuildId:null, ownerName:"夜幕盟約", lastSiegeAt:0, lastSiegeWinner:"" }, worldBossNextAt:0, worldBossWarnedFor:0,
-  econSnapshots:[] };
+  econSnapshots:[],
+  event:{ id:EVENT_DEF.id, enabled:true, startAt:EVENT_DEF.startAt, endAt:EVENT_DEF.endAt,
+    phaseSeen:"", countdownFired:[], newYearGiftFired:false } };
 {
   // PostgreSQL 連不上時重試幾次（Render 冷啟動 DB 可能慢一點），仍失敗就退出讓平台重啟，
   // 絕不默默用空世界開服、之後又把空狀態寫回 DB 蓋掉真存檔。
@@ -478,7 +514,18 @@ state.castle.lastSiegeAt ??= 0; state.castle.lastSiegeWinner ??= "";
 state.worldBossNextAt ??= 0; state.worldBossWarnedFor ??= 0;
 state.audit = Array.isArray(state.audit) ? state.audit : [];
 state.econSnapshots = Array.isArray(state.econSnapshots) ? state.econSnapshots : [];
+
 state.ledger = Array.isArray(state.ledger) ? state.ledger : [];
+state.event = state.event && typeof state.event === "object" ? state.event : {};
+state.event.id = EVENT_DEF.id;
+state.event.enabled = state.event.enabled !== false;
+state.event.startAt = Number.isFinite(+state.event.startAt) ? +state.event.startAt : EVENT_DEF.startAt;
+state.event.endAt = Number.isFinite(+state.event.endAt) && +state.event.endAt > state.event.startAt
+  ? +state.event.endAt : EVENT_DEF.endAt;
+if (typeof state.event.phaseSeen !== "string") state.event.phaseSeen = "";
+state.event.countdownFired = Array.isArray(state.event.countdownFired)
+  ? state.event.countdownFired.filter(x=>Number.isFinite(+x)).map(Number) : [];
+state.event.newYearGiftFired = !!state.event.newYearGiftFired;
 // 帳號 migration：封號/最後登入欄位自動補齊（舊帳號 lastLoginAt=0，下次登入起記錄）
 for (const acc of Object.values(state.accounts)){
   if (!acc || typeof acc !== "object") continue;
@@ -558,7 +605,9 @@ function migrateChar(ch){
     life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
     home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
     seeds:{}, homeBuff:null, pets:[], petActive:null, petEggs:0,
-    homeLikesGiven:{date:"",names:[]}, homeMsgsGiven:{date:"",count:0}, worldVer:2 }; // passPremium 預留付費軌欄位（未開放付費）
+    homeLikesGiven:{date:"",names:[]}, homeMsgsGiven:{date:"",count:0}, worldVer:2,
+    event:{coins:0,totalEarned:0,progress:{},claimed:[],dailyDate:"",dailyProgress:{},
+      dailyClaimed:[],loginDate:"",exchanged:[],fireworks:0,fireworkCdAt:0} }; // passPremium 預留付費軌欄位（未開放付費）
   for (const [k,v] of Object.entries(defs)) if (ch[k] === undefined) ch[k] = v;
   ch.zone = Math.max(0, Math.min(ZONES.length-1, ch.zone|0));
   ch.inv = (Array.isArray(ch.inv) ? ch.inv : []).map(i => migrateItem(i, ch.level)).filter(Boolean);
@@ -629,6 +678,27 @@ function migrateChar(ch){
   if (legacyWorld){ ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y; ch.worldVer = 2; }
   else { ch.x = Math.max(24,Math.min(WORLD.W-24,+ch.x||WORLD.SAFE.x));
          ch.y = Math.max(24,Math.min(WORLD.H-24,+ch.y||WORLD.SAFE.y)); }
+
+  ch.event = ch.event && typeof ch.event === "object" ? ch.event : {};
+  ch.event.coins = Math.max(0, ch.event.coins|0);
+  ch.event.totalEarned = Math.max(0, ch.event.totalEarned|0);
+  ch.event.progress = ch.event.progress && typeof ch.event.progress === "object" ? ch.event.progress : {};
+  ch.event.dailyProgress = ch.event.dailyProgress && typeof ch.event.dailyProgress === "object"
+    ? ch.event.dailyProgress : {};
+  for (const t of EVENT_TASKS){
+    const bag = t.scope === "daily" ? ch.event.dailyProgress : ch.event.progress;
+    bag[t.id] = Math.max(0, Math.min(t.need, bag[t.id]|0));
+  }
+  ch.event.claimed = (Array.isArray(ch.event.claimed) ? ch.event.claimed : [])
+    .filter(id=>EVENT_TASKS.some(t=>t.scope==="total"&&t.id===id));
+  ch.event.dailyClaimed = (Array.isArray(ch.event.dailyClaimed) ? ch.event.dailyClaimed : [])
+    .filter(id=>EVENT_TASKS.some(t=>t.scope==="daily"&&t.id===id));
+  if (typeof ch.event.dailyDate !== "string") ch.event.dailyDate = "";
+  if (typeof ch.event.loginDate !== "string") ch.event.loginDate = "";
+  ch.event.exchanged = (Array.isArray(ch.event.exchanged) ? ch.event.exchanged : [])
+    .filter(id=>EVENT_SHOP.some(x=>x.id===id&&x.unique));
+  ch.event.fireworks = Math.max(0, ch.event.fireworks|0);
+  ch.event.fireworkCdAt = Math.max(0, +ch.event.fireworkCdAt || 0);
   ch.skillCd = Array.isArray(ch.skillCd) && ch.skillCd.length === 4 ? ch.skillCd : [0,0,0,0];
   ch.buffUntil ??= 0; ch.buffKind ??= "";
   delete ch.s1Cd; delete ch.s2Cd;
@@ -733,8 +803,116 @@ function grantReward(ch, r){
   if (r.gold){ ch.gold += r.gold; ledger(ch.id,"gold",r.gold,"reward"); }
   if (r.diamond){ ch.diamond += r.diamond; ledger(ch.id,"diamond",r.diamond,"reward"); }
   if (r.seal){ ch.seal += r.seal; ledger(ch.id,"seal",r.seal,"reward"); }
+
   if (r.potions) ch.potions += r.potions;
 }
+// ---------- 節慶活動執行期（可注入時鐘，供跨年倒數測試）----------
+let eventClockOverride = null;
+export const eventNow = () => eventClockOverride ?? Date.now();
+export function eventPhase(now = eventNow()){
+  const ev = state.event;
+  if (!ev.enabled) return "disabled";
+  if (now < ev.startAt) return "scheduled";
+  if (now <= ev.endAt) return "active";
+  if (now <= ev.endAt + EVENT_DEF.graceDays*86400000) return "grace";
+  return "ended";
+}
+export const eventActive = (now = eventNow()) => eventPhase(now) === "active";
+function ensureEventDaily(ch, now = eventNow()){
+  const d = taipeiDateStr(now);
+  if (ch.event.dailyDate !== d){
+    ch.event.dailyDate = d; ch.event.dailyProgress = {}; ch.event.dailyClaimed = [];
+    for (const t of EVENT_TASKS) if (t.scope === "daily") ch.event.dailyProgress[t.id] = 0;
+  }
+}
+function grantEventCoins(ch, n, reason){
+  if (!(n > 0)) return;
+  ch.event.coins += n; ch.event.totalEarned += n;
+  ledger(ch.id, "spark", n, "event:"+reason);
+}
+function addEventProgress(ch, kind, n = 1, client = null){
+  if (!ch || !eventActive()) return;
+  migrateChar(ch); ensureEventDaily(ch);
+  for (const t of EVENT_TASKS){
+    if (t.kind !== kind) continue;
+    const bag = t.scope === "daily" ? ch.event.dailyProgress : ch.event.progress;
+    const claimed = t.scope === "daily" ? ch.event.dailyClaimed : ch.event.claimed;
+    const before = bag[t.id] || 0;
+    bag[t.id] = Math.min(t.need, before + n);
+    if (before < t.need && bag[t.id] >= t.need && !claimed.includes(t.id))
+      eventTo(client, "event", `🎆 活動任務完成：${t.name}（可領 ${t.coins} 星火幣）`);
+  }
+}
+function eventTaskRows(ch, now = eventNow()){
+  ensureEventDaily(ch, now);
+  return EVENT_TASKS.map(t => {
+    const progress = (t.scope === "daily" ? ch.event.dailyProgress : ch.event.progress)[t.id] || 0;
+    const claimed = (t.scope === "daily" ? ch.event.dailyClaimed : ch.event.claimed).includes(t.id);
+    return { ...t, progress, claimed, ready:eventActive(now) && progress >= t.need && !claimed };
+  });
+}
+function eventPayload(ch, now = eventNow()){
+  migrateChar(ch);
+  const phase = eventPhase(now), tasks = eventTaskRows(ch, now);
+  const loginReady = phase === "active" && ch.event.loginDate !== taipeiDateStr(now);
+  return { id:EVENT_DEF.id, name:EVENT_DEF.name, icon:EVENT_DEF.icon,
+    currency:EVENT_DEF.currency, currencyIcon:EVENT_DEF.currencyIcon,
+    enabled:state.event.enabled, phase, active:phase === "active",
+    startAt:state.event.startAt, endAt:state.event.endAt,
+    graceUntil:state.event.endAt + EVENT_DEF.graceDays*86400000,
+    newYearAt:EVENT_DEF.newYearAt, serverNow:now,
+    coins:ch.event.coins, totalEarned:ch.event.totalEarned, fireworks:ch.event.fireworks,
+    loginReady, loginReward:EVENT_DEF.loginReward,
+    readyCount:tasks.filter(t=>t.ready).length + (loginReady ? 1 : 0), tasks,
+    shop:EVENT_SHOP.map(item => ({ ...item,
+      owned:!!item.unique && ch.event.exchanged.includes(item.id),
+      affordable:ch.event.coins >= item.cost })) };
+}
+function eventSummary(now = eventNow()){
+  const phase = eventPhase(now);
+  return { id:EVENT_DEF.id, name:EVENT_DEF.name, phase, active:phase === "active",
+    startAt:state.event.startAt, endAt:state.event.endAt, serverNow:now };
+}
+export function eventTick(now = eventNow()){
+  const ev = state.event, phase = eventPhase(now);
+  if (ev.phaseSeen !== phase){
+    const prev = ev.phaseSeen; ev.phaseSeen = phase;
+    if (phase === "active" && prev)
+      broadcast({ type:"event", kind:"festival",
+        text:`🎆【${EVENT_DEF.name}】活動開始！完成活動任務收集星火幣，兌換限定稱號/色票/家具` });
+    if ((phase === "grace" || phase === "ended") && prev === "active")
+      broadcast({ type:"event", kind:"festival",
+        text:`🎆【${EVENT_DEF.name}】活動任務已結束，星火幣兌換寬限 ${EVENT_DEF.graceDays} 天` });
+    save();
+  }
+  if (!ev.enabled) return;
+  const leftMs = EVENT_DEF.newYearAt - now;
+  if (phase === "active" && leftMs > 0 && leftMs <= 60000){
+    const sec = Math.ceil(leftMs/1000);
+    if ([60,30,10,5,4,3,2,1].includes(sec) && !ev.countdownFired.includes(sec)){
+      ev.countdownFired.push(sec);
+      broadcast({ type:"event", kind:"countdown", seconds:sec, text:`🎆 蒼穹跨年倒數 ${sec} 秒！` });
+      save();
+    }
+  }
+  if (!ev.newYearGiftFired && now >= EVENT_DEF.newYearAt &&
+      now <= ev.endAt + EVENT_DEF.graceDays*86400000 && phase !== "scheduled"){
+    ev.newYearGiftFired = true;
+    let count = 0;
+    for (const ch of Object.values(state.characters)){
+      migrateChar(ch);
+      grantEventCoins(ch, EVENT_DEF.newYearGift.coins, "newyear-gift");
+      ch.diamond += EVENT_DEF.newYearGift.diamond;
+      ledger(ch.id, "diamond", EVENT_DEF.newYearGift.diamond, "event:newyear-gift");
+      count++;
+    }
+    broadcast({ type:"event", kind:"firework", allMaps:true, x:WORLD.SAFE.x, y:WORLD.SAFE.y, zone:-1,
+      text:`🎆🎉 新年快樂！蒼穹跨年祭煙火綻放，全服禮包已發放：+${EVENT_DEF.newYearGift.coins} 星火幣、+${EVENT_DEF.newYearGift.diamond} 鑽石（${count} 位角色）` });
+    save();
+  }
+}
+export const __event = { setClock:t => { eventClockOverride = t; },
+  clearClock:() => { eventClockOverride = null; }, tick:eventTick, phase:eventPhase };
 
 
 // ---------- 生活系統執行期（釣魚判定/採集冷卻全在伺服器，防作弊）----------
@@ -971,7 +1149,7 @@ function killMonster(client, m){
   }
   ch.kills++; ch.questKills++; ch.codex[m.name] = (ch.codex[m.name]||0)+1;
   if (scope === "zone:4") ch.cloudKills = (ch.cloudKills||0)+1;
-  ensureDaily(ch); ensureWeekly(ch); if (!m.siege){ ch.dailyKills++; ch.weeklyKills++; grantPassExp(ch,1); }
+  ensureDaily(ch); ensureWeekly(ch); if (!m.siege){ ch.dailyKills++; ch.weeklyKills++; grantPassExp(ch,1); addEventProgress(ch,"kill",1,client); }
   let extra = "";
   if (!m.siege && Math.random() < 0.18){
     const base = m.name.replace("★","").replace(/王$/,"");
@@ -1024,7 +1202,7 @@ function killMonster(client, m){
         for (const c of present){
           if (d.rewarded.has(c.username)) continue;
           d.rewarded.add(c.username);
-          ensureWeekly(c.char); c.char.weeklyDungeon++;
+          ensureWeekly(c.char); c.char.weeklyDungeon++; addEventProgress(c.char,"dungeon",1,c);
           if (d.kind === "onsen") c.char.onsenClears = (c.char.onsenClears||0)+1;
           grantPassExp(c.char, cfg.passExp);
           grantReward(c.char, cfg.reward);
@@ -1116,6 +1294,7 @@ let lastEconAt = 0;
 const tickTimer = setInterval(() => {  // 10 Hz tick
   const dt = 0.1, now = Date.now();
   if (now - lastEconAt > 3600*1000){ lastEconAt = now; takeEconSnapshot(); save(); }
+  eventTick();
   for (const client of clients){
     const ch = client.char, c = CLASSES[ch.cls];
     ch.atkCd -= dt;
@@ -1224,6 +1403,7 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
         party:!!dungeonOf(client)?.partyId,
         members:dungeonOf(client) ? dungeonPresent(dungeonOf(client)).map(c=>c.char.name) : [] } : null,
       worldBoss: { active:!!worldBoss, nextAt:state.worldBossNextAt },
+      event: eventSummary(),
       lifeNodes: s.startsWith("zone:") ? lifeNodesPayload(client.char.zone) : [],
       region: s.startsWith("zone:") ? regionAt(client.char.x, client.char.y) : null,
       world: { w:WORLD.W, h:WORLD.H },
@@ -1376,9 +1556,9 @@ function mePayload(ch){
     appearance:{ title:ch.title, titleName:titleNameOf(ch),
       titles:TITLES.map(t=>({id:t.id,name:t.name,desc:t.desc,unlocked:titleUnlocked(ch,t.id)})),
       palette:ch.palette,
-      palettes:PALETTES.map(p=>({id:p.id,name:p.name,color:p.color,cost:p.cost,
+      palettes:PALETTES.map(p=>({id:p.id,name:p.name,color:p.color,cost:p.cost,event:!!p.event,
         owned:ch.palettes.includes(p.id)})) },
-    life: lifePayload(ch), home: homePayload(ch), pet: petPayload(ch),
+    life: lifePayload(ch), home: homePayload(ch), pet: petPayload(ch), event: eventPayload(ch),
     enhanceRate: ch.weaponPlus<6 ? 1 : Math.max(0.35, 0.9-(ch.weaponPlus-6)*0.15),
     enhanceCost: 100 + ch.weaponPlus*80, version:VERSION };
 }
@@ -1595,6 +1775,8 @@ export function createServer(){
       if (need()) return;
       const pal = PALETTES.find(p=>p.id===body.palette);
       if (!pal) return json(res, 400, { error:"未知色票" });
+      if (pal.event && !ch.event.exchanged.includes("palette") && !ch.palettes.includes(pal.id))
+        return json(res, 400, { error:"限定色票需在節慶活動兌換" });
       let bought = false;
       if (!ch.palettes.includes(pal.id)){
         if (ch.gold < pal.cost) return json(res, 400, { error:`金幣不足，解鎖【${pal.name}】需 ${pal.cost} 金` });
@@ -1990,7 +2172,7 @@ export function createServer(){
         return json(res, 400, { error:"離開釣魚點太遠，釣魚取消" });
       const fish = rollFish(sess.zone, ch.life.fish.lv);
       ch.lifeInv.push(fish);
-      ensureDaily(ch); ch.dailyLife++;
+      ensureDaily(ch); ch.dailyLife++; addEventProgress(ch,"life",1,clientOf(user));
       gainLifeExp(ch, "fish", fish.rar==="purple"?30:fish.rar==="blue"?16:8, clientOf(user));
       save();
       return ok({ success:true, item:fish,
@@ -2011,7 +2193,7 @@ export function createServer(){
       const { count, item } = rollGather(node.kind, ch.zone, ch.life.gather.lv);
       const got = [];
       for (let i=0;i<count;i++){ const it = item(); ch.lifeInv.push(it); got.push(it); }
-      ensureDaily(ch); ch.dailyLife++;
+      ensureDaily(ch); ch.dailyLife++; addEventProgress(ch,"life",1,client);
       gainLifeExp(ch, "gather", 6 + count*3, client);
       save();
       return ok({ items:got,
@@ -2035,7 +2217,7 @@ export function createServer(){
       }
       const rate = cookRate(ch.life.cook.lv, recipe);
       const success = Math.random() < rate;
-      ensureDaily(ch); ch.dailyLife++;
+      ensureDaily(ch); ch.dailyLife++; addEventProgress(ch,"life",1,clientOf(user));
       gainLifeExp(ch, "cook", success?14:6, clientOf(user));
       if (!success){ save();
         return ok({ success:false, rate,
@@ -2068,6 +2250,7 @@ export function createServer(){
       if (need()) return;
       const cat = FURNITURE.find(f=>f.id===body.fid);
       if (!cat) return json(res, 400, { error:"未知家具" });
+      if (cat.event) return json(res, 400, { error:"限定家具需在節慶活動兌換" });
       if (ch.home.furniture.length >= 60) return json(res, 400, { error:"家具持有上限 60 件" });
       if (ch.gold < cat.price) return json(res, 400, { error:`金幣不足，【${cat.name}】需 ${cat.price} 金` });
       ch.gold -= cat.price; ledger(ch.id,"gold",-cat.price,"home:furniture");
@@ -2170,6 +2353,7 @@ export function createServer(){
       const target = charByName(url.searchParams.get("name")||"");
       if (!target) return json(res, 404, { error:"找不到該玩家的家園" });
       migrateChar(target);
+      if (target.username !== user){ addEventProgress(ch,"visit",1,clientOf(user)); save(); }
       return json(res, 200, { home:publicHome(target), mine:target.username===user });
     }
     if (url.pathname === "/api/home/message" && req.method === "POST"){
@@ -2275,6 +2459,86 @@ export function createServer(){
         return json(res, 400, { error:"寵物名 1-8 字（中英數）" });
       pet.name = name; save();
       return ok({ pet, text:`🐾 寵物改名為【${name}】` });
+    }
+
+
+    // ----- 節慶活動（v2.9）：任務領幣/登入禮包/兌換/煙火，伺服器權威 -----
+    if (url.pathname === "/api/event/claim" && req.method === "POST"){
+      if (need()) return;
+      if (!eventActive()) return json(res, 400, { error:"活動尚未開始或已結束（寬限期只能兌換）" });
+      const rows = eventTaskRows(ch).filter(t=>t.ready && (!body.taskId || t.id === body.taskId));
+      if (!rows.length) return json(res, 400, { error:"目前沒有可領取的活動任務獎勵" });
+      let coins = 0;
+      for (const t of rows){
+        (t.scope === "daily" ? ch.event.dailyClaimed : ch.event.claimed).push(t.id);
+        coins += t.coins;
+      }
+      grantEventCoins(ch, coins, "task"); save();
+      return ok({ claimed:rows.map(t=>t.id), coins,
+        text:`🎆 活動任務獎勵已發放：+${coins} 星火幣（持有 ${ch.event.coins}）` });
+    }
+    if (url.pathname === "/api/event/login-gift" && req.method === "POST"){
+      if (need()) return;
+      if (!eventActive()) return json(res, 400, { error:"活動尚未開始或已結束" });
+      const today = taipeiDateStr(eventNow());
+      if (ch.event.loginDate === today)
+        return json(res, 400, { error:"今日登入禮包已領取，明天再來" });
+      ch.event.loginDate = today;
+      grantEventCoins(ch, EVENT_DEF.loginReward.coins, "login-gift");
+      ch.gold += EVENT_DEF.loginReward.gold;
+      ledger(ch.id,"gold",EVENT_DEF.loginReward.gold,"event:login-gift");
+      save();
+      return ok({ text:`🎁 活動登入禮包：+${EVENT_DEF.loginReward.coins} 星火幣、+${EVENT_DEF.loginReward.gold} 金（持有 ${ch.event.coins} 星火幣）` });
+    }
+    if (url.pathname === "/api/event/exchange" && req.method === "POST"){
+      if (need()) return;
+      const phase = eventPhase();
+      if (phase !== "active" && phase !== "grace")
+        return json(res, 400, { error:phase==="scheduled" ? "活動尚未開始" : "活動兌換已結束" });
+      const item = EVENT_SHOP.find(x=>x.id===body.itemId);
+      if (!item) return json(res, 400, { error:"未知兌換品" });
+      if (item.unique && ch.event.exchanged.includes(item.id))
+        return json(res, 400, { error:`【${item.name}】為限定品，已兌換過` });
+      if (ch.event.coins < item.cost)
+        return json(res, 400, { error:`星火幣不足，【${item.name}】需 ${item.cost}（持有 ${ch.event.coins}）` });
+      ch.event.coins -= item.cost;
+      ledger(ch.id,"spark",-item.cost,"event:exchange:"+item.id);
+      if (item.unique) ch.event.exchanged.push(item.id);
+      let text = "";
+      if (item.id === "title"){ ch.title = "newyear2027"; text = "🏷️ 兌換並佩戴限定稱號【跨年星火使者】"; }
+      else if (item.id === "palette"){
+        if (!ch.palettes.includes("starlight")) ch.palettes.push("starlight");
+        ch.palette = "starlight"; text = "🎨 兌換並套用限定色票【跨年星火】";
+      } else if (item.id === "furniture"){
+        ch.home.furniture.push({ id:uid(), fid:"newyear-arch", x:null, y:null });
+        text = "🏮 兌換限定家具【跨年燈籠拱門】，已放入家園倉庫（舒適度 +18）";
+      } else if (item.id === "egg"){ ch.petEggs++; text = `🥚 兌換寵物蛋 x1（持有 ${ch.petEggs} 顆）`; }
+      else if (item.id === "diamond"){ ch.diamond += 10; ledger(ch.id,"diamond",10,"event:exchange");
+        text = "💎 兌換鑽石禮包：+10 鑽石"; }
+      else if (item.id === "seal"){ ch.seal += 10; ledger(ch.id,"seal",10,"event:exchange");
+        text = "🔖 兌換印章禮包：+10 印章"; }
+      else if (item.id === "firework"){ ch.event.fireworks += 3;
+        text = `🎆 兌換星火煙火 x3（持有 ${ch.event.fireworks} 發，活動面板施放）`; }
+      save();
+      return ok({ item:item.id, coins:ch.event.coins,
+        text:`${text}（-${item.cost} 星火幣，剩 ${ch.event.coins}）` });
+    }
+    if (url.pathname === "/api/event/firework" && req.method === "POST"){
+      if (need()) return;
+      const phase = eventPhase();
+      if (phase !== "active" && phase !== "grace")
+        return json(res, 400, { error:"活動期間才能施放煙火" });
+      if (!(ch.event.fireworks > 0))
+        return json(res, 400, { error:"沒有煙火，先用星火幣兌換" });
+      const now = eventNow();
+      if (now < ch.event.fireworkCdAt)
+        return json(res, 400, { error:"煙火施放冷卻中，稍等一下" });
+      ch.event.fireworks--; ch.event.fireworkCdAt = now + 3000; save();
+      broadcast({ type:"event", kind:"firework", allMaps:false,
+        x:Math.round(ch.x), y:Math.round(ch.y), zone:ch.zone, from:ch.name,
+        text:`🎆 ${ch.name} 施放了星火煙火！` });
+      return ok({ fireworks:ch.event.fireworks,
+        text:`🎆 煙火綻放！同地圖玩家都看得到（剩 ${ch.event.fireworks} 發）` });
     }
 
     // ----- GM 後台 API（全部需 X-Admin-Token；未設 ADMIN_TOKEN 時停用）-----
@@ -2396,6 +2660,39 @@ export function createServer(){
         }
         auditLog("grant", all?"全服":targets[0].name, `${label}（${targets.length} 人）`); save();
         return json(res, 200, { ok:true, count:targets.length, amounts });
+      }
+
+      if (route === "/api/admin/event" && req.method === "GET"){
+        return json(res, 200, { ok:true, event:{ ...eventSummary(),
+          enabled:state.event.enabled,
+          graceUntil:state.event.endAt+EVENT_DEF.graceDays*86400000,
+          newYearAt:EVENT_DEF.newYearAt, newYearGiftFired:state.event.newYearGiftFired,
+          currency:EVENT_DEF.currency, tasks:EVENT_TASKS, shop:EVENT_SHOP,
+          participants:Object.values(state.characters).filter(c=>(c.event?.totalEarned||0)>0).length,
+          coinsOutstanding:Object.values(state.characters).reduce((a,c)=>a+(c.event?.coins||0),0) } });
+      }
+      if (route === "/api/admin/event" && req.method === "POST"){
+        const ev = state.event;
+        const startAt = body.startAt == null ? ev.startAt : +body.startAt;
+        const endAt = body.endAt == null ? ev.endAt : +body.endAt;
+        if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || endAt <= startAt)
+          return json(res, 400, { error:"活動起訖時間不合法（結束需晚於開始）" });
+        if (body.enabled != null && typeof body.enabled !== "boolean")
+          return json(res, 400, { error:"enabled 需為 true/false" });
+        ev.startAt = startAt; ev.endAt = endAt;
+        if (body.enabled != null) ev.enabled = body.enabled;
+        ev.phaseSeen = eventPhase();
+        auditLog("event", EVENT_DEF.name,
+          `${ev.enabled?"啟用":"停用"} ${new Date(ev.startAt).toISOString()} ~ ${new Date(ev.endAt).toISOString()}`);
+        save();
+        return json(res, 200, { ok:true, event:eventSummary() });
+      }
+      if (route === "/api/admin/event/announce" && req.method === "POST"){
+        const text = String(body.text || "").trim().slice(0,200);
+        if (!text) return json(res, 400, { error:"活動公告內容不可空白" });
+        broadcast({ type:"event", kind:"festival", text:`🎆【${EVENT_DEF.name}】${text}` });
+        auditLog("event-announce", EVENT_DEF.name, text); save();
+        return json(res, 200, { ok:true, delivered:clients.size });
       }
       if (route === "/api/admin/economy" && req.method === "GET"){
         takeEconSnapshot(); save();

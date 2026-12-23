@@ -1,4 +1,4 @@
-/* 蒼穹盟約 v2.8 — 操作選單介面優化（單機/多人共用）
+/* 蒼穹盟約 v2.9 — 節慶活動入口＋操作選單（單機/多人共用）
    選單資訊架構（功能分組＋桌面側欄分頁＋快捷列＋紅點統一）、
    戰鬥 HUD（目標資訊窗/buff 列/藥水數量/技能冷卻灰階）、
    小地圖放大檢視、設定面板（localStorage）、新手引導、長按 tooltip。
@@ -30,7 +30,7 @@
   var GROUP_HEAD = {
     char:["👤 角色養成","裝備・外觀・收藏・圖鑑"],
     bag:["🎒 背包與交易","製作・商人・交易所"],
-    quest:["📜 任務與挑戰","主線・委託・每日每週・副本・世界 BOSS"],
+    quest:["📜 任務與挑戰","節慶活動・主線・委託・每日每週・副本・世界 BOSS"],
     social:["🩸 社交與血盟","組隊・血盟・攻城"],
     more:["🌿 生活與系統","生活・家園・寵物・排行榜・設定"]
   };
@@ -38,7 +38,7 @@
   /* ---------- 卡片分組（單機版卡片原本無 data-group，依標題歸類） ---------- */
   var GROUP_KEYS = [["char",["角色","裝備欄","外觀","收藏冊","怪物圖鑑"]],
     ["bag",["背包","裝備製作","村莊商人","交易所"]],
-    ["quest",["主線","委託","每日","每週","通行證","副本","世界 BOSS"]],
+    ["quest",["節慶","活動","跨年","主線","委託","每日","每週","通行證","副本","世界 BOSS"]],
     ["social",["組隊","血盟","攻城"]],
     ["more",["生活","家園","寵物","排行","紀錄","世界頻道"]]];
   var aside = document.querySelector("aside");
@@ -109,6 +109,8 @@
   quickbar.innerHTML =
     '<button type="button" data-ui-tab="bag" data-tip="背包：裝備/製作/交易所">🎒<span>背包</span></button>' +
     '<button type="button" data-ui-tab="quest" data-tip="任務：主線/每日/副本">📜<span>任務</span>' +
+      '<i class="badge" data-badge="quest" hidden></i></button>' +
+    '<button type="button" data-ui-card="event" data-tip="節慶活動：任務/兌換/煙火">🎆<span>活動</span>' +
       '<i class="badge" data-badge="quest" hidden></i></button>' +
     '<button type="button" id="quick-map" data-tip="大地圖：查看分區與節點，點擊自動走路">🗺️<span>地圖</span></button>' +
     '<button type="button" data-ui-card="home" data-tip="家園：家具/種植/拜訪">🏡<span>家園</span>' +
@@ -186,7 +188,7 @@
   }
   document.addEventListener("click", function(e){
     var cardBtn = e.target.closest("[data-ui-card]");
-    if (cardBtn){ goTab("more", cardBtn.dataset.uiCard); return; }
+    if (cardBtn){ goTab(cardBtn.dataset.uiCard === "event" ? "quest" : "more", cardBtn.dataset.uiCard); return; }
     var tabBtn = e.target.closest("[data-ui-tab]");
     if (tabBtn){ goTab(tabBtn.dataset.uiTab); return; }
     if (e.target.closest("#quick-map")) openBigMap();

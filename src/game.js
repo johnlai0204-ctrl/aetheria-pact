@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.8（選單介面優化；怪物生態 AI；大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；吉卜力風水彩等角、雲端花園/星空溫泉鄉）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.9（節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -120,14 +120,16 @@ const TITLES=[
  {id:"craft1",name:"鍛造師",desc:"合成裝備成功 1 次",test:()=>(S.crafts||0)>=1},
  {id:"craft10",name:"宗師鍛造師",desc:"合成裝備成功 10 次",test:()=>(S.crafts||0)>=10},
  {id:"lv45",name:"雲端旅人",desc:"等級 45",test:()=>S.level>=45},
- {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:()=>!!(S.guild&&S.castleOwner===S.guild.name)}];
+ {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:()=>!!(S.guild&&S.castleOwner===S.guild.name)},
+ {id:"newyear2027",name:"跨年星火使者",desc:"蒼穹跨年祭限定兌換",test:()=>(S.event?.exchanged||[]).includes("title")}];
 const PALETTES=[
  {id:"default",name:"職業原色",color:null,cost:0},
  {id:"crimson",name:"緋紅",color:"#dc2626",cost:2000},
  {id:"azure",name:"蒼藍",color:"#2563eb",cost:2000},
  {id:"emerald",name:"翡翠",color:"#059669",cost:3000},
  {id:"violet",name:"紫晶",color:"#7c3aed",cost:5000},
- {id:"golden",name:"鎏金",color:"#d97706",cost:10000}];
+ {id:"golden",name:"鎏金",color:"#d97706",cost:10000},
+ {id:"starlight",name:"跨年星火",color:"#f59e0b",cost:0,event:true}];
 
 // ===== 生活系統 v2.4（釣魚/採集/烹飪，規則與多人版一致）=====
 const LIFE_SKILLS={fish:{name:"釣魚",icon:"🎣"},gather:{name:"採集",icon:"🧺"},cook:{name:"烹飪",icon:"🍳"}};
@@ -185,7 +187,7 @@ function lifeAction(){
     if(now<f.biteAt-150){log("🎣 太早收竿，魚還沒咬鉤…");renderPanels();return;}
     if(now>f.biteAt+f.windowMs){log("🎣 太晚了，魚跑掉了…");renderPanels();return;}
     const fish=rollFish(S.zone); S.lifeInv.push(fish);
-    ensureDaily(); S.dailyLife=(S.dailyLife||0)+1;
+    ensureDaily(); S.dailyLife=(S.dailyLife||0)+1; addEventProgress("life");
     gainLifeExp("fish",fish.rar==="purple"?30:fish.rar==="blue"?16:8);
     AU.SFX.loot(fish.rar); floater(S.x,S.y-50,fish.icon+" "+fish.name,"#7fc86e",18);
     log(`🎣 釣到【${fish.rarName}】${fish.icon}${fish.name}（約 ${fish.price} 金）`);
@@ -209,7 +211,7 @@ function lifeAction(){
   for(let i=0;i<count;i++)S.lifeInv.push(lifeItem(n.kind,
     `${GATHER_ZONE_NAME[S.zone]}${g.name}`,g.icon,g.prices[S.zone],S.zone,
     S.zone>=3?"blue":S.zone>=1?"green":"white"));
-  ensureDaily(); S.dailyLife=(S.dailyLife||0)+1;
+  ensureDaily(); S.dailyLife=(S.dailyLife||0)+1; addEventProgress("life");
   gainLifeExp("gather",6+count*3);
   floater(S.x,S.y-50,`${g.icon} x${count}`,"#7fc86e",18);
   log(`${NODE_ICON[n.kind]} 採集到 ${g.icon}${GATHER_ZONE_NAME[S.zone]}${g.name} x${count}（約 ${g.prices[S.zone]*count} 金）`);
@@ -228,7 +230,7 @@ function cookRecipe(recipe){
     const ids=new Set(use.map(x=>x.id));
     S.lifeInv=S.lifeInv.filter(x=>!ids.has(x.id)); }
   const rate=cookRate(S.life.cook.lv,recipe), success=Math.random()<rate;
-  ensureDaily(); S.dailyLife=(S.dailyLife||0)+1;
+  ensureDaily(); S.dailyLife=(S.dailyLife||0)+1; addEventProgress("life");
   gainLifeExp("cook",success?14:6);
   if(!success){log(`🍳 【${recipe.name}】烹飪失敗（成功率 ${Math.round(rate*100)}%），食材耗損`);}
   else{ S.lifeInv.push(lifeItem("food",recipe.name,recipe.icon,recipe.price,
@@ -270,7 +272,8 @@ const FURNITURE=[
   {id:"piano",name:"小鋼琴",icon:"🎹",price:5000,comfort:22},
   {id:"fountain",name:"庭院噴泉",icon:"⛲",price:6500,comfort:26},
   {id:"hottub",name:"露天溫泉桶",icon:"♨️",price:8000,comfort:30},
-  {id:"treehouse",name:"樹屋平台",icon:"🌳",price:12000,comfort:40}];
+  {id:"treehouse",name:"樹屋平台",icon:"🌳",price:12000,comfort:40},
+  {id:"newyear-arch",name:"跨年燈籠拱門",icon:"🏮",price:0,comfort:18,event:true}];
 const HOME_LEVELS=[0,15,40,80,140,220];
 const homeLevelOf=c=>HOME_LEVELS.filter(t=>c>=t).length;
 const restBuffPct=c=>Math.min(12,3+homeLevelOf(c)*1.5);
@@ -302,7 +305,78 @@ const activePetOf=()=>(S.pets||[]).find(p=>p.id===S.petActive)||null;
 function petBonusOf(){ const p=activePetOf(); if(!p)return null;
   const sp=PET_SPECIES.find(x=>x.id===p.kind);
   return sp?{kind:sp.bonus,pct:petBonusPct(p.kind,p.lv),pet:p,species:sp}:null; }
+
 const petMul=kind=>{ const b=petBonusOf(); return b&&b.kind===kind?1+b.pct/100:1; };
+// ===== 節慶活動 v2.9（單機：本機時間判定，排程/任務/兌換與多人版一致）=====
+const EVENT_DEF={id:"newyear2027",name:"蒼穹跨年祭",icon:"🎆",
+  startAt:Date.UTC(2026,11,29,16,0,0),endAt:Date.UTC(2027,0,3,15,59,59),
+  graceDays:7,newYearAt:Date.UTC(2026,11,31,16,0,0),
+  loginReward:{coins:20,gold:1000},newYearGift:{coins:50,diamond:10}};
+const EVENT_TASKS=[
+  {id:"d-kill30",scope:"daily",kind:"kill",name:"每日狩獵 30 隻怪物",need:30,coins:30},
+  {id:"d-life5",scope:"daily",kind:"life",name:"每日生活操作 5 次（釣魚/採集/烹飪）",need:5,coins:20},
+  {id:"d-visit1",scope:"daily",kind:"visit",name:"每日拜訪家園 1 次",need:1,coins:15},
+  {id:"d-dungeon1",scope:"daily",kind:"dungeon",name:"每日副本通關 1 次",need:1,coins:25},
+  {id:"t-kill300",scope:"total",kind:"kill",name:"活動期間累計狩獵 300 隻",need:300,coins:120},
+  {id:"t-life30",scope:"total",kind:"life",name:"活動期間生活操作 30 次",need:30,coins:80},
+  {id:"t-dungeon5",scope:"total",kind:"dungeon",name:"活動期間副本通關 5 次",need:5,coins:100},
+  {id:"t-visit5",scope:"total",kind:"visit",name:"活動期間拜訪家園 5 次",need:5,coins:60}];
+const EVENT_SHOP=[
+  {id:"title",name:"限定稱號【跨年星火使者】",icon:"🏷️",cost:300,unique:true,desc:"永久稱號"},
+  {id:"palette",name:"限定色票【跨年星火】",icon:"🎨",cost:350,unique:true,desc:"披風/盔甲星火橘金色"},
+  {id:"furniture",name:"限定家具【跨年燈籠拱門】",icon:"🏮",cost:600,unique:true,desc:"舒適度 +18"},
+  {id:"egg",name:"寵物蛋 x1",icon:"🥚",cost:250,desc:"可重複兌換"},
+  {id:"diamond",name:"鑽石禮包 x10",icon:"💎",cost:200,desc:"可重複兌換"},
+  {id:"seal",name:"印章禮包 x10",icon:"🔖",cost:150,desc:"可重複兌換"},
+  {id:"firework",name:"星火煙火 x3",icon:"🎆",cost:60,desc:"施放煙火慶祝"}];
+const taipeiDateStr=(t=Date.now())=>new Date(t+8*3600*1000).toISOString().slice(0,10);
+function eventPhase(now=Date.now()){
+  if(now<EVENT_DEF.startAt)return "scheduled";
+  if(now<=EVENT_DEF.endAt)return "active";
+  if(now<=EVENT_DEF.endAt+EVENT_DEF.graceDays*86400000)return "grace";
+  return "ended"; }
+const eventActive=()=>eventPhase()==="active";
+function ensureEventDaily(){
+  const d=taipeiDateStr();
+  if(S.event.dailyDate!==d){ S.event.dailyDate=d; S.event.dailyProgress={}; S.event.dailyClaimed=[];
+    for(const t of EVENT_TASKS)if(t.scope==="daily")S.event.dailyProgress[t.id]=0; } }
+function grantEventCoins(n){ S.event.coins+=n; S.event.totalEarned+=n; }
+function addEventProgress(kind,n=1){
+  if(!S||!S.event||!eventActive())return;
+  ensureEventDaily();
+  for(const t of EVENT_TASKS){ if(t.kind!==kind)continue;
+    const bag=t.scope==="daily"?S.event.dailyProgress:S.event.progress;
+    const claimed=t.scope==="daily"?S.event.dailyClaimed:S.event.claimed;
+    const before=bag[t.id]||0;
+    bag[t.id]=Math.min(t.need,before+n);
+    if(before<t.need&&bag[t.id]>=t.need&&!claimed.includes(t.id))
+      log(`🎆 活動任務完成：${t.name}（可領 ${t.coins} 星火幣）`); } }
+function eventTaskRows(){
+  ensureEventDaily();
+  return EVENT_TASKS.map(t=>{ const progress=(t.scope==="daily"?S.event.dailyProgress:S.event.progress)[t.id]||0;
+    const claimed=(t.scope==="daily"?S.event.dailyClaimed:S.event.claimed).includes(t.id);
+    return {...t,progress,claimed,ready:eventActive()&&progress>=t.need&&!claimed}; }); }
+const eventReadyCount=()=>eventTaskRows().filter(t=>t.ready).length+
+  (eventActive()&&S.event.loginDate!==taipeiDateStr()?1:0);
+let eventCountdownFired=new Set();
+function eventTickLocal(){
+  if(!S||!S.event)return;
+  const now=Date.now(), left=EVENT_DEF.newYearAt-now;
+  if(eventActive()&&left>0&&left<=60000){
+    const sec=Math.ceil(left/1000);
+    if([60,30,10,5,4,3,2,1].includes(sec)&&!eventCountdownFired.has(sec)){
+      eventCountdownFired.add(sec); log(`🎆 蒼穹跨年倒數 ${sec} 秒！`);
+      floater(S.x,S.y-120,"🎆 倒數 "+sec,"#f4c95d",34); } }
+  if(!S.event.newYearGiftClaimed&&now>=EVENT_DEF.newYearAt&&
+     now<=EVENT_DEF.endAt+EVENT_DEF.graceDays*86400000){
+    S.event.newYearGiftClaimed=true;
+    grantEventCoins(EVENT_DEF.newYearGift.coins); S.diamond+=EVENT_DEF.newYearGift.diamond;
+    const cols=["#f4c95d","#ff9eb5","#7fc8e8","#a5dd82","#c4b0e8","#e86a5e"];
+    for(let i=0;i<7;i++)burst(S.x+(Math.random()*520-260),S.y-160+(Math.random()*180-90),cols[i%cols.length],34);
+    floater(S.x,S.y-190,"🎆 新年快樂！","#f4c95d",30);
+    log(`🎆🎉 新年快樂！跨年禮包：+${EVENT_DEF.newYearGift.coins} 星火幣、+${EVENT_DEF.newYearGift.diamond} 鑽石`);
+    save(); renderPanels(); } }
+setInterval(eventTickLocal,500);
 let homeSelFurn=null, homeVisit=null, homeMsgText="", petRename={}, petFollow=null;
 const NPC_HOMES=[
   {owner:"補師・小祈",comfort:86,homeLevel:4,likes:12,
@@ -356,6 +430,8 @@ function fresh(cls="knight"){
     home:{furniture:[],garden:Array.from({length:6},()=>({seedId:null,plantedAt:0,readyAt:0,watered:false})),
       messages:[],likes:0,restDate:""},
     seeds:{},homeBuff:null,pets:[],petActive:null,petEggs:0,
+    event:{coins:0,totalEarned:0,progress:{},claimed:[],dailyDate:"",dailyProgress:{},
+      dailyClaimed:[],loginDate:"",exchanged:[],fireworks:0,newYearGiftClaimed:false},
     npcHomeState:{}};
 }
 function save(){ localStorage.setItem("aetheria-save", JSON.stringify(S)); }
@@ -405,7 +481,25 @@ function load(){
       if(out.petActive===undefined)out.petActive=out.pets[0]?.id||null;
       else if(out.petActive!==null&&!out.pets.some(pt=>pt.id===out.petActive))
         out.petActive=out.pets[0]?.id||null;
+
       out.petEggs=Math.max(0,out.petEggs|0);
+      out.event=out.event&&typeof out.event==="object"?out.event:{};
+      out.event.coins=Math.max(0,out.event.coins|0);
+      out.event.totalEarned=Math.max(0,out.event.totalEarned|0);
+      out.event.progress=out.event.progress&&typeof out.event.progress==="object"?out.event.progress:{};
+      out.event.dailyProgress=out.event.dailyProgress&&typeof out.event.dailyProgress==="object"?out.event.dailyProgress:{};
+      for(const t of EVENT_TASKS){ const bag=t.scope==="daily"?out.event.dailyProgress:out.event.progress;
+        bag[t.id]=Math.max(0,Math.min(t.need,bag[t.id]|0)); }
+      out.event.claimed=(Array.isArray(out.event.claimed)?out.event.claimed:[])
+        .filter(id=>EVENT_TASKS.some(t=>t.scope==="total"&&t.id===id));
+      out.event.dailyClaimed=(Array.isArray(out.event.dailyClaimed)?out.event.dailyClaimed:[])
+        .filter(id=>EVENT_TASKS.some(t=>t.scope==="daily"&&t.id===id));
+      if(typeof out.event.dailyDate!=="string")out.event.dailyDate="";
+      if(typeof out.event.loginDate!=="string")out.event.loginDate="";
+      out.event.exchanged=(Array.isArray(out.event.exchanged)?out.event.exchanged:[])
+        .filter(id=>EVENT_SHOP.some(x=>x.id===id&&x.unique));
+      out.event.fireworks=Math.max(0,out.event.fireworks|0);
+      out.event.newYearGiftClaimed=!!out.event.newYearGiftClaimed;
       if(!out.npcHomeState||typeof out.npcHomeState!=="object")out.npcHomeState={};
       if(out.worldVer!==2){ out.x=out.tx=Iso.SAFE.x; out.y=out.ty=Iso.SAFE.y; out.worldVer=2; }
       else { const cl=Iso.clampWorld(+out.x||Iso.SAFE.x,+out.y||Iso.SAFE.y,false);
@@ -534,7 +628,7 @@ function kill(m){
     log("🏰 守護塔摧毀！盟約冠冕掉落，快去拾取！"); return; }
   S.kills++; S.questKills++; S.codex[m.name]=(S.codex[m.name]||0)+1;
   if(!dungeonRun&&!siege&&S.zone===4) S.cloudKills=(S.cloudKills||0)+1;
-  ensureDaily(); ensureWeekly(); if(!m.siege){ S.dailyKills++; S.weeklyKills++; grantPassExp(1); }
+  ensureDaily(); ensureWeekly(); if(!m.siege){ S.dailyKills++; S.weeklyKills++; grantPassExp(1); addEventProgress("kill"); }
   if(!m.siege && Math.random()<0.18){ const base=m.name.replace("★","").replace(/王$/,"");
     S.cards[base]=(S.cards[base]||0)+1;
     log(`🃏 獲得怪物卡【${base}】x${S.cards[base]}（收藏攻擊加成累積中）`); }
@@ -666,7 +760,7 @@ function dungeonNextFloor(){
   const cfg=DUNGEONS[dungeonRun.kind]||DUNGEONS.temple;
   if(dungeonRun.floor>=3){ dungeonRun=null;
     S.gold+=cfg.reward.gold; S.diamond+=cfg.reward.diamond; S.seal+=cfg.reward.seal;
-    ensureWeekly(); S.weeklyDungeon++; grantPassExp(cfg.passExp);
+    ensureWeekly(); S.weeklyDungeon++; grantPassExp(cfg.passExp); addEventProgress("dungeon");
     if(cfg.id==="onsen") S.onsenClears=(S.onsenClears||0)+1;
     let matText="";
     if(cfg.mats){ const parts=[];
@@ -920,6 +1014,7 @@ function draw(){
   if((!window.AetheriaUI||AetheriaUI.settings.shake)&&now<shakeUntil)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);
   ctx.fillStyle="#cdeef7"; ctx.fillRect(0,0,960,600);
   Art.drawGround(ctx,z,mode,cam,now);
+  if(eventActive()&&!siege&&!dungeonRun)Art.drawFestival(ctx,cam,now);
   Feel.drawTelegraphs(ctx,now,P);
   { const hr=new Date().getHours(); // 依真實時間的晨昏色調
     const tint=hr<6||hr>=19?"rgba(90,110,180,.14)":hr<9?"rgba(255,200,140,.10)":hr>=17?"rgba(255,170,110,.12)":"rgba(255,248,214,.05)";
@@ -1166,7 +1261,7 @@ function renderPanels(){
       ` <button data-title="">卸下稱號</button><br>`+
       `<small>${TITLES.filter(t=>!t.test()).map(t=>`${t.name}：${t.desc}`).join("｜")||"稱號全解鎖！"}</small><br>`+
       `色票（披風/盔甲主色）：`+
-      PALETTES.map(pa=>`<button data-palette="${pa.id}">${S.palette===pa.id?"✅":""}${pa.color?`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${pa.color}"></i>`:""}${pa.name}${S.palettes.includes(pa.id)?"":`（${pa.cost}金）`}</button>`).join(" ")+
+      PALETTES.map(pa=>`<button data-palette="${pa.id}">${S.palette===pa.id?"✅":""}${pa.color?`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${pa.color}"></i>`:""}${pa.name}${S.palettes.includes(pa.id)?"":pa.event?"（活動限定）":`（${pa.cost}金）`}</button>`).join(" ")+
       `<br><small>武器光效：強化 +7 微光、+9 明亮光暈、+11 強光＋粒子</small>`;
     document.querySelectorAll("[data-title]").forEach(b=>b.onclick=()=>{
       S.title=b.dataset.title; SFX.equip();
@@ -1174,6 +1269,7 @@ function renderPanels(){
     document.querySelectorAll("[data-palette]").forEach(b=>b.onclick=()=>{
       const pa=PALETTES.find(x=>x.id===b.dataset.palette);
       if(!S.palettes.includes(pa.id)){
+        if(pa.event) return log("限定色票需在節慶活動兌換");
         if(S.gold<pa.cost) return log(`金幣不足，解鎖【${pa.name}】需 ${pa.cost} 金`);
         S.gold-=pa.cost; S.palettes.push(pa.id); log(`🎨 解鎖色票【${pa.name}】，-${pa.cost} 金`); }
       S.palette=pa.id; SFX.equip(); save(); renderPanels(); });
@@ -1243,7 +1339,8 @@ function renderPanels(){
   $("passtext").textContent=nextExp?`通行證 ${S.passExp}/${nextExp}`:"通行證已滿階";
   const claimable=DAILY.filter(d=>d.get()>=d.need&&!S.dailyClaimed.includes(d.id)).length
     +WEEKLY.filter(w=>w.get()>=w.need&&!S.weeklyClaimed.includes(w.id)).length
-    +PASS_TIERS.filter((t,i)=>tier>=i+1&&!S.passClaimed.includes(i+1)).length;
+    +PASS_TIERS.filter((t,i)=>tier>=i+1&&!S.passClaimed.includes(i+1)).length
+    +eventReadyCount();
   const badge=$("quest-badge"); if(badge){ badge.hidden=!claimable; badge.textContent=claimable||""; }
   const menuBtn=document.getElementById("immersive-menu");
   if(menuBtn)menuBtn.classList.toggle("has-badge",!!claimable);
@@ -1262,11 +1359,87 @@ function renderPanels(){
     if(pb)buffs.push({icon:pb.species.icon,text:pb.pet.name+" Lv."+pb.pet.lv,label:"寵物跟隨加成"});
     AetheriaUI.setBuffs(buffs);
     AetheriaUI.setSelf(S.x,S.y,!!(siege||dungeonRun),ZONES[S.zone].name,S.zone); }
+  renderEvent();
   renderLife();
   renderHome();
   renderPets();
   renderSkillbar();
 }
+
+function fmtEventLeft(ms){
+  if(ms<=0)return "已結束";
+  const sec=Math.floor(ms/1000),d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),
+    m=Math.floor(sec%3600/60),ss=sec%60;
+  return (d?d+" 天 ":"")+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(ss).padStart(2,"0"); }
+function renderEvent(){
+  const el=$("event"); if(!el||!S||!S.event)return;
+  const phase=eventPhase(), now=Date.now();
+  const phaseText={scheduled:"⏳ 尚未開始",active:"🎆 活動進行中",grace:"🛍️ 兌換寬限期",ended:"活動已結束"}[phase];
+  const target=phase==="scheduled"?EVENT_DEF.startAt:phase==="active"?EVENT_DEF.endAt
+    :EVENT_DEF.endAt+EVENT_DEF.graceDays*86400000;
+  const nyLeft=EVENT_DEF.newYearAt-now, tasks=eventTaskRows();
+  const loginReady=phase==="active"&&S.event.loginDate!==taipeiDateStr();
+  el.innerHTML=
+    `<div class="event-head"><b>🎆 ${EVENT_DEF.name}</b><span>${phaseText}</span></div>`+
+    `<div>✨ 星火幣 <b>${S.event.coins}</b>（累計獲得 ${S.event.totalEarned}）｜🎆 煙火 ${S.event.fireworks} 發</div>`+
+    `<div class="event-countdown">${phase==="scheduled"?"距開始":phase==="active"?"距結束":"兌換剩餘"} ${fmtEventLeft(target-now)}`+
+    (phase==="active"&&nyLeft>0?`<br>🎇 距跨年 0:00 煙火＋禮包 ${fmtEventLeft(nyLeft)}`:"")+
+    `<br><small>2026-12-30 00:00 ~ 2027-01-03 23:59（台灣時間）；結束後兌換寬限 7 天。單機版以本機時間判定。</small></div>`+
+    (loginReady?`<button data-event-action="login">🎁 領取今日登入禮包（+${EVENT_DEF.loginReward.coins} 星火幣、+${EVENT_DEF.loginReward.gold} 金）</button>`:"")+
+    `<h3>活動任務</h3>`+
+    tasks.map(t=>`${t.claimed?"✅":t.ready?"🎁":"⬜"} ${t.name} ${t.progress}/${t.need}（+${t.coins} 星火幣）`).join("<br>")+
+    `<br><button data-event-action="claim" ${tasks.some(t=>t.ready)?"":"disabled"}>領取活動任務獎勵</button>`+
+    `<h3>兌換商店</h3><div class="event-shop">`+
+    EVENT_SHOP.map(item=>{ const owned=item.unique&&S.event.exchanged.includes(item.id);
+      return `<button data-event-exchange="${item.id}" ${owned||S.event.coins<item.cost||!(phase==="active"||phase==="grace")?"disabled":""}>`+
+      `${item.icon} ${item.name}<small>${item.desc}｜${item.cost} 星火幣${owned?"｜已兌換":""}</small></button>`; }).join("")+
+    `</div><button data-event-action="firework" ${S.event.fireworks>0&&(phase==="active"||phase==="grace")?"":"disabled"}>🎆 施放煙火（剩 ${S.event.fireworks} 發）</button>`;
+  el.querySelectorAll("[data-event-action]").forEach(btn=>btn.onclick=()=>{
+    const act=btn.dataset.eventAction;
+    if(act==="login"){
+      if(!eventActive()||S.event.loginDate===taipeiDateStr())return log("今日登入禮包已領取或活動未進行");
+      S.event.loginDate=taipeiDateStr(); grantEventCoins(EVENT_DEF.loginReward.coins);
+      S.gold+=EVENT_DEF.loginReward.gold;
+      log(`🎁 活動登入禮包：+${EVENT_DEF.loginReward.coins} 星火幣、+${EVENT_DEF.loginReward.gold} 金`);
+    } else if(act==="claim"){
+      const rows=eventTaskRows().filter(t=>t.ready);
+      if(!rows.length)return log("目前沒有可領取的活動任務獎勵");
+      let coins=0;
+      for(const t of rows){ (t.scope==="daily"?S.event.dailyClaimed:S.event.claimed).push(t.id); coins+=t.coins; }
+      grantEventCoins(coins); log(`🎆 活動任務獎勵：+${coins} 星火幣（持有 ${S.event.coins}）`);
+    } else if(act==="firework"){
+      if(!(S.event.fireworks>0))return log("沒有煙火，先用星火幣兌換");
+      S.event.fireworks--;
+      const cols=["#f4c95d","#ff9eb5","#7fc8e8","#a5dd82","#c4b0e8","#e86a5e"];
+      for(let i=0;i<5;i++)burst(S.x+(Math.random()*360-180),S.y-150+(Math.random()*120-60),cols[i%cols.length],30);
+      log(`🎆 煙火綻放！（剩 ${S.event.fireworks} 發）`);
+    }
+    SFX.levelup(); save(); renderPanels();
+  });
+  el.querySelectorAll("[data-event-exchange]").forEach(btn=>btn.onclick=()=>{
+    const item=EVENT_SHOP.find(x=>x.id===btn.dataset.eventExchange);
+    if(!item||!confirm(`確定用 ${item.cost} 星火幣兌換【${item.name}】？`))return;
+    const phase2=eventPhase();
+    if(phase2!=="active"&&phase2!=="grace")return log("活動兌換已結束");
+    if(item.unique&&S.event.exchanged.includes(item.id))return log("限定品已兌換過");
+    if(S.event.coins<item.cost)return log(`星火幣不足，需 ${item.cost}（持有 ${S.event.coins}）`);
+    S.event.coins-=item.cost;
+    if(item.unique)S.event.exchanged.push(item.id);
+    let text="";
+    if(item.id==="title"){ S.title="newyear2027"; text="🏷️ 兌換並佩戴限定稱號【跨年星火使者】"; }
+    else if(item.id==="palette"){ if(!S.palettes.includes("starlight"))S.palettes.push("starlight");
+      S.palette="starlight"; text="🎨 兌換並套用限定色票【跨年星火】"; }
+    else if(item.id==="furniture"){ S.home.furniture.push({id:"f"+Date.now(),fid:"newyear-arch",x:null,y:null});
+      text="🏮 兌換限定家具【跨年燈籠拱門】，已放入家園倉庫（舒適度 +18）"; }
+    else if(item.id==="egg"){ S.petEggs++; text=`🥚 兌換寵物蛋 x1（持有 ${S.petEggs} 顆）`; }
+    else if(item.id==="diamond"){ S.diamond+=10; text="💎 兌換鑽石禮包：+10 鑽石"; }
+    else if(item.id==="seal"){ S.seal+=10; text="🔖 兌換印章禮包：+10 印章"; }
+    else if(item.id==="firework"){ S.event.fireworks+=3; text=`🎆 兌換星火煙火 x3（持有 ${S.event.fireworks} 發）`; }
+    log(`${text}（-${item.cost} 星火幣，剩 ${S.event.coins}）`);
+    SFX.levelup(); save(); renderPanels();
+  });
+}
+setInterval(()=>{ if(S&&S.event)renderEvent(); },1000);
 function renderLife(){
   const el=$("life"); if(!el)return;
   const near=nearestLifeNode(), inv=S.lifeInv||[];
@@ -1338,7 +1511,7 @@ function renderHome(){
         return `<br>已選【${c.icon}${c.name}】舒適度 +${c.comfort}，點場景格子擺放`+
         (sel.x!=null?` <button id="btn-furn-unplace">收回倉庫</button>`:"");})():"")+
       `<br><b>家具商店</b>：<br>`+FURNITURE.map(c=>
-        `<button data-buyfurn="${c.id}">${c.icon}${c.name} ${c.price}金（舒適+${c.comfort}）</button>`).join("")+
+        `<button data-buyfurn="${c.id}" ${c.event?"disabled":""}>${c.icon}${c.name} ${c.event?"活動限定":c.price+"金"}（舒適+${c.comfort}）</button>`).join("")+
       `<br><b>庭院花圃</b>（離線也成長，澆水剩餘時間 -30%）：<br>`+
       gardenView().map(g=>`格${g.plot+1}：`+(g.seedId
         ?`${g.icon}${g.name} ${g.ready?"<b>可收成！</b>":"剩 "+fmtLeft(g.leftSec)}${g.watered?"💧":""}`+
@@ -1421,7 +1594,7 @@ function renderHome(){
     log(`🧺 收成【${sd.icon}${sd.name}】（約 ${sd.sellPrice} 金，可賣商人/當烹飪香草食材）`);
     SFX.coin(); save(); renderPanels(); });
   document.querySelectorAll("[data-visithome]").forEach(b=>b.onclick=()=>{
-    homeVisit=NPC_HOMES.find(h=>h.owner===b.dataset.visithome); renderHome(); });
+    homeVisit=NPC_HOMES.find(h=>h.owner===b.dataset.visithome); addEventProgress("visit"); save(); renderHome(); renderEvent(); });
   const back=$("btn-home-back");
   if(back)back.onclick=()=>{homeVisit=null;renderHome();};
   const msg=$("home-msg");
@@ -1765,7 +1938,7 @@ $("btn-pass-claim").onclick=()=>{
 (function setupMobile(){
   const groups=[["char",["角色","裝備欄","外觀","收藏冊","怪物圖鑑"]],
     ["bag",["背包","裝備製作","村莊商人","交易所"]],
-    ["quest",["主線","委託","每日","每週","通行證","副本","世界 BOSS"]],
+    ["quest",["節慶","活動","跨年","主線","委託","每日","每週","通行證","副本","世界 BOSS"]],
     ["social",["組隊","血盟","攻城"]],
     ["more",["生活","家園","寵物","紀錄"]]];
   document.querySelectorAll("aside .card").forEach(card=>{
@@ -1785,5 +1958,5 @@ $("btn-pass-claim").onclick=()=>{
   setInterval(updateLifeFab,250);
 })();
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v2.8（選單介面優化＋家園＋寵物＋生活系統，吉卜力風水彩）。佈置家園、養寵物、釣魚採集烹飪、組隊、加血盟，然後挑戰攻城！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v2.9（節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。活動期間完成任務收集星火幣兌換限定獎勵！");
 requestAnimationFrame(loop);

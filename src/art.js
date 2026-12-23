@@ -1215,6 +1215,17 @@ function drawFurniture(ctx,fid,x,y,s,now){
     isoPoly(ctx,[{x:-17,y:-34},{x:0,y:-46},{x:17,y:-34},{x:0,y:-27}],"#c2553c",INK);
     box(-4,-27,8,11,"#8a5a3b",3); circ(ctx,9,-27,3,"#ffe9a8");
     for(let i=0;i<4;i++)wline(ctx,-8,-14+i*5,8,-14+i*5,"#a9744f",2.4); }
+
+  else if(fid==="newyear-arch"){ // 跨年限定：燈籠拱門
+    wline(ctx,-24,2,-24,-46,"#a9744f",6); wline(ctx,24,2,24,-46,"#a9744f",6);
+    ctx.strokeStyle="#8a5a3b"; ctx.lineWidth=3; ctx.beginPath();
+    ctx.moveTo(-24,-46); ctx.quadraticCurveTo(0,-58,24,-46); ctx.stroke();
+    const cols=["#e86a5e","#f4c95d","#ff9eb5","#7fc8e8","#a5dd82"];
+    for(let i=0;i<5;i++){ const lx=-18+i*9, ly=-50+Math.sin(t*2.4+i)*2;
+      circ(ctx,lx,ly,8,"rgba(255,209,102,.35)");
+      ell(ctx,lx,ly,5.4,7,cols[i]); wline(ctx,lx,ly+7,lx,ly+12,"#c96f4a",1.8); }
+    ctx.fillStyle="#fff3c9"; ctx.font="bold 11px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("跨年",0,-34); }
   else { ctx.font="26px serif"; ctx.textAlign="center"; ctx.fillText("🪑",0,-8); }
   ctx.restore();
 }
@@ -1323,7 +1334,52 @@ function drawHome(ctx,w,h,home,now,opts={}){
   vg.addColorStop(0,"rgba(255,248,214,0)"); vg.addColorStop(1,"rgba(169,116,79,.20)");
   ctx.fillStyle=vg; ctx.fillRect(0,0,w,h);
 }
-return { drawMapLayer, drawIsoGround, drawGround, isoScenery, drawIsoScenery, ISO_GROUND_OFF, Iso,
+
+/* ===== v2.9 節慶佈置：村莊安全區燈籠串＋彩旗（活動期間顯示）===== */
+function drawFestival(ctx,cam,now=Date.now()){
+  if(cam&&cam.fit)return; // 副本/攻城小場景不佈置
+  const t=now/1000, P=(x,y)=>Iso.project(x,y,cam);
+  const cols=["#e86a5e","#f4c95d","#ff9eb5","#7fc8e8","#a5dd82","#c4b0e8"];
+  // 安全區外圈兩排燈籠柱＋串燈
+  const posts=[];
+  for(let i=0;i<10;i++){ const a=i/10*Math.PI*2;
+    posts.push([Iso.SAFE.x+Math.cos(a)*185,Iso.SAFE.y+Math.sin(a)*150]); }
+  for(let i=0;i<posts.length;i++){
+    const [x1,y1]=posts[i],[x2,y2]=posts[(i+1)%posts.length];
+    const p1=P(x1,y1),p2=P(x2,y2);
+    if(!Iso.inView(p1,220)&&!Iso.inView(p2,220))continue;
+    wline(ctx,p1.x,p1.y,p1.x,p1.y-54,"#8a5a3b",4);
+    ctx.strokeStyle="rgba(122,92,51,.75)"; ctx.lineWidth=1.8; ctx.beginPath();
+    ctx.moveTo(p1.x,p1.y-54);
+    ctx.quadraticCurveTo((p1.x+p2.x)/2,(p1.y+p2.y)/2-38,p2.x,p2.y-54); ctx.stroke();
+    for(let k=1;k<6;k++){ const u=k/6;
+      const lx=p1.x+(p2.x-p1.x)*u;
+      const ly=p1.y-54+(p2.y-p1.y)*u+Math.sin(u*Math.PI)*16+Math.sin(t*2.6+i+k)*1.6;
+      circ(ctx,lx,ly,10,"rgba(255,209,102,.30)");
+      ell(ctx,lx,ly,5.6,7.2,cols[(i+k)%cols.length]);
+      wline(ctx,lx,ly+7,lx,ly+12,"#c96f4a",1.6); }
+  }
+  // 村莊入口彩旗拱門
+  const gate=P(Iso.SAFE.x,Iso.SAFE.y-205);
+  if(Iso.inView(gate,240)){
+    wline(ctx,gate.x-72,gate.y+34,gate.x-72,gate.y-58,"#a9744f",7);
+    wline(ctx,gate.x+72,gate.y+34,gate.x+72,gate.y-58,"#a9744f",7);
+    ctx.strokeStyle="#8a5a3b"; ctx.lineWidth=3.4; ctx.beginPath();
+    ctx.moveTo(gate.x-72,gate.y-58); ctx.quadraticCurveTo(gate.x,gate.y-82,gate.x+72,gate.y-58); ctx.stroke();
+    for(let i=0;i<9;i++){ const u=i/8, fx=gate.x-64+u*128;
+      const fy=gate.y-60-Math.sin(u*Math.PI)*14+Math.sin(t*3+i)*2;
+      ctx.fillStyle=cols[i%cols.length]; ctx.beginPath();
+      ctx.moveTo(fx-7,fy); ctx.lineTo(fx+7,fy); ctx.lineTo(fx,fy+14); ctx.closePath(); ctx.fill(); }
+    ctx.font="30px serif"; ctx.textAlign="center";
+    ctx.fillText("🏮",gate.x-72,gate.y-62+Math.sin(t*2.2)*2);
+    ctx.fillText("🏮",gate.x+72,gate.y-62+Math.cos(t*2.2)*2);
+    ctx.font="bold 17px sans-serif"; ctx.fillStyle="#a9744f";
+    ctx.strokeStyle="rgba(255,250,238,.95)"; ctx.lineWidth=4;
+    ctx.strokeText("🎆 蒼穹跨年祭",gate.x,gate.y-88);
+    ctx.fillText("🎆 蒼穹跨年祭",gate.x,gate.y-88); ctx.lineWidth=1;
+  }
+}
+return { drawMapLayer, drawIsoGround, drawGround, drawFestival, isoScenery, drawIsoScenery, ISO_GROUND_OFF, Iso,
     drawHero, drawMonster, drawPet, drawHome, homeCellPos, homeCellAt,
     seededRand, shadow, shade, rr };
 })();

@@ -28,12 +28,12 @@ const item = (rar, rarName, slot="weapon") => ({ id:"it"+Math.random().toString(
   name:"長劍", slot, icon:"🗡️", rar, rarName, affix:null, price:100, weight:2 });
 
 test("v1.4 constants: yields, recipes, titles, palettes", () => {
-  assert.equal(VERSION, "2.8");
+  assert.equal(VERSION, "2.9");
   assert.deepEqual(DISMANTLE_YIELD.blue, { steel:4, mithril:1 });
   assert.equal(CRAFT_RECIPES.blue.rate, 0.85);
   assert.equal(CRAFT_RECIPES.purple.rate, 0.65);
   assert.ok(TITLES.some(t => t.id === "castle"));
-  assert.equal(PALETTES.length, 6);
+  assert.equal(PALETTES.filter(x=>!x.event).length, 6); // +1 活動限定色票（v2.9）
 });
 
 test("old save migration fills mats/title/palette, progress preserved", async () => {

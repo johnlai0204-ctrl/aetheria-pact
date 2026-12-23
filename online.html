@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v2.8</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v2.9</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.8（選單介面優化）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.9（節慶活動・蒼穹跨年祭）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -93,6 +93,7 @@
     <button id="btn-pass-claim">領取通行證獎勵</button></div>
   <div class="card" data-group="quest"><h2>🛕♨️ 副本・沉沒神殿／星空溫泉鄉</h2><div id="dungeon">—</div>
     <button id="btn-dungeon">進入沉沒神殿</button><button id="btn-onsen">進入星空溫泉鄉</button><button id="btn-dungeon-exit">離開副本</button></div>
+  <div class="card event-card" data-group="quest" id="event-card"><h2>🎆 節慶活動・蒼穹跨年祭</h2><div id="event">登入後顯示活動任務與兌換商店</div></div>
   <div class="card" data-group="quest"><h2>🐲 世界 BOSS</h2><div id="worldboss">—</div>
     <button id="btn-wboss">挑戰世界 BOSS</button></div>
 
@@ -129,7 +130,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v2.8（選單介面優化＋怪物生態 AI＋大世界＋家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v2.9（節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -143,6 +144,7 @@ let floaters=[], particles=[], slashes=[], shakeUntil=0, reconnects=0, wantOnlin
 let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:false,nextAt:0};
 let heroFace=1, heroAtkAt=0;
 let lifeNodes=[], fishing=null; // 生活系統：節點（伺服器同步）/ 釣魚小遊戲狀態
+let eventInfo=null; // v2.9 節慶活動狀態（伺服器同步，村莊佈置/倒數）
 let homeSelFurn=null, homeVisit=null, homeVisitName="", homeMsgText="", petRename={};
 const petPos=new Map(); // 寵物跟隨位置（每位玩家一隻，落後主人身後）
 const Iso=Art.Iso; let cam=null, lastRegionId="", regionToast=null; // v2.6 大世界鏡頭跟隨
@@ -244,7 +246,7 @@ function connectWs(){
   ws=new WebSocket(base.replace(/^http/,"ws")+"/ws?token="+token);
   ws.onmessage=e=>{ const m=JSON.parse(e.data);
     if(m.type==="state"){players=m.players;monsters=m.monsters;scope=m.scope;zoneIdx=m.zone;
-      siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;lifeNodes=m.lifeNodes||[];updateLifeFab();
+      siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;lifeNodes=m.lifeNodes||[];eventInfo=m.event||eventInfo;updateLifeFab();
       AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"?"siege":scope==="dungeon"?"dungeon":null,
         !!(wbInfo.active&&monsters.some(x=>x.worldBoss)),dungeonInfo?dungeonInfo.kind:null));
       $("hud").textContent="已連線 · "+m.zoneName; renderBars();}
@@ -284,6 +286,19 @@ function onEvent(m){
   if(m.kind==="teleport"&&String(m.text).includes("瞬間移動"))AU.SFX.teleport();
   if(m.kind==="siege"&&String(m.text).includes("勝利"))AU.SFX.victory();
   else if(m.kind==="siege"&&String(m.text).includes("發起攻城"))AU.SFX.horn();
+
+  if(m.kind==="firework"){
+    const cols=["#f4c95d","#ff9eb5","#7fc8e8","#a5dd82","#c4b0e8","#e86a5e"];
+    if(m.allMaps){ const my=myPlayer(); const cx=my?my.x:Iso.SAFE.x, cy=my?my.y:Iso.SAFE.y;
+      for(let i=0;i<7;i++)burst(cx+(Math.random()*520-260),cy-160+(Math.random()*180-90),cols[i%cols.length],34);
+      floater(cx,cy-190,"🎆 新年快樂！","#f4c95d",30); }
+    else if(m.zone===zoneIdx){ for(let i=0;i<5;i++)burst(m.x+(Math.random()*180-90),m.y-150+(Math.random()*90-45),cols[i%cols.length],28); }
+    AU.SFX.victory(); refreshMe();
+  }
+  if(m.kind==="countdown"){ const my=myPlayer();
+    if(my)floater(my.x,my.y-120,"🎆 倒數 "+m.seconds,"#f4c95d",34);
+    AU.SFX.quest(); }
+  if(m.kind==="festival"||m.kind==="event")refreshMe();
   if(m.kind==="death")SFX.death();
   if(m.kind==="boss")SFX.boss();
   if(["dungeon","siege","party","guild","zone"].includes(m.kind))refreshMe();
@@ -359,7 +374,7 @@ function renderPanels(){
       ` <button data-title="">卸下稱號</button><br>`+
       `<small>${ap.titles.filter(t=>!t.unlocked).map(t=>`${esc(t.name)}：${esc(t.desc)}`).join("｜")||"稱號全解鎖！"}</small><br>`+
       `色票（披風/盔甲主色）：`+
-      ap.palettes.map(pa=>`<button data-palette="${pa.id}">${ap.palette===pa.id?"✅":""}${pa.color?`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${pa.color}"></i>`:""}${esc(pa.name)}${pa.owned?"":`（${pa.cost}金）`}</button>`).join(" ")+
+      ap.palettes.map(pa=>`<button data-palette="${pa.id}">${ap.palette===pa.id?"✅":""}${pa.color?`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${pa.color}"></i>`:""}${esc(pa.name)}${pa.owned?"":pa.event?"（活動限定）":`（${pa.cost}金）`}</button>`).join(" ")+
       `<br><small>武器光效：強化 +7 微光、+9 明亮光暈、+11 強光＋粒子，其他玩家也看得到</small>`;
     document.querySelectorAll("[data-title]").forEach(b=>b.onclick=()=>act("/api/title",{title:b.dataset.title}));
     document.querySelectorAll("[data-palette]").forEach(b=>b.onclick=()=>act("/api/palette",{palette:b.dataset.palette}));
@@ -385,9 +400,10 @@ function renderPanels(){
   $("passbar").style.width=pct+"%";
   $("passtext").textContent=ps.nextExp?`通行證 ${ps.exp}/${ps.nextExp}`:"通行證已滿階";
   const badge=$("quest-badge");
-  badge.hidden=!ret.claimable; badge.textContent=ret.claimable||"";
+  const claimTotal=ret.claimable+((meData.event&&meData.event.readyCount)||0);
+  badge.hidden=!claimTotal; badge.textContent=claimTotal||"";
   const menuBtn=document.getElementById("immersive-menu");
-  if(menuBtn)menuBtn.classList.toggle("has-badge",!!ret.claimable);
+  if(menuBtn)menuBtn.classList.toggle("has-badge",!!claimTotal);
   const dp=meData.dungeonParty;
   $("dungeon").innerHTML=dungeonInfo?`${dungeonInfo.kind==="onsen"?"♨️":"🛕"} ${esc(dungeonInfo.name||"副本")}進行中：第 ${dungeonInfo.floor} 層${dungeonInfo.party?"（組隊實例）":""}${dungeonInfo.members&&dungeonInfo.members.length?`<br>在場：${dungeonInfo.members.map(esc).join("、")}`:""}`
     :dp?`${dp.kind==="onsen"?"♨️":"🛕"} 隊伍副本「${esc(dp.name||"副本")}」進行中：第 ${dp.floor} 層，隊長 ${esc(dp.leader)}<br>在場：${dp.present.map(esc).join("、")||"（無）"}<br>按對應副本按鈕加入同一實例${dp.isMember?"（重進不扣次數）":""}`
@@ -430,11 +446,51 @@ function renderPanels(){
     const ap=meData.pet&&meData.pet.pets.find(x=>x.id===meData.pet.activeId);
     if(ap)buffs.push({icon:ap.icon,text:ap.name+" Lv."+ap.lv,label:"寵物跟隨加成"});
     UI.setBuffs(buffs); }
+  renderEvent();
   renderLife();
   renderHome();
   renderPets();
   renderSkillbar();
 }
+
+function fmtEventLeft(ms){
+  if(ms<=0)return "已結束";
+  const s=Math.floor(ms/1000), d=Math.floor(s/86400), h=Math.floor(s%86400/3600),
+    m=Math.floor(s%3600/60), sec=s%60;
+  return (d?d+" 天 ":"")+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");
+}
+function renderEvent(){
+  const el=$("event"); if(!el||!meData||!meData.event)return;
+  const ev=meData.event;
+  if(ev._seenServerNow!==ev.serverNow){ ev._seenServerNow=ev.serverNow; ev._receivedAt=Date.now(); }
+  const now=ev.serverNow+(Date.now()-ev._receivedAt); // 以伺服器時間為準即時倒數
+  const phaseText={scheduled:"⏳ 尚未開始",active:"🎆 活動進行中",grace:"🛍️ 兌換寬限期",
+    ended:"活動已結束",disabled:"活動已停用"}[ev.phase]||ev.phase;
+  const target=ev.phase==="scheduled"?ev.startAt:ev.phase==="active"?ev.endAt:ev.graceUntil;
+  const nyLeft=ev.newYearAt-now;
+  el.innerHTML=
+    `<div class="event-head"><b>${ev.icon} ${esc(ev.name)}</b><span>${phaseText}</span></div>`+
+    `<div>✨ 星火幣 <b>${ev.coins}</b>（累計獲得 ${ev.totalEarned}）｜🎆 煙火 ${ev.fireworks} 發</div>`+
+    `<div class="event-countdown">${ev.phase==="scheduled"?"距開始":ev.phase==="active"?"距結束":"兌換剩餘"} ${fmtEventLeft(target-now)}`+
+    (ev.active&&nyLeft>0?`<br>🎇 距跨年 0:00 煙火＋全服禮包 ${fmtEventLeft(nyLeft)}`:"")+
+    `<br><small>活動期間 ${new Date(ev.startAt).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})} ~ ${new Date(ev.endAt).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false})}（台灣時間）；結束後兌換寬限 7 天</small></div>`+
+    (ev.loginReady?`<button data-event-action="login">🎁 領取今日登入禮包（+${ev.loginReward.coins} 星火幣、+${ev.loginReward.gold} 金）</button>`:"")+
+    `<h3>活動任務</h3>`+
+    ev.tasks.map(t=>`${t.claimed?"✅":t.ready?"🎁":"⬜"} ${esc(t.name)} ${t.progress}/${t.need}（+${t.coins} 星火幣）`).join("<br>")+
+    `<br><button data-event-action="claim" ${ev.tasks.some(t=>t.ready)?"":"disabled"}>領取活動任務獎勵</button>`+
+    `<h3>兌換商店</h3><div class="event-shop">`+
+    ev.shop.map(item=>`<button data-event-exchange="${item.id}" ${item.owned||!item.affordable||!(ev.phase==="active"||ev.phase==="grace")?"disabled":""}>`+
+      `${item.icon} ${esc(item.name)}<small>${esc(item.desc||"")}｜${item.cost} 星火幣${item.owned?"｜已兌換":""}</small></button>`).join("")+
+    `</div><button data-event-action="firework" ${ev.fireworks>0&&(ev.phase==="active"||ev.phase==="grace")?"":"disabled"}>🎆 施放煙火（同地圖可見，剩 ${ev.fireworks} 發）</button>`;
+  el.querySelectorAll("[data-event-action]").forEach(b=>b.onclick=()=>{
+    const a=b.dataset.eventAction;
+    act(a==="login"?"/api/event/login-gift":a==="claim"?"/api/event/claim":"/api/event/firework",{});
+  });
+  el.querySelectorAll("[data-event-exchange]").forEach(b=>b.onclick=()=>{
+    if(confirm("確定兌換這個活動獎勵？"))act("/api/event/exchange",{itemId:b.dataset.eventExchange});
+  });
+}
+setInterval(()=>{ if(meData&&meData.event)renderEvent(); },1000);
 const KINDNAME={fish:"魚",herb:"花草",ore:"礦石",wood:"木材",food:"食物"};
 function nearestLifeNode(){
   const my=myPlayer(); if(!my||!scope.startsWith("zone:"))return null;
@@ -807,6 +863,7 @@ setInterval(refreshMe,6000);
     const mode=scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null;
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
     Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now);
+    if(eventInfo&&eventInfo.active&&scope.startsWith("zone:"))Art.drawFestival(ctx,cam,now);
     const hr=new Date().getHours();
     ctx.fillStyle=hr<6||hr>=19?"rgba(90,110,180,.14)":hr<9?"rgba(255,200,140,.10)":hr>=17?"rgba(255,170,110,.12)":"rgba(255,248,214,.05)";
     ctx.fillRect(0,0,960,600);

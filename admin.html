@@ -74,6 +74,22 @@
     <button class="primary" id="btn-announce">發送公告</button></div>
   </section>
 
+
+  <section class="card"><h2>🎆 節慶活動（蒼穹跨年祭）</h2>
+    <div id="event-status" class="muted">載入中…</div>
+    <div class="row">
+      <label>啟用 <input id="event-enabled" type="checkbox"></label>
+      <label>開始（台灣時間）<input id="event-start" type="datetime-local"></label>
+      <label>結束（台灣時間）<input id="event-end" type="datetime-local"></label>
+      <button class="primary" id="btn-event-save">儲存活動排程</button>
+    </div>
+    <div class="row">
+      <input id="event-announce-text" placeholder="活動公告內容（即時推播）" maxlength="200" style="flex:1">
+      <button id="btn-event-announce">發活動公告</button>
+    </div>
+    <p class="muted">預設 2026-12-30 00:00 ~ 2027-01-03 23:59（台灣時間），結束後兌換寬限 7 天。跨年 0:00 自動煙火＋全服禮包（50 星火幣＋10 鑽石）。</p>
+  </section>
+
   <section class="card"><h2>🎁 發放補償</h2>
     <div class="row">
       <input id="grant-target" placeholder="角色名，或填 all = 全服">
@@ -159,7 +175,22 @@ async function loadAll(){
     ["運行時間",Math.floor(ov.uptime/3600)+" 小時 "+Math.floor(ov.uptime%3600/60)+" 分"]];
   $("overview").innerHTML = stats.map(([k,v]) =>
     `<div class="stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
-  await loadPlayers(); await loadEcon(); await loadAudit();
+  await loadEvent(); await loadPlayers(); await loadEcon(); await loadAudit();
+}
+
+const toTaipeiInput = t => new Date(t + 8*3600*1000).toISOString().slice(0,16);
+const fromTaipeiInput = v => Date.parse(v + ":00+08:00");
+async function loadEvent(){
+  const { event:ev } = await api("/api/admin/event");
+  const phase = {scheduled:"⏳ 尚未開始",active:"🎆 進行中",grace:"🛍️ 兌換寬限期",
+    ended:"已結束",disabled:"已停用"}[ev.phase] || ev.phase;
+  $("event-status").innerHTML =
+    `<b>${esc(ev.name)}</b>｜狀態 ${phase}｜參與玩家 ${ev.participants}｜流通星火幣 ${fmt(ev.coinsOutstanding)}`+
+    `<br>排程 ${fmtTime(ev.startAt)} ~ ${fmtTime(ev.endAt)}（台灣時間）｜兌換寬限至 ${fmtTime(ev.graceUntil)}`+
+    `<br>跨年禮包 ${ev.newYearGiftFired ? "✅ 已發放" : "⏳ 尚未發放（2027-01-01 00:00 自動）"}`;
+  $("event-enabled").checked = !!ev.enabled;
+  $("event-start").value = toTaipeiInput(ev.startAt);
+  $("event-end").value = toTaipeiInput(ev.endAt);
 }
 async function loadPlayers(){
   const q = encodeURIComponent($("q").value.trim());
@@ -216,7 +247,7 @@ async function loadEcon(){
 async function loadAudit(){
   const { audit } = await api("/api/admin/audit");
   const names = { announce:"📢 公告", ban:"⛔ 封號", unban:"✅ 解封", kick:"👋 踢下線",
-    grant:"🎁 發放", backup:"💾 備份匯出" };
+    grant:"🎁 發放", backup:"💾 備份匯出", event:"🎆 活動排程", "event-announce":"🎆 活動公告" };
   $("audit").innerHTML = audit.map(a => `<tr><td>${fmtTime(a.t)}</td>
     <td>${esc(names[a.action] || a.action)}</td><td>${esc(a.target)}</td><td>${esc(a.detail)}</td></tr>`).join("") ||
     `<tr><td colspan="4" class="muted">尚無操作紀錄</td></tr>`;
@@ -243,6 +274,27 @@ $("btn-announce").onclick = async () => {
   if (!confirm(`確定發送全服公告？\n「${text}」`)) return;
   try { const r = await api("/api/admin/announce", { text });
     $("announce-text").value = ""; showMsg(`📢 公告已送出（線上 ${r.delivered} 人）`); loadAudit();
+  } catch(e){ showMsg("❌ "+e.message, true); }
+};
+
+$("btn-event-save").onclick = async () => {
+  const body = { enabled:$("event-enabled").checked,
+    startAt:fromTaipeiInput($("event-start").value),
+    endAt:fromTaipeiInput($("event-end").value) };
+  if (!Number.isFinite(body.startAt) || !Number.isFinite(body.endAt))
+    return showMsg("請填活動起訖時間", true);
+  if (!confirm(`確定儲存活動排程？\n${body.enabled?"啟用":"停用"}｜${$("event-start").value} ~ ${$("event-end").value}（台灣時間）`)) return;
+  try { await api("/api/admin/event", body);
+    showMsg("🎆 活動排程已儲存"); loadEvent(); loadAudit();
+  } catch(e){ showMsg("❌ "+e.message, true); }
+};
+$("btn-event-announce").onclick = async () => {
+  const text = $("event-announce-text").value.trim();
+  if (!text) return showMsg("活動公告內容不可空白", true);
+  if (!confirm(`確定發送活動公告？\n「${text}」`)) return;
+  try { const r = await api("/api/admin/event/announce", { text });
+    $("event-announce-text").value = "";
+    showMsg(`🎆 活動公告已送出（線上 ${r.delivered} 人）`); loadAudit();
   } catch(e){ showMsg("❌ "+e.message, true); }
 };
 $("btn-grant").onclick = async () => {

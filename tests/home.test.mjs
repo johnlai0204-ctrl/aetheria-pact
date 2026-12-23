@@ -27,9 +27,10 @@ async function makeUser(u, cls = "knight"){
 const chOf = u => __state.characters[u];
 
 test("v2.5 config: furniture/seeds/pets catalogs + balance caps", () => {
-  assert.equal(VERSION, "2.8");
+  assert.equal(VERSION, "2.9");
   assert.ok(FURNITURE.length >= 12);
-  assert.ok(FURNITURE.every(f => f.price > 0 && f.comfort > 0));
+  assert.ok(FURNITURE.filter(f=>!f.event).every(f => f.price > 0 && f.comfort > 0));
+  assert.ok(FURNITURE.filter(f=>f.event).every(f => f.price === 0 && f.comfort > 0)); // v2.9 活動家具
   assert.ok(SEEDS.length >= 5);
   // 種植收益低於生活系統：售價約種子價 2.4 倍但成長時間拉長（每小時收益有限）
   for (const sd of SEEDS) assert.ok(sd.sellPrice / sd.seedPrice <= 2.5);
@@ -215,7 +216,7 @@ test("old save migration: v2.4 char gets home/pets defaults, progress kept", asy
   delete ch.pets; delete ch.petActive; delete ch.petEggs;
   delete ch.homeLikesGiven; delete ch.homeMsgsGiven;
   const me = (await api("/api/me", null, token)).data;
-  assert.equal(me.version, "2.8");
+  assert.equal(me.version, "2.9");
   assert.equal(ch.level, 33);
   assert.equal(ch.gold, 7777);
   assert.deepEqual(ch.home.furniture, []);
