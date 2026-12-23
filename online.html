@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v3.9 星淵裂隙</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v3.10 介面優化</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.9 星淵裂隙（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.10 介面優化（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -20,6 +20,8 @@
       <option value="warlock">術士</option><option value="monarch">君主</option></select>
     <button id="btn-connect">登入並進入世界</button>
   </div>
+  <button id="quest-tracker" hidden title="點擊開啟任務面板"></button>
+  <div id="announce-toast" hidden></div>
   <div id="tutorial-card" hidden>
     <div id="tutorial-title">🎓 新手任務</div>
     <div id="tutorial-hint"></div>
@@ -160,7 +162,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v3.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v3.10（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -213,7 +215,10 @@ const MAINQUESTS=[["初入試煉平原","擊敗任意怪物 5 隻",5,"kills"],["
   ["古鎮探險","等級達到 18 級",18,"level"],["盟約之路","等級達到 30 級",30,"level"],
   ["雲端花園之門","等級達到 45 級，前往雲端花園",45,"level"],
   ["花園巡禮","在雲端花園擊敗怪物 30 隻",30,"cloudKills"],
-  ["星空溫泉鄉","通關副本「星空溫泉鄉」1 次",1,"onsenClears"]];
+  ["星空溫泉鄉","通關副本「星空溫泉鄉」1 次",1,"onsenClears"],
+  ["星淵之門","等級達到 60 級，前往星淵裂隙",60,"level"],
+  ["裂隙巡獵","在星淵裂隙擊敗怪物 30 隻",30,"riftKills"],
+  ["星淵碎片","累計收集裂隙碎片 20 個",20,"riftShards"]];
 const GUARDIANS=[["小火龍","🦎",3],["水精靈","🧚",3],["風妖精","🦋",6],["石巨人","🗿",6],["暗影貓","🐈‍⬛",12],["蒼穹龍","🐲",25]];
 const ACHIEVEMENTS=[["k100","百人斬"],["k500","千錘百鍊"],["lv20","嶄露頭角"],["siege1","攻城先鋒"],["card6","收藏家"],["wb1","屠龍者"],["cloud50","雲端漫步者"],["onsen3","溫泉達人"],["arena10","競技新星"],["arenaGold","黃金鬥士"]];
 $("server").value=localStorage.getItem("aetheria-server")||
@@ -298,7 +303,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="3.9";
+const CLIENT_VERSION="3.10";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -449,6 +454,10 @@ function onEvent(m){
     if(p){burst(p.x,p.y,"#facc15",40);skillLight(p.x,p.y,p.cls,3,true);
       floater(p.x,p.y-56,"LEVEL UP!","#facc15",26);}refreshMe();}
   if(m.kind==="potion")SFX.potion();
+  if((m.kind==="boss"||m.kind==="announce")&&m.text){ // v3.10 重要公告浮字
+    const toast=$("announce-toast");
+    if(toast){ toast.textContent=m.text; toast.hidden=false;
+      clearTimeout(toast._t); toast._t=setTimeout(()=>toast.hidden=true,4200); } }
   if(m.kind==="teleport"&&String(m.text).includes("瞬間移動")){AU.SFX.teleport();
     const p=myPlayer(); if(p)skillLight(p.x,p.y,p.cls,2,true);}
   if(m.kind==="siege"&&String(m.text).includes("勝利"))AU.SFX.victory();
@@ -514,7 +523,14 @@ function renderSkillbar(){
   bar.querySelectorAll(".cd").forEach((cd,i)=>{
     const t=cds[i]>0?String(Math.ceil(cds[i])):"";
     if(cd.textContent!==t)cd.textContent=t;
+    const total=SKILLS[cls][i][1]||1;
+    cd.style.background=cds[i]>0
+      ?`conic-gradient(rgba(0,0,0,.55) ${Math.min(100,cds[i]/total*100)}%,transparent 0)`:"";
   });
+  const pot=$("btn-potion");
+  if(pot&&me){ const t=`🧪 藥水 x${me.potions} (E)`;
+    if(pot.textContent!==t)pot.textContent=t;
+    pot.classList.toggle("low",me.potions<=2); }
 }
 document.addEventListener("click",e=>{ // 事件委派：技能/背包格只綁一次
   const sk=e.target.closest("[data-skill]"); if(sk){cast(+sk.dataset.skill);return;}
@@ -567,7 +583,17 @@ function mainProgress(q){
   if(q[3]==="codex")return Object.values(me.codex).filter(v=>v>=3).length;
   if(q[3]==="cloudKills")return me.cloudKills||0;
   if(q[3]==="onsenClears")return me.onsenClears||0;
+  if(q[3]==="riftKills")return me.riftKills||0;
+  if(q[3]==="riftShards")return me.riftShardsTotal||0;
   return 0;
+}
+function renderQuestTracker(mq,ready){
+  const el=$("quest-tracker"); if(!el)return;
+  if(!mq){ el.hidden=true; return; }
+  el.hidden=false;
+  el.classList.toggle("ready",!!ready);
+  el.textContent=ready?`🎁 主線「${mq[0]}」可領獎！`
+    :`📜 ${mq[0]} ${Math.min(mainProgress(mq),mq[2])}/${mq[2]}`;
 }
 function renderPanels(){
   if(!me||!meData)return;
@@ -579,7 +605,14 @@ function renderPanels(){
     const badge=$("quest-badge");
     if(badge){badge.hidden=!(questClaim+eventClaim);
       badge.textContent=questClaim+eventClaim||"";}
-    if(UI)UI.setBadgeCounts({quest:questClaim,event:eventClaim,
+    const mq=MAINQUESTS[me.mainQuest||0];
+    const mainReady=mq&&mainProgress(mq)>=mq[2]?1:0;
+    const today=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
+    const signinReady=me.signinDate!==today?1:0;
+    if(badge){const total=questClaim+eventClaim+mainReady+signinReady;
+      badge.hidden=!total; badge.textContent=total||"";}
+    renderQuestTracker(mq,mainReady);
+    if(UI)UI.setBadgeCounts({quest:questClaim+mainReady+signinReady,event:eventClaim,
       home:meData.home&&meData.home.messages?meData.home.messages.length:null,
       social:meData.partyInvite?1:0,
       arena:meData.arena&&meData.arena.weeklyClaimable?1:0});
@@ -1107,6 +1140,8 @@ document.querySelectorAll("[data-shop]").forEach(b=>b.onclick=()=>act("/api/shop
 $("btn-market").onclick=()=>showMarket().catch(e=>log("❌ "+e.message));
 $("btn-rank").onclick=()=>showRank().catch(e=>log("❌ "+e.message));
 $("btn-mainclaim").onclick=()=>act("/api/quest/main/claim");
+$("quest-tracker").onclick=()=>{
+  const b=document.querySelector('[data-tab="quest"]'); if(b)b.click(); };
 $("btn-claim").onclick=()=>act("/api/quest/commission/claim");
 $("btn-signin").onclick=()=>act("/api/signin");
 $("btn-daily-claim").onclick=()=>act("/api/daily/claim");

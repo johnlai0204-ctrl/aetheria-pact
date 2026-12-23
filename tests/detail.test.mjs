@@ -171,7 +171,7 @@ test("pets: 6 species idle actions + follow run stub-draw", () => {
 });
 
 test("integration: both clients wire detail states + combo/death/loot/boss + slow-mo setting", () => {
-  assert.match(server, /export const VERSION = "3\.9"/);
+  assert.match(server, /export const VERSION = "3\.10"/);
   for (const src of [game, online]) {
     assert.match(src, /registerComboHit/);
     assert.match(src, /drawDeathDissolve/);

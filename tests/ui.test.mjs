@@ -12,9 +12,9 @@ const index = readFileSync(new URL("../single.html", import.meta.url), "utf8");
 const game = readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/server.mjs", import.meta.url), "utf8");
 
-test("v3.9 version everywhere and ui.js loaded before game logic", () => {
-  assert.match(server, /export const VERSION = "3\.9"/);
-  assert.match(index, /v3\.9/); assert.match(online, /v3\.9/);
+test("v3.10 version everywhere and ui.js loaded before game logic", () => {
+  assert.match(server, /export const VERSION = "3\.10"/);
+  assert.match(index, /v3\.10/); assert.match(online, /v3\.10/);
   assert.ok(index.indexOf("src/ui.js") < index.indexOf("src/game.js"));
   assert.ok(online.indexOf("src/ui.js") < online.indexOf("const $="));
   assert.match(server, /"\/src\/ui\.js":"src\/ui\.js"/); // 伺服器託管 ui.js
@@ -105,7 +105,7 @@ test("badges unified: quest claimable, home messages, party invite, immersive do
   assert.match(ui, /data-badge="' \+ c\[0\]/);
   assert.match(ui, /function setBadgeCounts/);
   assert.match(game, /setBadgeCounts\(\{quest:questClaim,event:eventClaim/);
-  assert.match(online, /setBadgeCounts\(\{quest:questClaim,event:eventClaim/);
+  assert.match(online, /setBadgeCounts\(\{quest:questClaim\+mainReady\+signinReady,event:eventClaim/);
   assert.match(ui, /id="rail-badge"/); // 收合時總紅點仍可見
 });
 
