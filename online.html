@@ -74,6 +74,7 @@
     <button id="btn-teleport">🌀 瞬移 (T)</button>
     <select id="zone" aria-label="地圖"></select>
     <button id="btn-bgm">🎵 音樂</button><button id="btn-sound">🔊 音效</button>
+    <button id="btn-wakelock" title="開啟後手機螢幕不會自動休眠">☀️ 防休眠</button>
     <button id="btn-logout" hidden>🚪 登出</button>
   </div>
   <div class="controls chatbar"><input id="chat" placeholder="聊天（Enter 送出，Esc 回遊戲）" size="36"></div>
@@ -1193,6 +1194,28 @@ function renderAudioBtns(){
   $("btn-sound").textContent=AU.settings.sfx?"🔊 音效":"🔇 音效";}
 $("btn-bgm").onclick=()=>{AU.setBgm(!AU.settings.bgm);renderAudioBtns();};
 $("btn-sound").onclick=()=>{AU.setSfx(!AU.settings.sfx);renderAudioBtns();};
+/* v4.1.1 螢幕防休眠（Wake Lock）：掛機時手機不熄屏 */
+let wakeLock=null;
+const wakeLockOn=()=>localStorage.getItem("aetheria-wakelock")!=="0";
+async function acquireWakeLock(){
+  if(!wakeLockOn()||!navigator.wakeLock||document.visibilityState!=="visible")return;
+  try{ wakeLock=await navigator.wakeLock.request("screen"); }catch{ wakeLock=null; }
+}
+function renderWakeBtn(){$("btn-wakelock").textContent=wakeLockOn()?"☀️ 防休眠開":"🌙 防休眠關";}
+$("btn-wakelock").onclick=async()=>{
+  const next=!wakeLockOn();
+  localStorage.setItem("aetheria-wakelock",next?"1":"0");
+  if(next){ await acquireWakeLock();
+    log(navigator.wakeLock?"☀️ 防休眠已開啟，掛機時螢幕不會熄滅（耗電較快，建議插電）"
+      :"⚠️ 此瀏覽器不支援防休眠（iOS 需 16.4 以上），請到手機設定延長自動鎖定時間");
+  } else if(wakeLock){ try{await wakeLock.release();}catch{} wakeLock=null;
+    log("🌙 防休眠已關閉"); }
+  renderWakeBtn();
+};
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"&&me)acquireWakeLock();
+});
+renderWakeBtn();
 renderAudioBtns();
 document.addEventListener("click",e=>{
   if(e.target.closest("button")&&!["btn-bgm","btn-sound"].includes(e.target.closest("button").id))
