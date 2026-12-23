@@ -1,0 +1,13 @@
+services:
+  game-server:
+    build: .
+    ports: ["8080:8080"]
+    volumes: ["game-data:/data"]
+    environment: { CORS_ORIGIN: "*" }
+  postgres:            # 正式版資料層預留（骨架先用 JSON）
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: aetheria, POSTGRES_USER: aetheria, POSTGRES_PASSWORD: change-me }
+    volumes: ["pg-data:/var/lib/postgresql/data", "./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql"]
+  redis:               # 快取/跨節點推播預留
+    image: redis:7-alpine
+volumes: { game-data: {}, pg-data: {} }

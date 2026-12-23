@@ -1,0 +1,14 @@
+{
+  "currencies": ["gold", "diamond", "seal", "guild_coin"],
+  "rarities": [
+    {"id":"white","name":"白","dropRate":0.62,"priceMult":1},
+    {"id":"green","name":"綠","dropRate":0.26,"priceMult":2.2},
+    {"id":"blue","name":"藍","dropRate":0.09,"priceMult":5},
+    {"id":"purple","name":"紫","dropRate":0.025,"priceMult":14},
+    {"id":"red","name":"紅","dropRate":0.005,"priceMult":40}
+  ],
+  "enhance": {"max":10,"weaponSafe":6,"armorSafe":4,"failDrop":1},
+  "expCurve": "100 * level^2.35",
+  "guild": {"createClass":"monarch","createLevel":20,"createGold":50000},
+  "siege": {"day":"Sunday","prepMinutes":60,"battleMinutes":50,"minLevel":50}
+}

@@ -1,0 +1,12 @@
+# Fly.io 部署範例: fly launch --copy-config 後 fly deploy
+app = "aetheria-pact"
+primary_region = "nrt"
+[build]
+  dockerfile = "Dockerfile"
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = false
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

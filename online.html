@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12141c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>蒼穹盟約 — 多人版 v1.0</title><link rel="stylesheet" href="src/style.css"></head>
+<body data-tab="battle">
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v1.0（伺服器權威）</small></h1><div class="hud" id="hud">未連線</div></header>
+<main>
+<section class="stage">
+  <div class="loginbar" id="loginbar">
+    <input id="server" size="24" aria-label="伺服器位址">
+    <input id="user" placeholder="帳號" size="10"><input id="pass" type="password" placeholder="密碼" size="10">
+    <input id="cname" placeholder="角色名" size="10">
+    <select id="cls"><option value="knight">騎士</option><option value="ranger">遊俠</option>
+      <option value="warlock">術士</option><option value="monarch">君主</option></select>
+    <button id="btn-connect">登入並進入世界</button>
+  </div>
+  <div class="canvas-wrap">
+    <canvas id="game" width="960" height="600"></canvas>
+    <div class="nameplate" id="nameplate">尚未登入</div>
+    <canvas id="minimap" width="160" height="100"></canvas>
+    <div id="lowhp"></div>
+    <div id="joy"><div id="joy-knob"></div></div>
+    <div class="fab-col">
+      <button class="fab" id="fab-auto" aria-label="自動狩獵">🤖</button>
+      <button class="fab" id="fab-potion" aria-label="藥水">🧪</button>
+      <button class="fab" id="fab-teleport" aria-label="瞬移回城">🌀</button>
+    </div>
+  </div>
+  <div class="bar-wrap"><div id="hpbar"></div><span id="hptext">HP —</span></div>
+  <div class="bar-wrap mp"><div id="mpbar"></div><span id="mptext">MP —</span></div>
+  <div class="bar-wrap exp"><div id="expbar"></div><span id="exptext">EXP —</span></div>
+  <div class="skillbar" id="skillbar"></div>
+  <div class="controls">
+    <button id="btn-atk">⚔️ 普攻</button>
+    <button id="btn-auto">🤖 自動狩獵：關</button>
+    <button id="btn-potion">🧪 藥水 (E)</button>
+    <button id="btn-teleport">🌀 瞬移 (T)</button>
+    <select id="zone" aria-label="地圖"></select>
+    <button id="btn-sound">🔊 音效</button>
+  </div>
+  <div class="controls"><input id="chat" placeholder="聊天（Enter 送出，Esc 回遊戲）" size="36"></div>
+  <p class="hint desktop-hint"><b>WASD</b>移動｜點地面走、點怪物攻擊｜<b>空白</b>普攻｜<b>1–4</b>技能｜<b>E</b>藥水｜<b>T</b>瞬移｜手機左下搖桿＋右下快捷鍵。</p>
+</section>
+<aside>
+  <div class="card" data-group="char"><h2>👤 角色</h2><div id="me">尚未登入</div></div>
+  <div class="card" data-group="char"><h2>🛡️ 裝備欄</h2><div id="equip">—</div>
+    <button id="btn-enhance">🔨 強化武器</button></div>
+  <div class="card" data-group="char"><h2>🃏 收藏冊</h2><div id="collection">—</div>
+    <button id="btn-draw">抽守護精靈（1000金）</button>
+    <button id="btn-achieve">領取成就獎勵</button></div>
+  <div class="card" data-group="char"><h2>🃏 怪物圖鑑</h2><div id="codex">—</div></div>
+
+  <div class="card" data-group="bag"><h2>🎒 背包（點選物品）</h2>
+    <div id="inv" class="invgrid"></div><div id="invsel">尚未選取物品</div>
+    <button id="btn-equip">穿上</button><button id="btn-sellone">賣出</button>
+    <button id="btn-disone">分解</button><button id="btn-reroll">🎲 洗練詞綴（300金）</button>
+    <button id="btn-sellall">💰 賣出全部白/綠</button>
+    <div><input id="listprice" type="number" placeholder="上架價格" size="8">
+    <button id="btn-list">🏪 上架交易所</button></div></div>
+  <div class="card" data-group="bag"><h2>🏪 村莊商人</h2><div id="shop">—</div>
+    <button data-shop="potion">買藥水 30金</button><button data-shop="scroll">買瞬移卷 20金</button>
+    <button data-shop="heal">休息回復 50金</button><button data-shop="sealbox">印章換刻印箱（5印章）</button></div>
+  <div class="card" data-group="bag"><h2>📈 交易所（真玩家市場）</h2>
+    <div><input id="mq" placeholder="搜尋物品/賣家" size="12">
+    <select id="mrar"><option value="">全部稀有度</option><option value="white">白</option>
+      <option value="green">綠</option><option value="blue">藍</option>
+      <option value="purple">紫</option><option value="red">紅</option></select>
+    <button id="btn-market">搜尋/刷新</button></div>
+    <div id="market">—</div><div id="mhistory"></div></div>
+
+  <div class="card" data-group="quest"><h2>📜 主線任務</h2><div id="mainquest">—</div>
+    <button id="btn-mainclaim">領取主線獎勵</button></div>
+  <div class="card" data-group="quest"><h2>📋 委託任務</h2><div id="quest">—</div>
+    <button id="btn-claim">領取委託獎勵</button></div>
+  <div class="card" data-group="quest"><h2>📅 每日任務／簽到</h2><div id="daily">—</div>
+    <button id="btn-signin">每日簽到</button><button id="btn-daily-claim">領取每日獎勵</button></div>
+  <div class="card" data-group="quest"><h2>🛕 副本・沉沒神殿</h2><div id="dungeon">—</div>
+    <button id="btn-dungeon">進入副本</button><button id="btn-dungeon-exit">離開副本</button></div>
+  <div class="card" data-group="quest"><h2>🐲 世界 BOSS</h2><div id="worldboss">—</div>
+    <button id="btn-wboss">挑戰世界 BOSS</button></div>
+
+  <div class="card" data-group="social"><h2>👥 組隊（真玩家）</h2><div id="party">—</div>
+    <input id="partyname" placeholder="邀請角色名" size="12">
+    <button id="btn-party-invite">邀請組隊</button>
+    <button id="btn-party-accept">接受邀請</button>
+    <button id="btn-party-leave">離隊</button></div>
+  <div class="card" data-group="social"><h2>🩸 血盟</h2><div id="guild">—</div>
+    <input id="guildname" placeholder="血盟名稱" size="12">
+    <button id="btn-guild-create">創立血盟（君主20級+5萬金）</button>
+    <div id="guildlist"></div>
+    <button id="btn-guild-donate">捐獻 500 金</button>
+    <button id="btn-guild-claim">領取血盟獎勵</button>
+    <button id="btn-guild-leave">退出血盟</button></div>
+  <div class="card" data-group="social"><h2>🏰 攻城戰</h2><div id="siege">—</div>
+    <button id="btn-siege-start">⚔️ 開始/加入攻城</button>
+    <button id="btn-siege-quit">撤退</button>
+    <button id="btn-tax">領取城邦稅收</button></div>
+
+  <div class="card" data-group="more"><h2>🏆 排行榜</h2><div id="rank">—</div>
+    <button id="btn-rank">刷新排行榜</button></div>
+  <div class="card log" data-group="more"><h2>📢 世界頻道／紀錄</h2><ul id="log"></ul></div>
+</aside>
+</main>
+<nav id="tabbar" aria-label="手機分頁">
+  <button data-tab="battle" class="on">⚔️<span>戰鬥</span></button>
+  <button data-tab="char">👤<span>角色</span></button>
+  <button data-tab="bag">🎒<span>背包</span></button>
+  <button data-tab="quest">📜<span>任務</span></button>
+  <button data-tab="social">🩸<span>社交</span></button>
+  <button data-tab="more">📢<span>更多</span></button>
+</nav>
+<footer>多人連線版 v1.0：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<script src="src/art.js"></script>
+<script>
+const $=id=>document.getElementById(id), cv=$("game"), ctx=cv.getContext("2d");
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let ws=null, token=null, me=null, meData=null, players=[], monsters=[], keys={}, base="";
+let moveTarget=null, auto=false, joyVec={dx:0,dy:0}, lockedId=null, selectedInv=-1;
+let floaters=[], particles=[], slashes=[], shakeUntil=0, reconnects=0, wantOnline=false;
+let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:false,nextAt:0};
+let heroFace=1, heroAtkAt=0;
+const renderPos=new Map();
+const settings=Object.assign({sound:true,shake:true},JSON.parse(localStorage.getItem("aetheria-settings")||"{}"));
+const saveSettings=()=>localStorage.setItem("aetheria-settings",JSON.stringify(settings));
+const CLSNAME={knight:"騎士",ranger:"遊俠",warlock:"術士",monarch:"君主"};
+const CLSRANGE={knight:60,ranger:200,warlock:180,monarch:60};
+const SKILLS={knight:[["衝鋒暈",4],["旋風斬",8],["鐵壁",20],["審判之劍",25]],
+  ranger:[["穿透箭",4],["箭雨",9],["疾風步",18],["狙擊",25]],
+  warlock:[["火球術",4],["隕石術",10],["魔力護盾",20],["末日審判",30]],
+  monarch:[["王者之劍",4],["盟約祝福",12],["威嚴",9],["天命降臨",25]]};
+const ZONES=[{id:"plain",name:"試煉平原",lv:"Lv1-10",rec:1,bg:"#2c4423"},
+  {id:"swamp",name:"蛙沼澤",lv:"Lv8-20",rec:8,bg:"#1f3d33"},
+  {id:"ruin",name:"古鎮廢墟",lv:"Lv18-32",rec:18,bg:"#3d3423"},
+  {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f"}];
+const SLOTNAME={weapon:"武器",armor:"防具",accessory:"飾品"};
+const AFFIXNAME={atk:"攻擊",def:"防禦",crit:"暴擊率",hp:"生命"};
+const affixText=it=>it&&it.affix?`｜詞綴 ${AFFIXNAME[it.affix.type]} +${it.affix.val}${it.affix.type==="crit"?"%":""}`:"";
+const MAINQUESTS=[["初入試煉平原","擊敗任意怪物 5 隻",5,"kills"],["第一件裝備","取得任意裝備 1 件",1,"items"],
+  ["委託新手","完成委託 1 次",1,"commissions"],["平原霸主","累計擊敗 30 隻",30,"kills"],
+  ["前往蛙沼澤","等級達到 8 級",8,"level"],["圖鑑收藏家","圖鑑解鎖 3 種",3,"codex"],
+  ["古鎮探險","等級達到 18 級",18,"level"],["盟約之路","等級達到 30 級",30,"level"]];
+const GUARDIANS=[["小火龍","🦎",3],["水精靈","🧚",3],["風妖精","🦋",6],["石巨人","🗿",6],["暗影貓","🐈‍⬛",12],["蒼穹龍","🐲",25]];
+const ACHIEVEMENTS=[["k100","百人斬"],["k500","千錘百鍊"],["lv20","嶄露頭角"],["siege1","攻城先鋒"],["card6","收藏家"],["wb1","屠龍者"]];
+$("server").value=localStorage.getItem("aetheria-server")||
+  (location.protocol.startsWith("http")?location.origin:"http://localhost:8080");
+$("user").value=localStorage.getItem("aetheria-user")||"";
+$("cname").value=localStorage.getItem("aetheria-cname")||"";
+$("zone").innerHTML=ZONES.map((z,i)=>`<option value="${i}">${z.name}（${z.lv}）</option>`).join("");
+document.querySelectorAll("#tabbar button").forEach(b=>b.onclick=()=>{
+  document.body.dataset.tab=b.dataset.tab;
+  document.querySelectorAll("#tabbar button").forEach(x=>x.classList.toggle("on",x===b));
+  window.scrollTo({top:0}); });
+let AC=null;
+function beep(freq,dur=0.08,type="square",vol=0.05,slide=0){
+  if(!settings.sound)return;
+  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type=type;o.frequency.value=freq;
+    if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),AC.currentTime+dur);
+    g.gain.setValueAtTime(vol,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+dur);
+    o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+const SFX={atk:()=>beep(220,.07,"square",.04,-120),skill:()=>beep(520,.15,"sawtooth",.05,400),
+  crit:()=>beep(880,.18,"square",.07,-500),
+  loot:()=>{beep(990,.1,"sine",.06);setTimeout(()=>beep(1320,.14,"sine",.06),90);},
+  rare:()=>[660,880,1100,1320].forEach((f,i)=>setTimeout(()=>beep(f,.16,"sine",.07),i*90)),
+  levelup:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.2,"triangle",.07),i*110)),
+  potion:()=>beep(440,.2,"sine",.05,220),coin:()=>beep(1560,.09,"sine",.05),
+  equip:()=>beep(740,.12,"triangle",.05),death:()=>beep(300,.5,"sawtooth",.06,-220),
+  boss:()=>beep(110,.6,"sawtooth",.08,55)};
+function floater(x,y,text,color="#fff",size=16){floaters.push({x,y,text,color,size,t:Date.now()});}
+function burst(x,y,color,n=14){for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*110;
+  particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400});}}
+function log(t){const li=document.createElement("li");li.textContent=t;$("log").prepend(li);
+  while($("log").children.length>40)$("log").lastChild.remove();}
+async function api(path,body){
+  const r=await fetch(base+path,{method:body?"POST":"GET",
+    headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
+    body:body?JSON.stringify(body):undefined});
+  const d=await r.json(); if(!r.ok) throw new Error(d.error||r.status); return d;
+}
+async function act(path,body){
+  try{ const d=await api(path,body||{});
+    if(d.text)log(d.text);
+    if(d.me){meData=d.me;me=d.me.character;renderPanels();}
+    else await refreshMe();
+    return d;
+  }catch(e){ log("❌ "+e.message); }
+}
+const myPlayer=()=>players.find(p=>me&&p.name===me.name);
+const nearestMonster=()=>{const my=myPlayer(); if(!my||!monsters.length)return null;
+  return monsters.reduce((a,b)=>Math.hypot(b.x-my.x,b.y-my.y)<Math.hypot(a.x-my.x,a.y-my.y)?b:a);};
+const lockedMonster=()=>monsters.find(m=>m.id===lockedId)||nearestMonster();
+function send(o){ if(ws&&ws.readyState===1)ws.send(JSON.stringify(o)); }
+function attack(){ const m=lockedMonster(); if(!m)return; lockedId=m.id;
+  heroAtkAt=Date.now(); const my=myPlayer(); if(my)heroFace=m.x>=my.x?1:-1;
+  send({type:"attack",targetId:m.id}); }
+function cast(idx){ const m=lockedMonster();
+  heroAtkAt=Date.now(); SFX.skill();
+  send({type:"skill",idx,targetId:m?m.id:""}); }
+$("btn-connect").onclick=async()=>{
+  try{
+    base=$("server").value.replace(/\/$/,"");
+    localStorage.setItem("aetheria-server",base);
+    localStorage.setItem("aetheria-user",$("user").value);
+    localStorage.setItem("aetheria-cname",$("cname").value);
+    try{ await api("/api/register",{username:$("user").value,password:$("pass").value}); log("✅ 帳號建立"); }
+    catch(e){ if(!String(e.message).includes("已存在")) throw e; }
+    token=(await api("/api/login",{username:$("user").value,password:$("pass").value})).token;
+    me=(await api("/api/character",{name:$("cname").value||$("user").value,cls:$("cls").value})).character;
+    wantOnline=true; connectWs();
+  }catch(e){ log("❌ "+e.message); }
+};
+function connectWs(){
+  ws=new WebSocket(base.replace(/^http/,"ws")+"/ws?token="+token);
+  ws.onmessage=e=>{ const m=JSON.parse(e.data);
+    if(m.type==="state"){players=m.players;monsters=m.monsters;scope=m.scope;zoneIdx=m.zone;
+      siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;
+      $("hud").textContent="已連線 · "+m.zoneName; renderBars();}
+    else if(m.type==="chat")log(`💬 ${m.from}：${m.text}`);
+    else if(m.type==="event"){log(m.text); onEvent(m);}
+    else if(m.type==="welcome"){$("hud").textContent="已連線 · "+m.zone;
+      log("👋 歡迎，"+m.you.name+"（多人版 v"+(m.version||"1.0")+"）");
+      $("loginbar").style.display="none"; refreshMe(); showMarket(); showRank();}
+  };
+  ws.onclose=()=>{
+    if(wantOnline&&reconnects<8){ reconnects++;
+      $("hud").textContent=`斷線，${reconnects} 秒後重連…`;
+      setTimeout(connectWs,reconnects*1000);
+    }else{ $("hud").textContent="已斷線";$("loginbar").style.display="";log("🔌 連線中斷"); }
+  };
+  ws.onopen=()=>{reconnects=0;};
+}
+function onEvent(m){
+  if(m.kind==="damage"&&m.x!=null){
+    floater(m.x,m.y-34,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?24:16);
+    slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#fde68a"});
+    if(me&&m.attacker===me.name){m.crit?SFX.crit():SFX.atk();
+      if(m.crit&&settings.shake)shakeUntil=Date.now()+180;}
+  }
+  if(m.kind==="hurt"&&m.x!=null)floater(m.x,m.y-44,"-"+m.dmg,"#f87171",15);
+  if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);
+    if(m.lootRar==="purple"||m.lootRar==="red"){burst(m.x,m.y,m.lootRar==="red"?"#f87171":"#c084fc",36);
+      SFX.rare();floater(m.x,m.y-60,"🌟 稀有掉落！","#facc15",22);}
+    else if(m.lootRar)SFX.loot();
+    refreshMe();}
+  if(m.kind==="levelup"){SFX.levelup();const p=myPlayer();
+    if(p){burst(p.x,p.y,"#facc15",40);floater(p.x,p.y-56,"LEVEL UP!","#facc15",26);}refreshMe();}
+  if(m.kind==="potion")SFX.potion();
+  if(m.kind==="death")SFX.death();
+  if(m.kind==="boss")SFX.boss();
+  if(["dungeon","siege","party","guild","zone"].includes(m.kind))refreshMe();
+}
+function renderBars(){
+  const p=myPlayer(); if(!p)return;
+  $("nameplate").textContent=`${p.name}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`;
+  $("hpbar").style.width=(100*p.hp/p.maxHp)+"%"; $("hptext").textContent=`HP ${p.hp} / ${p.maxHp}`;
+  $("mpbar").style.width=(100*p.mp/p.maxMp)+"%"; $("mptext").textContent=`MP ${p.mp} / ${p.maxMp}`;
+  $("expbar").style.width=(100*p.exp/p.expNeed)+"%"; $("exptext").textContent=`EXP ${p.exp} / ${p.expNeed}`;
+  $("lowhp").style.opacity=p.hp<p.maxHp*0.3?String(0.55+0.35*Math.sin(Date.now()/180)):"0";
+  if(document.activeElement!==$("zone"))$("zone").value=String(zoneIdx);
+  renderSkillbar();
+}
+function renderSkillbar(){
+  const cls=me?me.cls:"knight";
+  const cds=me&&me.skillCd?me.skillCd:[0,0,0,0];
+  $("skillbar").innerHTML=SKILLS[cls].map((s,i)=>
+    `<button data-skill="${i}">✨ ${s[0]}<small>按鍵 ${i+1}｜CD ${s[1]}s</small>${cds[i]>0?`<i class="cd">${Math.ceil(cds[i])}</i>`:""}</button>`).join("");
+  document.querySelectorAll("[data-skill]").forEach(b=>b.onclick=()=>cast(+b.dataset.skill));
+}
+async function refreshMe(){ if(!token)return; try{
+  meData=await api("/api/me"); me=meData.character; renderPanels();
+ }catch(e){} }
+function mainProgress(q){
+  if(!me)return 0;
+  if(q[3]==="kills")return me.kills;
+  if(q[3]==="items")return me.inv.length+Object.values(me.equipped).filter(Boolean).length;
+  if(q[3]==="commissions")return me.commissionsDone;
+  if(q[3]==="level")return me.level;
+  if(q[3]==="codex")return Object.values(me.codex).filter(v=>v>=3).length;
+  return 0;
+}
+function renderPanels(){
+  if(!me||!meData)return;
+  $("me").innerHTML=`${esc(me.name)}（${CLSNAME[me.cls]}）Lv.${me.level}｜${ZONES[me.zone].name}<br>`+
+    `攻擊 ${meData.atk}｜防禦 ${meData.def}｜擊殺 ${me.kills}<br>`+
+    `💰 ${me.gold} 金 💎 ${me.diamond} 鑽 🔖 ${me.seal} 印章 🧪 x${me.potions} 🌀 x${me.scrolls}`;
+  $("equip").innerHTML=["weapon","armor","accessory"].map(slot=>{
+    const it=me.equipped[slot];
+    return `${SLOTNAME[slot]}：${it?`<span class="r-${it.rar}">【${it.rarName}】${it.icon||""}${esc(it.name)}${slot==="weapon"?" +"+me.weaponPlus:""}</span>${affixText(it)} <button data-unequip="${slot}">卸下</button>`:"（空）"}`;
+  }).join("<br>")+`<br><small>強化：+6 前必成，之後成功率 ${Math.round(meData.enhanceRate*100)}%，費用 ${meData.enhanceCost} 金，失敗退回（最低 +6）</small>`;
+  document.querySelectorAll("[data-unequip]").forEach(b=>b.onclick=()=>act("/api/unequip",{slot:b.dataset.unequip}));
+  if(selectedInv>=me.inv.length)selectedInv=-1;
+  $("inv").innerHTML=me.inv.length?me.inv.map((it,i)=>
+    `<button class="invcell ${i===selectedInv?"sel":""}" data-inv="${i}" title="【${it.rarName}】${esc(it.name)} 約${it.price}金">
+      <span class="r-${it.rar}">${it.icon||"🎒"}</span><small>${it.rarName}</small></button>`).join("")
+    :"（空）打怪掉落裝備。";
+  document.querySelectorAll("[data-inv]").forEach(b=>b.onclick=()=>{selectedInv=+b.dataset.inv;renderPanels();});
+  const sel=me.inv[selectedInv];
+  $("invsel").innerHTML=sel?`選取：<span class="r-${sel.rar}">【${sel.rarName}】${sel.icon||""}${esc(sel.name)}</span>（${SLOTNAME[sel.slot]}）約 ${sel.price} 金${affixText(sel)}`:"尚未選取物品";
+  $("shop").innerHTML=`藥水 ${me.potions} 瓶｜瞬移卷 ${me.scrolls} 張｜印章 ${me.seal}（5 印章換刻印箱，保底綠裝）`;
+  const mq=MAINQUESTS[me.mainIdx];
+  $("mainquest").innerHTML=mq?`【${mq[0]}】${mq[1]}（${Math.min(mainProgress(mq),mq[2])}/${mq[2]}）`:"主線已全部完成 🎉";
+  $("quest").innerHTML=`擊敗怪物 ${me.questKills}/${me.questNeed}（委託階級 ${me.questTier}，獎勵 ${200*me.questTier} 金＋${me.questTier} 印章${me.questTier>=3?"＋2 鑽":""}）`;
+  const today=new Date().toDateString();
+  const daily=[["dk30","狩獵 30 隻",30,me.dailyKills],["dc1","完成委託 1 次",1,me.dailyCommissions],["dk100","狩獵 100 隻",100,me.dailyKills]];
+  $("daily").innerHTML=`簽到連續 ${me.signinStreak} 天${me.signinDate===today?"（今日已簽）":""}<br>`+
+    daily.map(d=>`${me.dailyClaimed.includes(d[0])?"✅":d[3]>=d[2]?"🎁":"⬜"} ${d[1]} ${Math.min(d[3],d[2])}/${d[2]}`).join("<br>");
+  $("dungeon").innerHTML=dungeonInfo?`副本進行中：第 ${dungeonInfo.floor} 層`
+    :`3 層＋最終 BOSS，通關 3000金/10鑽/6印章＋專屬裝備<br>今日次數 ${me.dungeonDate===today?me.dungeonCount:0}/3，建議 15 級`;
+  const wbLeft=Math.max(0,Math.ceil(((wbInfo.nextAt||0)-Date.now())/1000));
+  $("worldboss").innerHTML=wbInfo.active?"🐲 蒼穹古龍在試煉平原討伐進行中！"
+    :wbLeft>0?`下次刷新約 ${Math.floor(wbLeft/60)}:${String(wbLeft%60).padStart(2,"0")}`
+    :"蒼穹古龍可挑戰！拍賣分紅給參與者＋15 鑽";
+  const cards=Object.entries(me.cards||{});
+  const gs=Object.entries(me.guardians||{});
+  $("collection").innerHTML=
+    `怪物卡 ${cards.length} 種（攻擊 +${Math.min(10,cards.length*0.5).toFixed(1)}%）${cards.length?"："+cards.map(([n,c])=>esc(n)+"x"+c).join("、"):"（打怪 18% 掉卡）"}<br>`+
+    `守護精靈：${gs.length?gs.map(([n,star])=>{const g=GUARDIANS.find(x=>x[0]===n);
+      return `<button data-guardian="${esc(n)}">${g?g[1]:""}${esc(n)} ${"★".repeat(star)}${me.guardianEquipped===n?"（出戰）":""}</button>`;}).join(" "):"尚未擁有"}<br>`+
+    `成就：${ACHIEVEMENTS.map(a=>`${me.achievements.includes(a[0])?"✅":"⬜"}${a[1]}`).join("、")}`;
+  document.querySelectorAll("[data-guardian]").forEach(b=>b.onclick=()=>act("/api/collection/guardian",{name:b.dataset.guardian}));
+  const codex=Object.entries(me.codex||{});
+  $("codex").innerHTML=codex.length?codex.map(([n,k])=>`${esc(n)}：${k} 隻${k>=3?" ✅":""}`).join("<br>"):"擊殺怪物累積圖鑑。";
+  $("party").innerHTML=(meData.party?`隊伍：${meData.party.members.map(esc).join("、")}（同場經驗加成）`:"尚未組隊。邀請真玩家一起打怪。")+
+    (meData.partyInvite?`<br>🎁 ${esc(meData.partyInvite.fromName)} 邀請你組隊`:"");
+  const g=meData.guild;
+  $("guild").innerHTML=g?`【${esc(g.name)}】Lv.${g.level}｜貢獻 ${g.contrib}/${g.level*100}<br>全盟攻擊 +${Math.min(15,g.level*2)}%｜成員 ${g.members.map(esc).join("、")}`
+    :"尚未加入血盟。君主 20 級＋50000 金可創盟，或加入下方血盟。";
+  $("guildlist").innerHTML=(meData.guilds||[]).map(x=>
+    `【${esc(x.name)}】Lv.${x.level}（${x.members} 人）<button data-join="${x.id}">加入</button>`).join("<br>");
+  document.querySelectorAll("[data-join]").forEach(b=>b.onclick=()=>act("/api/guild/join",{guildId:b.dataset.join}));
+  $("siege").innerHTML=(siegeInfo?`攻城進行中：${siegeInfo.phase==="tower"?"摧毀守護塔":siegeInfo.phase==="crown"?"拾取冠冕":"守住冠冕"}`
+    :`目前城主：【${esc(meData.castle.ownerName)}】｜你的勝場 ${me.siegeWins}`)+
+    `<br><small>流程：摧毀守護塔→拾取冠冕→守住 60 秒（測試版）。需血盟，同盟可加入。</small>`;
+  renderSkillbar();
+}
+async function showMarket(){
+  const q=encodeURIComponent($("mq").value||""), rar=$("mrar").value;
+  const d=await api(`/api/market?q=${q}&rar=${rar}`);
+  $("market").innerHTML=d.listings.length?d.listings.map(l=>
+    `<span class="r-${l.item.rar}">【${l.item.rarName}】${l.item.icon||""}${esc(l.item.name)}</span>${affixText(l.item)} ${l.price} 金（${esc(l.seller)}） <button data-buy="${l.id}">購買</button>`).join("<br>")
+    :"交易所目前沒有符合的商品。";
+  document.querySelectorAll("[data-buy]").forEach(b=>b.onclick=async()=>{
+    await act("/api/market/buy",{listingId:b.dataset.buy}); showMarket(); });
+  $("mhistory").innerHTML=d.history&&d.history.length?
+    "<small>最近成交："+d.history.slice(-5).reverse().map(h=>
+      `${esc(h.name)} ${h.price}金`).join("、")+"</small>":"";
+}
+async function showRank(){ const d=await api("/api/rankings");
+  $("rank").innerHTML=d.rankings.map((r,i)=>
+    `${i+1}. ${esc(r.name)}（${CLSNAME[r.cls]||r.cls}）Lv.${r.level} 擊殺 ${r.kills}`).join("<br>")||"尚無角色"; }
+// ----- 按鈕 -----
+const selItem=()=>me&&me.inv[selectedInv];
+$("btn-enhance").onclick=()=>act("/api/enhance");
+$("btn-equip").onclick=()=>selItem()?act("/api/equip",{itemId:selItem().id}):log("先點選背包物品");
+$("btn-sellone").onclick=()=>selItem()?act("/api/sell",{itemId:selItem().id}):log("先點選背包物品");
+$("btn-disone").onclick=()=>selItem()?act("/api/dismantle",{itemId:selItem().id}):log("先點選背包物品");
+$("btn-reroll").onclick=()=>act("/api/reroll",{itemId:selItem()?selItem().id:undefined});
+$("btn-sellall").onclick=()=>act("/api/sell",{all:true});
+$("btn-list").onclick=async()=>{ const it=selItem(); if(!it)return log("先點選背包物品");
+  const price=+$("listprice").value||it.price;
+  try{ await api("/api/market/list",{itemId:it.id,price}); log("🏪 已上架"); refreshMe(); showMarket(); }
+  catch(e){ log("❌ "+e.message); } };
+document.querySelectorAll("[data-shop]").forEach(b=>b.onclick=()=>act("/api/shop",{kind:b.dataset.shop}));
+$("btn-market").onclick=()=>showMarket().catch(e=>log("❌ "+e.message));
+$("btn-rank").onclick=()=>showRank().catch(e=>log("❌ "+e.message));
+$("btn-mainclaim").onclick=()=>act("/api/quest/main/claim");
+$("btn-claim").onclick=()=>act("/api/quest/commission/claim");
+$("btn-signin").onclick=()=>act("/api/signin");
+$("btn-daily-claim").onclick=()=>act("/api/daily/claim");
+$("btn-dungeon").onclick=()=>act("/api/dungeon/start");
+$("btn-dungeon-exit").onclick=()=>act("/api/dungeon/exit");
+$("btn-wboss").onclick=()=>act("/api/worldboss/challenge");
+$("btn-draw").onclick=()=>act("/api/collection/draw");
+$("btn-achieve").onclick=()=>act("/api/achievement/claim");
+$("btn-party-invite").onclick=()=>act("/api/party/invite",{name:$("partyname").value.trim()});
+$("btn-party-accept").onclick=()=>act("/api/party/accept");
+$("btn-party-leave").onclick=()=>act("/api/party/leave");
+$("btn-guild-create").onclick=()=>act("/api/guild/create",{name:$("guildname").value.trim()});
+$("btn-guild-donate").onclick=()=>act("/api/guild/donate");
+$("btn-guild-claim").onclick=()=>act("/api/guild/claim");
+$("btn-guild-leave").onclick=()=>act("/api/guild/leave");
+$("btn-siege-start").onclick=()=>act("/api/siege/start");
+$("btn-siege-quit").onclick=()=>act("/api/siege/quit");
+$("btn-tax").onclick=()=>act("/api/siege/tax");
+$("zone").onchange=e=>send({type:"zone",zone:+e.target.value});
+$("btn-atk").onclick=attack;
+$("btn-potion").onclick=()=>send({type:"potion"});
+$("btn-teleport").onclick=()=>send({type:"teleport"});
+$("fab-potion").onclick=()=>send({type:"potion"});
+$("fab-teleport").onclick=()=>send({type:"teleport"});
+function toggleAuto(){auto=!auto;moveTarget=null;
+  $("btn-auto").textContent="🤖 自動狩獵："+(auto?"開":"關");
+  $("btn-auto").classList.toggle("on",auto);log("🤖 自動狩獵"+(auto?"開啟":"關閉"));}
+$("btn-auto").onclick=toggleAuto; $("fab-auto").onclick=toggleAuto;
+$("btn-sound").onclick=()=>{settings.sound=!settings.sound;saveSettings();
+  $("btn-sound").textContent=settings.sound?"🔊 音效":"🔇 音效";if(settings.sound)SFX.loot();};
+$("btn-sound").textContent=settings.sound?"🔊 音效":"🔇 音效";
+$("chat").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){send({type:"chat",text:e.target.value});e.target.value="";}
+  if(e.key==="Escape")e.target.blur();
+  e.stopPropagation();});
+const typing=()=>/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||"");
+addEventListener("keydown",e=>{
+  if(typing())return;
+  const k=e.key.toLowerCase(); keys[k]=true; moveTarget=null;
+  if([" ","arrowup","arrowdown","arrowleft","arrowright"].includes(k))e.preventDefault();
+  if(k===" ")attack();
+  if(k>="1"&&k<="4")cast(+k-1);
+  if(k==="e")send({type:"potion"});
+  if(k==="t")send({type:"teleport"});
+  if(k==="enter")$("chat").focus();
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+cv.addEventListener("pointerdown",e=>{
+  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*960/r.width,y=(e.clientY-r.top)*600/r.height;
+  const m=monsters.find(m=>Math.hypot(m.x-x,m.y-y)<46);
+  if(m){lockedId=m.id;moveTarget={x:m.x,y:m.y};attack();}
+  else moveTarget={x,y};
+});
+const joy=$("joy"),knob=$("joy-knob");let joyId=null;
+joy.addEventListener("pointerdown",e=>{joyId=e.pointerId;joy.setPointerCapture(e.pointerId);moveJoy(e);});
+joy.addEventListener("pointermove",e=>{if(e.pointerId===joyId)moveJoy(e);});
+const endJoy=e=>{if(e.pointerId===joyId){joyId=null;joyVec={dx:0,dy:0};knob.style.transform="translate(-50%,-50%)";}};
+joy.addEventListener("pointerup",endJoy);joy.addEventListener("pointercancel",endJoy);
+function moveJoy(e){const r=joy.getBoundingClientRect();
+  let dx=(e.clientX-(r.left+r.width/2))/(r.width/2),dy=(e.clientY-(r.top+r.height/2))/(r.height/2);
+  const n=Math.hypot(dx,dy);if(n>1){dx/=n;dy/=n;}
+  joyVec={dx,dy};moveTarget=null;
+  knob.style.transform=`translate(calc(-50% + ${dx*32}px),calc(-50% + ${dy*32}px))`;}
+setInterval(()=>{
+  if(!ws||ws.readyState!==1)return;
+  let dx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyVec.dx;
+  let dy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+joyVec.dy;
+  const my=myPlayer();
+  if(!dx&&!dy&&my){
+    let goal=null;
+    if(auto){const m=nearestMonster();
+      if(m){lockedId=m.id;const d=Math.hypot(m.x-my.x,m.y-my.y);
+        if(d>(CLSRANGE[my.cls]||60)*0.85)goal=m; else attack();
+        if(my.hp<my.maxHp*0.4)send({type:"potion"});}}
+    else if(moveTarget){if(Math.hypot(moveTarget.x-my.x,moveTarget.y-my.y)>14)goal=moveTarget;else moveTarget=null;}
+    if(goal){dx=goal.x-my.x;dy=goal.y-my.y;}
+  }
+  if(dx)heroFace=dx>0?1:-1;
+  send({type:"move",dx,dy});
+},100);
+setInterval(refreshMe,6000);
+(function draw(){
+  const now=Date.now();
+  const lerpEnt=(id,x,y)=>{let r=renderPos.get(id);
+    if(!r){r={x,y};renderPos.set(id,r);}
+    r.x+=(x-r.x)*0.28;r.y+=(y-r.y)*0.28;return r;};
+  try{
+    ctx.save();
+    if(settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
+    const mode=scope==="siege"?"siege":scope==="dungeon"?"dungeon":null;
+    ctx.drawImage(Art.drawMapLayer(ZONES[zoneIdx],mode),0,0);
+    const hr=new Date().getHours();
+    ctx.fillStyle=hr<6||hr>=19?"rgba(30,40,90,.20)":hr<9?"rgba(255,170,90,.10)":hr>=17?"rgba(255,120,60,.12)":"rgba(255,255,230,.03)";
+    ctx.fillRect(0,0,960,600);
+    ctx.fillStyle="rgba(8,12,20,.16)";
+    for(let i=0;i<3;i++){const cx=((now/90)+i*380)%1250-150,cy=90+i*170;
+      ctx.beginPath();ctx.ellipse(cx,cy,150,44,0,0,7);ctx.fill();}
+    ctx.textAlign="center";
+    ctx.fillStyle="#fff";ctx.font="bold 17px sans-serif";
+    ctx.strokeStyle="rgba(0,0,0,.7)";ctx.lineWidth=3;
+    const title=scope==="siege"?"🏰 城邦攻城戰":scope==="dungeon"?`🛕 沉沒神殿 第 ${dungeonInfo?dungeonInfo.floor:1} 層`
+      :`${ZONES[zoneIdx].name}（${ZONES[zoneIdx].lv}）`;
+    ctx.strokeText(title,480,28);ctx.fillText(title,480,28);ctx.lineWidth=1;
+    ctx.fillStyle="#ffd970";ctx.font="14px sans-serif";
+    ctx.fillText("🏠 村莊安全區",480,585);
+    if(siegeInfo&&siegeInfo.crown){ctx.font="40px serif";
+      ctx.fillText("👑",siegeInfo.crown.x,siegeInfo.crown.y);}
+    if(scope==="siege"&&siegeInfo){
+      ctx.fillStyle="rgba(10,12,20,.78)";ctx.fillRect(230,44,500,34);
+      ctx.fillStyle="#ffd970";ctx.font="bold 16px sans-serif";
+      ctx.fillText(siegeInfo.phase==="tower"?"🏰 目標：摧毀守護塔":
+        siegeInfo.phase==="crown"?"👑 目標：拾取盟約冠冕":
+        `👑 守住冠冕 ${siegeInfo.holdLeft} 秒`,480,66);
+    }
+    if(moveTarget){ctx.strokeStyle="#ffd970";ctx.beginPath();
+      ctx.arc(moveTarget.x,moveTarget.y,10,0,7);ctx.stroke();}
+    const my=myPlayer();
+    const seen=new Set();
+    const ents=[];
+    for(const m of monsters)ents.push({y:m.y,m});
+    for(const p of players)ents.push({y:p.y,p});
+    ents.sort((a,b)=>a.y-b.y);
+    for(const e of ents){
+      if(e.m){const m=e.m;seen.add(m.id);const r=lerpEnt(m.id,m.x,m.y);
+        if(lockedId===m.id){ctx.strokeStyle="#f87171";ctx.lineWidth=2;
+          ctx.beginPath();ctx.arc(r.x,r.y-24,m.boss?52:38,0,7);ctx.stroke();ctx.lineWidth=1;
+          ctx.fillStyle="#f87171";ctx.font="14px sans-serif";
+          ctx.fillText("▼",r.x,r.y-(m.boss?92:70));}
+        if(m.boss&&!m.tower){ctx.strokeStyle="rgba(250,204,21,.65)";ctx.lineWidth=3;
+          ctx.beginPath();ctx.arc(r.x,r.y-24,52+5*Math.sin(now/220),0,7);ctx.stroke();ctx.lineWidth=1;}
+        Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480);
+        ctx.font="bold 12px sans-serif";ctx.fillStyle="#fff";
+        ctx.strokeStyle="rgba(0,0,0,.7)";ctx.lineWidth=3;
+        const ly=r.y-(m.tower?102:m.boss?92:70);
+        ctx.strokeText(`${m.name} Lv.${m.level}`,r.x,ly);
+        ctx.fillText(`${m.name} Lv.${m.level}`,r.x,ly);ctx.lineWidth=1;
+        const bw=m.boss?76:52;
+        ctx.fillStyle="rgba(10,10,16,.78)";Art.rr(ctx,r.x-bw/2-1,r.y+7,bw+2,8,4);ctx.fill();
+        const hg=ctx.createLinearGradient(r.x-bw/2,0,r.x+bw/2,0);
+        hg.addColorStop(0,"#b91c1c");hg.addColorStop(1,"#f87171");
+        ctx.fillStyle=hg;Art.rr(ctx,r.x-bw/2,r.y+8,bw*Math.max(0,m.hp/m.max),6,3);ctx.fill();
+      }else{const p=e.p;seen.add("p:"+p.name);const r=lerpEnt("p:"+p.name,p.x,p.y);
+        const mine=me&&p.name===me.name;
+        if(mine){ctx.strokeStyle="#ffd970";ctx.lineWidth=2;
+          ctx.beginPath();ctx.arc(r.x,r.y-8,26,0,7);ctx.stroke();ctx.lineWidth=1;}
+        Art.drawHero(ctx,r.x,r.y,p.cls,Math.sin(now/160+r.x)*2.5,
+          mine?heroFace:1,{weaponRar:p.weaponRar,atkAt:mine?heroAtkAt:0});
+        ctx.font="bold 13px sans-serif";ctx.fillStyle=mine?"#ffd970":"#fff";
+        ctx.strokeStyle="rgba(0,0,0,.7)";ctx.lineWidth=3;
+        const label=`${p.name} Lv.${p.level}${p.weaponPlus?" +"+p.weaponPlus:""}`;
+        ctx.strokeText(label,r.x,r.y-66);ctx.fillText(label,r.x,r.y-66);ctx.lineWidth=1;
+        ctx.fillStyle="#400";ctx.fillRect(r.x-26,r.y+8,52,6);
+        ctx.fillStyle="#22c55e";ctx.fillRect(r.x-26,r.y+8,52*Math.max(0,p.hp/p.maxHp),6);
+      }
+    }
+    for(const id of [...renderPos.keys()])if(!seen.has(id))renderPos.delete(id);
+    slashes=slashes.filter(sl=>now-sl.t<240);
+    for(const sl of slashes){const age=(now-sl.t)/240;
+      ctx.save();ctx.translate(sl.x,sl.y);ctx.scale(sl.dir,1);
+      ctx.globalAlpha=(1-age)*0.9;ctx.strokeStyle=sl.color;ctx.lineCap="round";
+      ctx.lineWidth=7*(1-age)+2;
+      ctx.beginPath();ctx.arc(0,0,34,-1.5+age*2.2,-0.4+age*2.2);ctx.stroke();
+      ctx.restore();}
+    ctx.globalAlpha=1;
+    particles=particles.filter(pt=>now-pt.t<pt.life);
+    for(const pt of particles){const age=(now-pt.t)/1000;
+      ctx.globalAlpha=1-(now-pt.t)/pt.life;ctx.fillStyle=pt.color;
+      ctx.beginPath();ctx.arc(pt.x+pt.vx*age,pt.y+pt.vy*age+90*age*age,3,0,7);ctx.fill();}
+    ctx.globalAlpha=1;
+    floaters=floaters.filter(f=>now-f.t<950);
+    for(const f of floaters){const age=(now-f.t)/1000;
+      ctx.globalAlpha=1-age;ctx.font=`bold ${f.size}px sans-serif`;
+      ctx.strokeStyle="#000";ctx.lineWidth=3;
+      ctx.strokeText(f.text,f.x,f.y-age*52);ctx.fillStyle=f.color;
+      ctx.fillText(f.text,f.x,f.y-age*52);}
+    ctx.globalAlpha=1;ctx.lineWidth=1;
+    ctx.restore();
+  }catch(err){
+    ctx.fillStyle="#2c4423";ctx.fillRect(0,0,960,600);
+    ctx.font="40px serif";ctx.textAlign="center";
+    for(const m of monsters)ctx.fillText(m.icon||"👹",m.x,m.y);
+    for(const p of players)ctx.fillText("🧝",p.x,p.y);
+    ctx.fillStyle="#fff";ctx.font="14px sans-serif";
+    ctx.fillText("簡易顯示模式（瀏覽器相容）",480,28);
+  }
+  const mm=$("minimap").getContext("2d");
+  mm.fillStyle="rgba(16,24,16,.88)";mm.fillRect(0,0,160,100);
+  mm.strokeStyle="#c9a227";mm.strokeRect(0,0,160,100);
+  for(const m of monsters){mm.fillStyle=m.boss?"#facc15":"#ef4444";
+    mm.beginPath();mm.arc(m.x/6,m.y/6,m.boss?4:2.5,0,7);mm.fill();}
+  for(const p of players){mm.fillStyle=me&&p.name===me.name?"#ffd970":"#60a5fa";
+    mm.beginPath();mm.arc(p.x/6,p.y/6,3.5,0,7);mm.fill();}
+  requestAnimationFrame(draw);
+})();
+renderSkillbar();
+</script></body></html>

@@ -1,0 +1,16 @@
+# Render Blueprint：New > Blueprint 選此 repo 即可一鍵建立
+services:
+  - type: web
+    name: aetheria-pact
+    runtime: node
+    plan: free
+    buildCommand: echo "zero dependencies, nothing to build"
+    startCommand: node server/server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # 免費版檔案系統是暫時的，存檔重啟會消失（見 docs/DEPLOY_RENDER.md）
+      # 升級付費版 + Persistent Disk 後，把 DATA_FILE 指到掛載路徑，例如 /data/data.json
+      # - key: DATA_FILE
+      #   value: /data/data.json

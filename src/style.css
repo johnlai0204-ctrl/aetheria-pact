@@ -1,0 +1,114 @@
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:#12141c;color:#e8e6df}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 18px;background:#1b1f2e;border-bottom:2px solid #c9a227}
+h1{font-size:20px;margin:0}h1 small{color:#b8b2a0;font-size:12px}
+.hud{font-size:14px;color:#ffd970}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:14px;max-width:1400px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+canvas{width:100%;height:auto;background:#23301f;border:2px solid #3a415e;border-radius:10px;touch-action:none}
+.bar-wrap{position:relative;height:20px;background:#2a2e40;border-radius:6px;margin-top:8px;overflow:hidden}
+.bar-wrap>div{height:100%;background:linear-gradient(90deg,#b91c1c,#ef4444);transition:width .2s}
+.bar-wrap.mp>div{background:linear-gradient(90deg,#1d4ed8,#38bdf8)}
+.bar-wrap span{position:absolute;inset:0;text-align:center;font-size:12px;line-height:20px;text-shadow:0 1px 2px #000}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button,select{background:#2a2f47;color:#fff;border:1px solid #c9a227;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:14px}
+button:hover{background:#394064}.hint{color:#9aa0b5;font-size:13px}
+.card{background:#1b1f2e;border:1px solid #3a415e;border-radius:10px;padding:12px;margin-bottom:12px;font-size:14px;line-height:1.6}
+.card h2{margin:0 0 8px;font-size:16px;color:#ffd970}
+.card button{margin:4px 4px 0 0;padding:6px 10px;font-size:13px}
+.log ul{margin:0;padding-left:18px;max-height:180px;overflow:auto;font-size:13px;color:#cfd3e0}
+.r-white{color:#e5e7eb}.r-green{color:#4ade80}.r-blue{color:#60a5fa}.r-purple{color:#c084fc}.r-red{color:#f87171}
+footer{text-align:center;color:#8a90a5;font-size:12px;padding:10px}
+.bar-wrap.exp{height:14px}.bar-wrap.exp>div{background:linear-gradient(90deg,#a16207,#facc15)}
+.bar-wrap.exp span{font-size:10px;line-height:14px}
+.loginbar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.loginbar input{background:#12141c;color:#fff;border:1px solid #3a415e;border-radius:8px;padding:8px}
+.canvas-wrap{position:relative}
+.nameplate{position:absolute;top:10px;left:12px;background:rgba(10,12,20,.72);border:1px solid #c9a227;
+  border-radius:8px;padding:6px 10px;font-size:13px;color:#ffd970;pointer-events:none}
+.skillbar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.skillbar button{position:relative;min-width:92px;padding:10px 8px;font-size:15px}
+.skillbar button small{display:block;font-size:11px;color:#b8b2a0;margin-top:2px}
+.skillbar button.on{background:#5b4a12;border-color:#ffd970}
+.skillbar .cd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-style:normal;font-size:26px;font-weight:700;color:#fff;text-shadow:0 2px 6px #000;pointer-events:none}
+#joy{position:absolute;left:18px;bottom:18px;width:110px;height:110px;border-radius:50%;
+  background:rgba(255,255,255,.08);border:2px solid rgba(255,217,112,.5);touch-action:none}
+#joy-knob{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;
+  background:rgba(255,217,112,.55);transform:translate(-50%,-50%);pointer-events:none}
+@media(min-width:901px){#joy{opacity:.35}#joy:hover{opacity:1}}
+#minimap{position:absolute;top:10px;right:12px;border-radius:8px;pointer-events:none}
+#lowhp{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;
+  box-shadow:inset 0 0 90px 34px rgba(220,38,38,.75)}
+.invgrid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.invcell{width:52px;height:52px;font-size:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px}
+.invcell small{font-size:10px;color:#b8b2a0}
+.invcell.sel{border-color:#ffd970;background:#5b4a12}
+.card{background:linear-gradient(160deg,#20263c,#171b29);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+canvas{box-shadow:0 8px 28px rgba(0,0,0,.5)}
+button{transition:transform .08s,background .15s}button:hover{transform:translateY(-1px)}
+button:active{transform:translateY(1px)}
+
+/* ===== v0.7 手機優先介面 ===== */
+html{-webkit-text-size-adjust:100%}
+body{touch-action:manipulation;overscroll-behavior-y:none;
+  padding-bottom:env(safe-area-inset-bottom)}
+#tabbar{display:none}
+.fab-col{display:none}
+@media(max-width:900px){
+  header{position:sticky;top:0;z-index:30;padding:8px 12px;
+    padding-top:calc(8px + env(safe-area-inset-top))}
+  h1{font-size:16px}h1 small{display:none}
+  .hud{font-size:12px}
+  main{display:block;padding:8px 8px 92px;max-width:none}
+  footer,.desktop-hint{display:none}
+  /* 戰鬥頁：畫面＋血條＋大技能鍵一屏完成 */
+  body[data-tab="battle"] aside{display:none}
+  body:not([data-tab="battle"]) .stage{display:none}
+  .stage .canvas-wrap{border-radius:12px;overflow:hidden}
+  canvas#game{border:none;border-radius:12px}
+  #minimap{width:96px;height:60px;top:8px;right:8px;opacity:.92}
+  .nameplate{top:8px;left:8px;font-size:11px;padding:4px 8px;max-width:62%}
+  #joy{left:14px;bottom:14px;width:118px;height:118px}
+  .fab-col{display:flex;flex-direction:column;gap:10px;
+    position:absolute;right:12px;bottom:14px;z-index:5}
+  .fab{width:54px;height:54px;border-radius:50%;font-size:24px;padding:0;
+    background:rgba(27,31,46,.82);border:2px solid rgba(201,162,39,.75);
+    backdrop-filter:blur(4px)}
+  .fab:active{background:#5b4a12}
+  .bar-wrap{height:22px;margin-top:6px}
+  .skillbar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+  .skillbar button{min-width:0;min-height:64px;font-size:14px;border-radius:12px;padding:8px 2px}
+  .controls{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .controls button,.controls select{min-height:48px;font-size:14px}
+  /* 面板頁：卡片全寬、大觸控目標、防 iOS 輸入縮放 */
+  .card{font-size:15px;border-radius:14px;padding:14px}
+  .card button{min-height:44px;padding:10px 14px;font-size:14px;border-radius:10px}
+  .card input,.card select{font-size:16px;min-height:44px;border-radius:10px;
+    background:#12141c;color:#fff;border:1px solid #3a415e;padding:8px}
+  .invcell{width:60px;height:60px}
+  .log ul{max-height:46vh}
+  body[data-tab] aside .card{display:none}
+  body[data-tab="char"] aside .card[data-group="char"],
+  body[data-tab="bag"] aside .card[data-group="bag"],
+  body[data-tab="quest"] aside .card[data-group="quest"],
+  body[data-tab="social"] aside .card[data-group="social"],
+  body[data-tab="more"] aside .card[data-group="more"]{display:block}
+  /* 底部導覽列（拇指區） */
+  #tabbar{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;
+    left:0;right:0;bottom:0;z-index:40;background:rgba(20,23,36,.96);
+    border-top:1px solid #c9a227;backdrop-filter:blur(8px);
+    padding-bottom:env(safe-area-inset-bottom)}
+  #tabbar button{background:none;border:none;border-radius:0;color:#9aa0b5;
+    font-size:20px;min-height:60px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:1px;padding:6px 0}
+  #tabbar button span{font-size:11px}
+  #tabbar button.on{color:#ffd970;background:rgba(201,162,39,.14)}
+}
+/* 手機橫向：左畫面右面板，技能鍵貼右側拇指區 */
+@media(max-width:900px) and (orientation:landscape){
+  main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,1fr);gap:10px}
+  body[data-tab="battle"] aside{display:block}
+  body:not([data-tab="battle"]) .stage{display:block}
+  canvas#game{max-height:calc(100dvh - 210px);object-fit:contain}
+  .skillbar button{min-height:52px}
+}
