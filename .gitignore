@@ -3,3 +3,4 @@ server/data.json
 server/data.json.tmp
 .env
 .DS_Store
+dist/

@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v3.6（新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v3.7（載入加速：打包壓縮＋Service Worker；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -15,7 +15,7 @@ export { Weather };
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "3.6";
+export const VERSION = "3.7";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -3564,14 +3564,23 @@ export function createServer(){
 
     const STATIC = { "/":"online.html", "/online.html":"online.html", "/index.html":"index.html", "/single.html":"single.html",
       "/src/game.js":"src/game.js", "/src/style.css":"src/style.css", "/src/art.js":"src/art.js", "/src/audio.js":"src/audio.js", "/src/immersive.js":"src/immersive.js", "/src/ui.js":"src/ui.js", "/src/weather.js":"src/weather.js",
+      "/src/bundle.js":"src/bundle.js", "/src/style.min.css":"src/style.min.css", "/sw.js":"sw.js",
       "/admin":"admin.html", "/manifest.webmanifest":"manifest.webmanifest", "/icon-192.png":"icon-192.png", "/icon-512.png":"icon-512.png" };
     if (req.method === "GET" && STATIC[url.pathname]){
       const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-      const file = path.join(root, STATIC[url.pathname]);
+      const rel = STATIC[url.pathname];
+      // v3.7：優先供應 dist/ 打包版（bundle+壓縮），沒有 dist 時退回原始檔
+      const distFile = path.join(root, "dist", rel);
+      const file = rel !== "admin.html" && fs.existsSync(distFile) ? distFile : path.join(root, rel);
       const type = file.endsWith(".css") ? "text/css" : file.endsWith(".js") ? "text/javascript"
         : file.endsWith(".webmanifest") ? "application/manifest+json" : file.endsWith(".png") ? "image/png" : "text/html";
+      // v3.7 快取：帶 ?v= 版號的資產長快取；HTML 與 sw.js 不快取，確保拿到新版
+      const cache = url.searchParams.has("v") ? "public, max-age=31536000, immutable"
+        : (rel.endsWith(".html") || rel === "sw.js") ? "no-cache"
+        : "public, max-age=3600";
       try { const content = fs.readFileSync(file);
-        res.writeHead(200, { "Content-Type": type === "image/png" ? type : type + "; charset=utf-8" }); return res.end(content);
+        res.writeHead(200, { "Content-Type": type === "image/png" ? type : type + "; charset=utf-8",
+          "Cache-Control": cache }); return res.end(content);
       } catch { return json(res, 404, { error:"frontend file missing" }); }
     }
     return json(res, 404, { error:"not found" });

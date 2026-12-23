@@ -10,7 +10,7 @@ services:
     name: aetheria-pact
     runtime: node
     plan: free
-    buildCommand: npm install --omit=dev
+    buildCommand: npm install && npm run build # v3.7 打包前台（bundle+壓縮）進 dist/
     startCommand: node server/server.mjs
     healthCheckPath: /health
     envVars:
