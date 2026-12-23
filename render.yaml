@@ -29,5 +29,7 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       # v3.8 DB 建立日期（YYYY-MM-DD）：GM 後台據此精確計算免費 DB 90 天期限剩餘天數
+      - key: CORS_ORIGIN
+        value: https://johnlai0204-ctrl.github.io
       - key: DB_CREATED_AT
         sync: false

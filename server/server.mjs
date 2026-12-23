@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v4.2（離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v4.3（安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -14,8 +14,15 @@ export { Weather };
 
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
-const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "4.2";
+const CORS_LIST = (process.env.CORS_ORIGIN ||
+  "https://johnlai0204-ctrl.github.io").split(",").map(x=>x.trim()).filter(Boolean);
+export function corsOriginFor(origin){
+  if (!origin) return null;                       // 同源/非瀏覽器請求不需要 CORS
+  if (CORS_LIST.includes("*") || CORS_LIST.includes(origin)) return origin;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+  return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
+}
+export const VERSION = "4.3";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -2213,8 +2220,10 @@ function wsAccept(req, socket){
   if (!key) return socket.destroy();
   const accept = crypto.createHash("sha1")
     .update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
+  const proto = req.headers["sec-websocket-protocol"];
   socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-    `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    `Sec-WebSocket-Accept: ${accept}\r\n` +
+    (proto ? `Sec-WebSocket-Protocol: ${String(proto).split(",")[0].trim()}\r\n` : "") + "\r\n");
 }
 function wsSend(socket, text){
   if (socket.destroyed) return;
@@ -2251,14 +2260,19 @@ function wsParser(socket, onText, onClose){
 
 // ---------- HTTP / REST ----------
 const rate = new Map();
+const loginFails = new Map(); // v4.3 登入失敗限流
 function rateOk(ip){
   const now = Date.now(), arr = (rate.get(ip) || []).filter(t => now-t < 60000);
   arr.push(now); rate.set(ip, arr); return arr.length <= 240;
 }
 function json(res, code, obj){
-  res.writeHead(code, { "Content-Type":"application/json; charset=utf-8",
-    "Access-Control-Allow-Origin":CORS, "Access-Control-Allow-Headers":"Content-Type,Authorization,X-Admin-Token",
-    "Access-Control-Allow-Methods":"GET,POST,OPTIONS" });
+  const headers = { "Content-Type":"application/json; charset=utf-8",
+    "X-Content-Type-Options":"nosniff", "X-Frame-Options":"DENY",
+    "Referrer-Policy":"no-referrer",
+    "Access-Control-Allow-Headers":"Content-Type,Authorization,X-Admin-Token",
+    "Access-Control-Allow-Methods":"GET,POST,OPTIONS", "Vary":"Origin" };
+  if (res.__corsOrigin) headers["Access-Control-Allow-Origin"] = res.__corsOrigin;
+  res.writeHead(code, headers);
   res.end(JSON.stringify(obj));
 }
 const readBody = (req, limit = 16384) => new Promise(resolve => {
@@ -2499,6 +2513,7 @@ function adminPlayerRow(ch){
 export function createServer(){
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://x");
+    res.__corsOrigin = corsOriginFor(req.headers.origin);
     if (req.method === "OPTIONS") return json(res, 204, {});
     if (!rateOk(req.socket.remoteAddress || "?")) return json(res, 429, { error:"too many requests" });
     const body = req.method === "POST" ? await readBody(req, url.pathname === "/api/admin/restore" ? 20*1024*1024 : 16384) : {};
@@ -2539,8 +2554,15 @@ export function createServer(){
     }
     if (url.pathname === "/api/login" && req.method === "POST"){
       const acc = state.accounts[body.username];
-      if (!acc || hashPw(String(body.password||""), acc.salt).hash !== acc.hash)
+      const failKey = (req.socket.remoteAddress||"?") + "|" + String(body.username||"");
+      const fails = (loginFails.get(failKey) || []).filter(t => Date.now()-t < 600000);
+      if (fails.length >= 10)
+        return json(res, 429, { error:"登入失敗次數過多，請 10 分鐘後再試" });
+      if (!acc || hashPw(String(body.password||""), acc.salt).hash !== acc.hash){
+        fails.push(Date.now()); loginFails.set(failKey, fails);
         return json(res, 401, { error:"帳號或密碼錯誤" });
+      }
+      loginFails.delete(failKey);
       if (acc.banned)
         return json(res, 403, { error:"此帳號已被封鎖"+(acc.banReason?`（${acc.banReason}）`:"")+"，如有疑問請聯絡管理員" });
       const prevLoginAt = acc.lastLoginAt || 0;
@@ -3747,7 +3769,7 @@ export function createServer(){
         const date = taipeiDateStr();
         res.writeHead(200, { "Content-Type":"application/json; charset=utf-8",
           "Content-Disposition":`attachment; filename="aetheria-backup-${date}.json"`,
-          "Access-Control-Allow-Origin":CORS });
+          ...(res.__corsOrigin ? { "Access-Control-Allow-Origin":res.__corsOrigin } : {}) });
         return res.end(JSON.stringify({ exportedAt:new Date().toISOString(), version:VERSION, state }));
       }
       if (route === "/api/admin/restore" && req.method === "POST"){
@@ -3804,7 +3826,10 @@ export function createServer(){
 
   server.on("upgrade", (req, socket) => {
     const url = new URL(req.url, "http://x");
-    const username = verifySession(url.searchParams.get("token") || "");
+    // v4.3：token 改走 Sec-WebSocket-Protocol 標頭，不再出現在網址（舊版 query 仍相容）
+    const wsToken = String(req.headers["sec-websocket-protocol"] || "").split(",")[0].trim()
+      || url.searchParams.get("token") || "";
+    const username = verifySession(wsToken);
     const ch = username && !state.accounts[username]?.banned
       ? migrateChar(state.characters[username]) : null;
     if (url.pathname !== "/ws" || !ch) return socket.destroy();
