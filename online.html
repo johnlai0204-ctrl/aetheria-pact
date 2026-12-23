@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v5.0 寵物進化</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v5.1 紀錄分類</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v5.0 寵物進化（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v5.1 紀錄分類（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -166,7 +166,13 @@
   <div class="card" data-group="more"><h2>🐾 寵物（孵化／餵食／跟隨）</h2><div id="pet">—</div></div>
   <div class="card" data-group="more"><h2>🏆 排行榜</h2><div id="rank">—</div>
     <button id="btn-rank">刷新排行榜</button></div>
-  <div class="card log" data-group="more"><h2>📢 世界頻道／紀錄</h2><ul id="log"></ul></div>
+  <div class="card log" data-group="more"><h2>📢 世界頻道／紀錄</h2>
+    <div id="log-tabs">
+      <button data-logtab="all" class="on">全部</button>
+      <button data-logtab="chat">💬 聊天</button>
+      <button data-logtab="combat">⚔️ 戰鬥</button>
+      <button data-logtab="system">📢 系統</button>
+    </div><ul id="log"></ul></div>
 </aside>
 </main>
 <nav id="tabbar" aria-label="手機分頁">
@@ -177,7 +183,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v5.0（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v5.1（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -265,8 +271,18 @@ function skillLight(x,y,cls,idx=0,pillar=false){
     warlock:"rgba(196,176,232,1)",monarch:"rgba(255,209,102,1)"};
   Art.addLight({x,y,color:colors[cls]||colors.knight,radius:idx===3?230:150,
     strength:idx===3?0.62:0.46,life:pillar?1100:560,pillar,quality:UI.settings.effects});}
-function log(t){const li=document.createElement("li");li.textContent=t;$("log").prepend(li);
-  while($("log").children.length>40)$("log").lastChild.remove();}
+let logFilter="all";
+function log(t,cat="system"){const li=document.createElement("li");
+  li.textContent=t; li.className="log-"+cat; li.dataset.cat=cat;
+  if(logFilter!=="all"&&logFilter!==cat)li.hidden=true;
+  $("log").prepend(li);
+  while($("log").children.length>80)$("log").lastChild.remove();}
+document.querySelectorAll("[data-logtab]").forEach(b=>b.onclick=()=>{
+  logFilter=b.dataset.logtab;
+  document.querySelectorAll("[data-logtab]").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("#log li").forEach(li=>
+    li.hidden = logFilter!=="all" && li.dataset.cat!==logFilter);
+});
 async function api(path,body){
   const r=await fetch(base+path,{method:body?"POST":"GET",
     headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
@@ -318,7 +334,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="5.0";
+const CLIENT_VERSION="5.1";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -425,8 +441,10 @@ function connectWs(){
       AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"||scope==="arena"?"siege":scope==="dungeon"?"dungeon":null,
         !!(wbInfo.active&&monsters.some(x=>x.worldBoss)),dungeonInfo?dungeonInfo.kind:null));
       {const ht="已連線 · "+m.zoneName; if($("hud").textContent!==ht)$("hud").textContent=ht;} renderBars();}
-    else if(m.type==="chat")log(`💬 ${m.from}：${m.text}`);
-    else if(m.type==="event"){log(m.text); onEvent(m);}
+    else if(m.type==="chat")log(`💬 ${m.from}：${m.text}`,"chat");
+    else if(m.type==="event"){
+      const combatKinds=["kill","damage","hurt","levelup","potion","death"];
+      log(m.text, combatKinds.includes(m.kind)?"combat":"system"); onEvent(m);}
     else if(m.type==="welcome"){$("hud").textContent="已連線 · "+m.zone;
       log("👋 歡迎，"+m.you.name+"（多人版 v"+(m.version||"1.0")+"）"); checkVersion(m.version);
       $("loginbar").style.display="none"; $("btn-logout").hidden=false; document.body.classList.add("logged-in"); refreshMe();}

@@ -843,3 +843,13 @@ body.immersive #weather-chip{top:calc(34px + env(safe-area-inset-top));font-size
 #rare-glow.purple{background:radial-gradient(ellipse at center,transparent 55%,rgba(192,132,252,.45))}
 #rare-glow.red{background:radial-gradient(ellipse at center,transparent 50%,rgba(248,113,113,.55))}
 @keyframes rareGlow{from{opacity:0}25%{opacity:1}to{opacity:0}}
+
+/* v5.1 紀錄分類：聊天/戰鬥/系統 */
+#log-tabs{display:flex;gap:6px;margin:6px 0}
+#log-tabs button{padding:4px 12px;border-radius:999px;border:1px solid #d8c9a3;
+  background:#fff8ea;cursor:pointer}
+#log-tabs button.on{background:#c9a227;color:#fff;border-color:#c9a227}
+#log li{border-left:3px solid transparent;padding-left:8px;margin:2px 0}
+#log li.log-chat{border-left-color:#4a7ab5;color:#1d4e79;font-weight:600}
+#log li.log-combat{border-left-color:#c0392b;color:#7b4a3a}
+#log li.log-system{border-left-color:#c9a227;color:#6b5b3e}
