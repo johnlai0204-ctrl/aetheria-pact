@@ -7,12 +7,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>蒼穹盟約 Aetheria Pact — 單機測試版</title>
 <link rel="stylesheet" href="src/style.css">
 </head>
-<body>
+<body data-tab="battle">
 <header>
-  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v1.1 音效BGM＋打擊感（多人架構保留中）</small></h1>
+  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v1.2 橫向沉浸模式（多人架構保留中）</small></h1>
   <div class="hud" id="hud"></div>
 </header>
 <main>
@@ -29,7 +31,7 @@
         <button class="fab" id="fab-teleport" aria-label="瞬移回城">🌀</button>
       </div>
     </div>
-    <div class="bar-wrap"><div id="hpbar"></div><span id="hptext"></span></div>
+    <div class="bar-wrap hp"><div id="hpbar"></div><span id="hptext"></span></div>
     <div class="bar-wrap mp"><div id="mpbar"></div><span id="mptext"></span></div>
     <div class="bar-wrap exp"><div id="expbar"></div><span id="exptext"></span></div>
     <div class="skillbar" id="skillbar"></div>
@@ -105,6 +107,7 @@
 </nav>
 <footer>單機測試版：不需後端，開啟即玩。多人連線架構（server/ + online.html）完整保留，之後可切換。</footer>
 <script src="src/audio.js"></script>
+<script src="src/immersive.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v1.1（音效BGM＋打擊感）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v1.2（橫向沉浸模式）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -1124,5 +1124,5 @@ $("btn-daily-claim").onclick=()=>{
   fwd("fab-auto","btn-auto"); fwd("fab-potion","btn-potion"); fwd("fab-teleport","btn-teleport");
 })();
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v0.9。組隊、加血盟，然後挑戰攻城！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v1.2。組隊、加血盟，然後挑戰攻城！");
 requestAnimationFrame(loop);

@@ -112,3 +112,120 @@ body{touch-action:manipulation;overscroll-behavior-y:none;
   canvas#game{max-height:calc(100dvh - 210px);object-fit:contain}
   .skillbar button{min-height:52px}
 }
+
+/* ===== v1.2 手機橫向沉浸模式 =====
+   由 src/immersive.js 依 (orientation:landscape) and (max-height:500px)
+   and (pointer:coarse) 加上 body.immersive；平板/桌機/直向不觸發。
+   畫布維持 8:5 不變形鋪滿高度，寬螢幕兩側留作拇指 HUD 區。 */
+#immersive-menu,#immersive-fs,#immersive-close,#immersive-toast,#immersive-hint{display:none}
+body.immersive{padding:0;overflow:hidden;height:100dvh;
+  background:radial-gradient(120% 140% at 50% 40%,#232a42 0%,#12141c 70%)}
+body.immersive header,body.immersive footer,body.immersive .desktop-hint,
+body.immersive #tabbar{display:none}
+body.immersive main{position:fixed;inset:0;display:block;padding:0;margin:0;max-width:none}
+body.immersive .stage{display:block;position:absolute;inset:0}
+body.immersive .canvas-wrap{position:absolute;inset:0;display:flex;
+  align-items:center;justify-content:center;border-radius:0;overflow:visible}
+body.immersive canvas#game{height:100dvh;width:min(100dvw,calc(100dvh*1.6));
+  aspect-ratio:8/5;max-height:none;border:none;border-radius:0;object-fit:contain}
+/* 左上：角色名牌＋HP/MP/EXP 半透明 HUD */
+body.immersive .nameplate{top:calc(8px + env(safe-area-inset-top));
+  left:calc(10px + env(safe-area-inset-left));font-size:12px;padding:4px 9px;
+  background:rgba(10,12,20,.55);backdrop-filter:blur(4px);max-width:44vw;z-index:6}
+body.immersive .bar-wrap{position:fixed;z-index:6;margin:0;height:17px;
+  left:calc(10px + env(safe-area-inset-left));width:min(290px,33vw);
+  background:rgba(20,23,36,.55);border:1px solid rgba(255,255,255,.18);
+  border-radius:9px;backdrop-filter:blur(4px)}
+body.immersive .bar-wrap.hp{top:calc(40px + env(safe-area-inset-top))}
+body.immersive .bar-wrap.mp{top:calc(61px + env(safe-area-inset-top))}
+body.immersive .bar-wrap.exp{top:calc(82px + env(safe-area-inset-top));height:12px}
+body.immersive .bar-wrap span{font-size:10px;line-height:17px}
+body.immersive .bar-wrap.exp span{line-height:12px}
+/* 右上：選單/全螢幕鈕＋小地圖 */
+body.immersive #immersive-menu,body.immersive #immersive-fs{display:flex;
+  position:fixed;z-index:65;top:calc(8px + env(safe-area-inset-top));
+  width:48px;height:48px;border-radius:50%;align-items:center;justify-content:center;
+  font-size:21px;padding:0;background:rgba(20,23,36,.62);
+  border:1.5px solid rgba(201,162,39,.8);backdrop-filter:blur(5px)}
+body.immersive #immersive-fs{right:calc(10px + env(safe-area-inset-right))}
+body.immersive #immersive-menu{right:calc(66px + env(safe-area-inset-right))}
+body.immersive #minimap{width:104px;height:65px;opacity:.88;z-index:5;
+  top:calc(64px + env(safe-area-inset-top));
+  right:calc(10px + env(safe-area-inset-right));
+  border:1px solid rgba(201,162,39,.55);border-radius:8px}
+/* 左下搖桿、右下技能（2×2 大顆半透明）＋浮動快捷 */
+body.immersive #joy{left:calc(16px + env(safe-area-inset-left));
+  bottom:calc(16px + env(safe-area-inset-bottom));width:122px;height:122px;z-index:6;
+  background:rgba(255,255,255,.06);backdrop-filter:blur(2px)}
+body.immersive .skillbar{position:fixed;z-index:6;margin:0;display:grid;
+  grid-template-columns:repeat(2,84px);gap:9px;
+  right:calc(12px + env(safe-area-inset-right));
+  bottom:calc(14px + env(safe-area-inset-bottom))}
+body.immersive .skillbar button{min-width:0;min-height:66px;border-radius:16px;
+  font-size:14px;padding:6px 3px;background:rgba(42,47,71,.68);
+  border:1.5px solid rgba(201,162,39,.75);backdrop-filter:blur(5px)}
+body.immersive .skillbar button small{display:none}
+body.immersive .fab-col{display:flex;flex-direction:column;gap:9px;position:fixed;z-index:6;
+  right:calc(16px + env(safe-area-inset-right));
+  bottom:calc(164px + env(safe-area-inset-bottom))}
+body.immersive .fab{width:52px;height:52px;border-radius:50%;font-size:23px;padding:0;
+  background:rgba(27,31,46,.66);border:1.5px solid rgba(201,162,39,.75);
+  backdrop-filter:blur(4px)}
+/* 一般控制列隱藏；聊天輸入保留為底部中央半透明浮層 */
+body.immersive .controls{display:none}
+body.immersive .controls.chatbar{display:flex;position:fixed;z-index:6;margin:0;
+  left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));
+  width:min(340px,36vw);opacity:.5;transition:opacity .2s}
+body.immersive .controls.chatbar:focus-within{opacity:1}
+body.immersive .controls.chatbar input{width:100%;font-size:16px;min-height:40px;
+  background:rgba(18,20,28,.8);color:#fff;border:1px solid rgba(201,162,39,.6);
+  border-radius:20px;padding:6px 14px}
+/* 登入列改置中浮層（橫向未登入時仍可操作） */
+body.immersive .loginbar{position:fixed;z-index:80;left:50%;top:50%;
+  transform:translate(-50%,-50%);width:min(560px,92vw);margin:0;padding:16px;
+  background:rgba(20,23,36,.94);border:1px solid #c9a227;border-radius:14px;
+  backdrop-filter:blur(8px)}
+body.immersive .loginbar input,body.immersive .loginbar select{font-size:16px;min-height:44px}
+/* 聊天/系統訊息浮層與全螢幕一次性提示 */
+body.immersive #immersive-toast{display:block;position:fixed;z-index:55;
+  left:50%;transform:translateX(-50%);bottom:calc(56px + env(safe-area-inset-bottom));
+  max-width:min(560px,58vw);padding:7px 14px;border-radius:16px;text-align:center;
+  background:rgba(10,12,20,.62);color:#f3ecd8;font-size:13px;pointer-events:none;
+  opacity:0;transition:opacity .3s;backdrop-filter:blur(4px)}
+body.immersive #immersive-toast.show{opacity:1}
+body.immersive #immersive-hint{position:fixed;z-index:90;left:50%;
+  transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));
+  align-items:center;gap:10px;padding:8px 12px;border-radius:22px;font-size:13px;
+  background:rgba(20,23,36,.88);border:1px solid #c9a227;backdrop-filter:blur(6px)}
+body.immersive #immersive-hint.show{display:flex}
+body.immersive #immersive-hint button{min-height:40px;border-radius:18px;padding:6px 14px}
+/* 選單覆蓋面板：右側滑出、可捲動，底部分頁列跟著面板走 */
+body.immersive aside{display:none}
+body.immersive.immersive-menu-open aside{display:block;position:fixed;z-index:60;
+  top:0;bottom:0;right:0;width:min(430px,76vw);overflow-y:auto;
+  -webkit-overflow-scrolling:touch;padding:58px 12px 84px;
+  padding-right:calc(12px + env(safe-area-inset-right));
+  background:rgba(18,20,30,.95);border-left:1px solid #c9a227;
+  backdrop-filter:blur(10px);box-shadow:-18px 0 44px rgba(0,0,0,.55)}
+body.immersive.immersive-menu-open #tabbar{display:grid;grid-template-columns:repeat(6,1fr);
+  position:fixed;z-index:62;bottom:0;right:0;width:min(430px,76vw);
+  background:rgba(20,23,36,.97);border-top:1px solid #c9a227;
+  padding-bottom:env(safe-area-inset-bottom)}
+body.immersive.immersive-menu-open #tabbar button{background:none;border:none;border-radius:0;
+  color:#9aa0b5;font-size:19px;min-height:58px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;padding:6px 0}
+body.immersive.immersive-menu-open #tabbar button span{font-size:11px}
+body.immersive.immersive-menu-open #tabbar button.on{color:#ffd970;background:rgba(201,162,39,.14)}
+body.immersive.immersive-menu-open #immersive-close{display:block;position:fixed;z-index:66;
+  top:calc(8px + env(safe-area-inset-top));
+  right:calc(122px + env(safe-area-inset-right));min-height:44px;border-radius:22px;
+  padding:8px 16px;background:rgba(20,23,36,.85);backdrop-filter:blur(5px)}
+body.immersive aside .card{display:none;font-size:15px}
+body.immersive[data-tab="battle"] aside .card,
+body.immersive[data-tab="char"] aside .card[data-group="char"],
+body.immersive[data-tab="bag"] aside .card[data-group="bag"],
+body.immersive[data-tab="quest"] aside .card[data-group="quest"],
+body.immersive[data-tab="social"] aside .card[data-group="social"],
+body.immersive[data-tab="more"] aside .card[data-group="more"]{display:block}
+body.immersive aside .card button{min-height:44px}
+body.immersive aside .card input,body.immersive aside .card select{font-size:16px;min-height:44px}

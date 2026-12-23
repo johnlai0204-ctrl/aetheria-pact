@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v1.1 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v1.2 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "1.1";
+export const VERSION = "1.2";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -1048,13 +1048,15 @@ export function createServer(){
         .map(c => ({ name:c.name, cls:c.cls, level:c.level, kills:c.kills })) });
 
     const STATIC = { "/":"online.html", "/online.html":"online.html", "/index.html":"index.html",
-      "/src/game.js":"src/game.js", "/src/style.css":"src/style.css", "/src/art.js":"src/art.js", "/src/audio.js":"src/audio.js" };
+      "/src/game.js":"src/game.js", "/src/style.css":"src/style.css", "/src/art.js":"src/art.js", "/src/audio.js":"src/audio.js", "/src/immersive.js":"src/immersive.js",
+      "/manifest.webmanifest":"manifest.webmanifest", "/icon-192.png":"icon-192.png", "/icon-512.png":"icon-512.png" };
     if (req.method === "GET" && STATIC[url.pathname]){
       const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
       const file = path.join(root, STATIC[url.pathname]);
-      const type = file.endsWith(".css") ? "text/css" : file.endsWith(".js") ? "text/javascript" : "text/html";
+      const type = file.endsWith(".css") ? "text/css" : file.endsWith(".js") ? "text/javascript"
+        : file.endsWith(".webmanifest") ? "application/manifest+json" : file.endsWith(".png") ? "image/png" : "text/html";
       try { const content = fs.readFileSync(file);
-        res.writeHead(200, { "Content-Type": type + "; charset=utf-8" }); return res.end(content);
+        res.writeHead(200, { "Content-Type": type === "image/png" ? type : type + "; charset=utf-8" }); return res.end(content);
       } catch { return json(res, 404, { error:"frontend file missing" }); }
     }
     return json(res, 404, { error:"not found" });

@@ -4,9 +4,12 @@
 <meta name="theme-color" content="#12141c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>蒼穹盟約 — 多人版 v1.1</title><link rel="stylesheet" href="src/style.css"></head>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>蒼穹盟約 — 多人版 v1.2</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v1.1（伺服器權威）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v1.2（伺服器權威）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -29,7 +32,7 @@
       <button class="fab" id="fab-teleport" aria-label="瞬移回城">🌀</button>
     </div>
   </div>
-  <div class="bar-wrap"><div id="hpbar"></div><span id="hptext">HP —</span></div>
+  <div class="bar-wrap hp"><div id="hpbar"></div><span id="hptext">HP —</span></div>
   <div class="bar-wrap mp"><div id="mpbar"></div><span id="mptext">MP —</span></div>
   <div class="bar-wrap exp"><div id="expbar"></div><span id="exptext">EXP —</span></div>
   <div class="skillbar" id="skillbar"></div>
@@ -41,7 +44,7 @@
     <select id="zone" aria-label="地圖"></select>
     <button id="btn-bgm">🎵 音樂</button><button id="btn-sound">🔊 音效</button>
   </div>
-  <div class="controls"><input id="chat" placeholder="聊天（Enter 送出，Esc 回遊戲）" size="36"></div>
+  <div class="controls chatbar"><input id="chat" placeholder="聊天（Enter 送出，Esc 回遊戲）" size="36"></div>
   <p class="hint desktop-hint"><b>WASD</b>移動｜點地面走、點怪物攻擊｜<b>空白</b>普攻｜<b>1–4</b>技能｜<b>E</b>藥水｜<b>T</b>瞬移｜手機左下搖桿＋右下快捷鍵。</p>
 </section>
 <aside>
@@ -112,9 +115,10 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v1.1：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v1.2：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/immersive.js"></script>
 <script>
 const $=id=>document.getElementById(id), cv=$("game"), ctx=cv.getContext("2d");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
