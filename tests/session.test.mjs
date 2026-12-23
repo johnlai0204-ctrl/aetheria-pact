@@ -25,7 +25,7 @@ async function api(p, body, token, admin){
 }
 
 test("v3.4 signed session: verify, tamper, expiry", async () => {
-  assert.equal(VERSION, "4.1");
+  assert.equal(VERSION, "4.2");
   await api("/api/register", { username:"sessalice", password:"secret1" });
   const { data } = await api("/api/login", { username:"sessalice", password:"secret1" });
   assert.match(data.token, /^v1\./, "login returns signed token");
@@ -43,7 +43,7 @@ test("v3.4 signed session: verify, tamper, expiry", async () => {
   await api("/api/character", { name:"sessalice", cls:"knight" }, data.token);
   const me = await api("/api/me", null, data.token);
   assert.equal(me.status, 200);
-  assert.equal(me.data.version, "4.1");
+  assert.equal(me.data.version, "4.2");
 });
 
 test("GM kick and ban revoke sessions (epoch)", async () => {
@@ -92,7 +92,7 @@ test("manifest relative paths + Pages workflow test gate, frontend only", () => 
   assert.match(index, /location\.replace\("online\.html"/);
   assert.match(index, /href="single\.html"/);
   const single = fs.readFileSync(new URL("../single.html", import.meta.url), "utf8");
-  assert.match(single, /單機測試版 v4\.1/);
+  assert.match(single, /單機測試版 v4\.2/);
   assert.match(wf, /npm run build/); // dist 含 single.html
   const render = fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8");
   assert.match(render, /SESSION_SECRET/);
@@ -104,10 +104,10 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
   assert.equal(anon.status, 401, "anonymous reports rejected");
   const login = await api("/api/login", { username:"sessalice", password:"secret1" });
   const r1 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"4.1", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"4.2", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r1.status, 200); assert.equal(r1.data.deduped, false);
   const r2 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"4.1", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"4.2", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r2.data.deduped, true, "same message within 60s deduped");
   const ov = await api("/api/admin/overview", null, null, true);
   assert.ok(ov.data.clientErrors24h >= 1);
@@ -121,7 +121,7 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
 test("v3.5 frontend: version banner, reconnect overlay, adaptive quality", () => {
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
-  assert.match(online, /const CLIENT_VERSION="4\.1"/);
+  assert.match(online, /const CLIENT_VERSION="4\.2"/);
   assert.match(online, /function checkVersion\(serverVersion\)/);
   assert.match(online, /id="version-banner"/);
   assert.match(online, /reportClientError\("draw"/);
@@ -330,4 +330,24 @@ test("v4.1 paragon, world boss enrage config, siege season", async () => {
   assert.match(src, /enraged/);
   assert.match(src, /狂暴龍裔/);
   assert.match(src, /dmgBy/);
+});
+
+test("v4.1.1 screen wake lock prevents phone sleep while playing", () => {
+  const html = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
+  assert.match(html, /navigator\.wakeLock\.request\("screen"\)/);
+  assert.match(html, /btn-wakelock/);
+  assert.match(html, /visibilitychange/);
+});
+
+test("v4.2 offline gains claim", async () => {
+  const { claimOffline } = await import("../server/server.mjs");
+  const now = Date.now();
+  const ch = { level:20, exp:0, gold:0, potions:0 };
+  assert.equal(claimOffline(ch, now - 10*60*1000, now), null, "under 30min no claim");
+  const r = claimOffline(ch, now - 8*3600000, now);
+  assert.equal(r.hours, 8);
+  assert.equal(r.exp, 8*20*120);
+  assert.equal(r.gold, 8*20*40);
+  const r2 = claimOffline({ level:10, exp:0, gold:0, potions:0 }, now - 48*3600000, now);
+  assert.equal(r2.hours, 12, "capped at 12h");
 });

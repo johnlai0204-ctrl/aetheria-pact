@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v4.1（賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v4.2（離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -15,7 +15,7 @@ export { Weather };
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "4.1";
+export const VERSION = "4.2";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -2358,6 +2358,21 @@ export function checkReturnReward(ch, prevLoginAt, now = Date.now()){
   ch.lastReturnAt = now; ch.returnPending = reward;
   return reward;
 }
+export function claimOffline(ch, prevAt, now = Date.now()){
+  if (!ch || !prevAt) return null;
+  const gapMs = now - prevAt;
+  if (gapMs < 30*60*1000) return null;              // 離線未滿 30 分鐘不結算
+  const hours = Math.min(12, gapMs/3600000);          // 上限 12 小時
+  const reward = { hours:Math.round(hours*10)/10,
+    exp:Math.floor(hours * ch.level * 120),
+    gold:Math.floor(hours * ch.level * 40),
+    potions:Math.floor(hours/2), at:now };
+  ch.gold += reward.gold; ch.potions += reward.potions;
+  ch.exp += reward.exp;
+  while (ch.exp >= expNeed(ch.level)){ ch.exp -= expNeed(ch.level); ch.level++; }
+  ch.offlinePending = reward;
+  return reward;
+}
 export function ensureAbyssWeek(ch){
   const wk = weekKeyOf();
   if (ch.abyssWeek !== wk){ ch.abyssWeek = wk; ch.abyssWeekBest = 0; }
@@ -2398,7 +2413,7 @@ function mePayload(ch){
     partyInvite: partyInvites.get(ch.username) || null,
     guilds: Object.values(state.guilds).map(g=>({ id:g.id, name:g.name, level:g.level, members:g.members.length })),
     atk:atkOf(ch), def:defOf(ch), maxHp:maxHp(ch), maxMp:maxMp(ch), expNeed:expNeed(ch.level),
-    retention: retentionPayload(ch), tutorial: tutorialPayload(ch), returnPending: ch.returnPending || null,
+    retention: retentionPayload(ch), tutorial: tutorialPayload(ch), returnPending: ch.returnPending || null, offlinePending: ch.offlinePending || null,
     season: { key:seasonKeyOf(), siegeBoard:siegeSeasonBoard(),
       paragon:ch.paragon||0, paragonExp:ch.paragonExp||0 },
     abyss: (()=>{ ensureAbyssWeek(ch); return { coins:ch.abyssCoins||0,
@@ -2533,9 +2548,11 @@ export function createServer(){
       const retCh = state.characters[body.username]
         ? migrateChar(state.characters[body.username]) : null;
       const returnReward = retCh ? checkReturnReward(retCh, prevLoginAt) : null;
+      const offlineReward = retCh ? claimOffline(retCh, retCh.lastOfflineAt || prevLoginAt) : null;
+      if (retCh) retCh.lastOfflineAt = Date.now();
       save();
       const token = signSession(body.username);
-      return json(res, 200, { token, hasCharacter: !!state.characters[body.username], returnReward });
+      return json(res, 200, { token, hasCharacter: !!state.characters[body.username], returnReward, offlineReward });
     }
     if (url.pathname === "/api/character" && req.method === "POST"){
       if (!user) return json(res, 401, { error:"請先登入" });
@@ -2550,6 +2567,7 @@ export function createServer(){
       // 自動登入不經 /api/login：用帳號上次登入時間判斷回流（發放後更新時間避免重複）
       const acc = state.accounts[user];
       if (acc && checkReturnReward(ch, acc.lastLoginAt || 0)){ acc.lastLoginAt = Date.now(); save(); }
+      if (claimOffline(ch, ch.lastOfflineAt || 0)){ ch.lastOfflineAt = Date.now(); save(); }
       return json(res, 200, mePayload(ch));
     }
     if (url.pathname === "/api/tutorial" && req.method === "POST"){
@@ -2575,6 +2593,11 @@ export function createServer(){
         ch.inv.push(gear); text += `：【${gear.rarName}】${gear.icon}${gear.name}`;
       } else for (const [k,v] of Object.entries(item.reward)) ch[k] = (ch[k]||0) + v;
       save(); return ok({ text });
+    }
+    if (url.pathname === "/api/offline-ack" && req.method === "POST"){
+      if (need()) return;
+      ch.offlinePending = null; save();
+      return json(res, 200, { ok:true });
     }
     if (url.pathname === "/api/return-ack" && req.method === "POST"){
       if (need()) return;
@@ -3806,6 +3829,7 @@ export function createServer(){
           const opp = m?.fighters.find(x => x !== f);
           if (m && f && opp) finishArena(m, opp, `${ch.name} 斷線判負`);
         } }
+      if (client.char) client.char.lastOfflineAt = Date.now();
       clients.delete(client);
       if (client.dungeonId){ const d = dungeons.get(client.dungeonId);
         client.scope = null; client.dungeonId = null;

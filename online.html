@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v4.1 賽季與榮譽</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v4.2 離線掛機</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.1 賽季與榮譽（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.2 離線掛機（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -165,7 +165,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v4.1（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v4.2（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -306,7 +306,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="4.1";
+const CLIENT_VERSION="4.2";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -566,6 +566,13 @@ $("btn-tutorial-claim").onclick=async()=>{
 $("btn-tutorial-skip").onclick=()=>{ tutorialDismissed=true; $("tutorial-card").hidden=true; };
 // v3.6 回流歡迎彈窗
 function renderReturn(){
+  const off=meData&&meData.offlinePending;
+  if(off&&!window.__offlineShown){
+    window.__offlineShown=true;
+    log(`🌙 離線掛機結算：離線 ${off.hours} 小時，+${off.exp} 經驗、+${off.gold} 金幣、+${off.potions} 藥水（上限 12 小時）`);
+    showAnnounceToast(`🌙 離線收益 +${off.exp} 經驗 +${off.gold} 金`);
+    api("/api/offline-ack",{}).then(()=>{ if(meData)meData.offlinePending=null; }).catch(()=>{});
+  }
   const r=meData&&meData.returnPending;
   if(!r){ return; }
   $("return-title").textContent=`🎁 歡迎回來，${me?me.name:"冒險者"}！`;
