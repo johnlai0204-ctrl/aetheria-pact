@@ -38,12 +38,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const lastState = msgs => msgs.filter(m => m.type === "state").pop();
 
 test("v2.2 config: fifth zone cloud garden + onsen dungeon, separate daily counts", () => {
-  assert.equal(VERSION, "2.6");
+  assert.equal(VERSION, "2.7");
   assert.equal(ZONES.length, 5);
   const cloud = ZONES[4];
   assert.equal(cloud.id, "cloud"); assert.equal(cloud.name, "雲端花園");
-  assert.equal(cloud.rec, 45); assert.equal(cloud.mons.length, 4);
-  assert.deepEqual(cloud.mons.map(m=>m[0]), ["雲朵綿羊","花精靈","彩虹鳥","風車守衛"]);
+  assert.equal(cloud.rec, 45); assert.ok(cloud.mons.length >= 8); // v2.7 生態擴充
+  for (const n of ["雲朵綿羊","花精靈","彩虹鳥","風車守衛"]) assert.ok(cloud.mons.some(m=>m[0]===n), n);
   assert.ok(cloud.mons.every(m=>m[1]>=45 && m[1]<=60));
   assert.equal(DUNGEONS.temple.daily, 3);
   assert.equal(DUNGEONS.onsen.daily, 2);
@@ -144,7 +144,7 @@ test("old save migration fills v2.2 fields, progress preserved; commission tier 
   assert.equal(c.level, 47); assert.equal(c.gold, 54321); assert.equal(c.zone, 4);
   assert.equal(c.cloudKills, 0); assert.equal(c.onsenClears, 0);
   assert.equal(c.onsenCount, 0);
-  assert.equal(me.data.version, "2.6");
+  assert.equal(me.data.version, "2.7");
   // 高階委託：6 階完成後升 7 階（need 70）
   ch.questTier = 6; ch.questNeed = 60; ch.questKills = 60;
   assert.equal((await api("/api/quest/commission/claim", {}, token)).status, 200);

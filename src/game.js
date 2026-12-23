@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.6（大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；吉卜力風水彩等角、雲端花園/星空溫泉鄉）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.7（怪物生態 AI；大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；吉卜力風水彩等角、雲端花園/星空溫泉鄉）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -11,12 +11,38 @@ const CLASSES = {
   monarch: {name:"君主", hp:290, mp:140, atk:13, def:10, range:56,  speed:2.8, color:"#ffd970",
     skills:[["王者之劍","single",1.9,12,4,""],["盟約祝福","heal",0,25,12,"回復35% HP"],["威嚴","aoe",1.3,20,9,"範圍攻擊"],["天命降臨","single",3.4,35,25,"大招"]]},
 };
+// 怪物資料：[名稱,等級,HP,攻擊,經驗,圖示,性格,群體支援?]；性格 aggro 主動 / passive 被動 / coward 膽小
 const ZONES = [
-  {id:"plain", name:"試煉平原", lv:"Lv1-10", rec:1, bg:"#2c4423", mons:[["野狼",1,60,8,18,"🐺"],["史萊姆",2,80,6,22,"🟢"],["野豬",4,130,11,34,"🐗"]]},
-  {id:"swamp", name:"蛙沼澤", lv:"Lv8-20", rec:8, bg:"#1f3d33", mons:[["毒蛙",9,240,15,90,"🐸"],["沼澤蜥",13,380,20,145,"🦎"],["水妖",17,540,25,210,"🧜"]]},
-  {id:"ruin", name:"古鎮廢墟", lv:"Lv18-32", rec:18, bg:"#3d3423", mons:[["骸骨兵",20,700,30,320,"💀"],["石像鬼",26,1050,38,500,"🗿"],["亡靈法師",31,1350,47,720,"🧙"]]},
-  {id:"mine", name:"熔火礦坑", lv:"Lv30-45", rec:30, bg:"#40231f", mons:[["熔岩怪",33,1800,54,1050,"🌋"],["火蜥蜴",38,2400,64,1500,"🦖"],["礦坑魔像",44,3600,78,2200,"🤖"]]},
-  {id:"cloud", name:"雲端花園", lv:"Lv45-60", rec:45, bg:"#f7e8f4", mons:[["雲朵綿羊",46,2200,92,2100,"🐑"],["花精靈",50,2900,104,2700,"🧚"],["彩虹鳥",54,3900,118,3500,"🦜"],["風車守衛",58,4900,132,4500,"🎡"]]},
+  {id:"plain",name:"試煉平原",lv:"Lv1-10",rec:1,bg:"#2c4423",mons:[
+    ["圓耳野兔",1,45,5,14,"🐰","coward"],["野狼",1,60,8,18,"🐺","aggro",1],
+    ["史萊姆",2,80,6,22,"🟢","passive"],["花斑鹿",3,95,7,28,"🦌","coward"],
+    ["蘑菇精",3,110,8,32,"🍄","passive"],["野豬",4,130,11,34,"🐗","aggro"],
+    ["草原狐",5,150,12,46,"🦊","coward"],["苔背熊",7,210,16,70,"🐻","aggro"],
+    ["苔角雄鹿",9,260,18,92,"🫎","passive"],["草原野牛",10,330,22,120,"🦬","aggro",1]]},
+  {id:"swamp",name:"蛙沼澤",lv:"Lv8-20",rec:8,bg:"#1f3d33",mons:[
+    ["泡泡蝌蚪",8,180,12,70,"🫧","coward"],["毒蛙",9,240,15,90,"🐸","passive"],
+    ["蘆葦龜",11,320,14,120,"🐢","passive"],["沼澤蜥",13,380,20,145,"🦎","aggro"],
+    ["螢火蜻蜓",14,430,18,165,"🪰","coward"],["泥沼蟹",15,500,23,195,"🦀","aggro",1],
+    ["水妖",17,540,25,210,"🧜","passive"],["毒霧蟾",19,650,29,260,"🐸","aggro"],
+    ["垂柳樹妖",20,760,32,320,"🌳","passive"]]},
+  {id:"ruin",name:"古鎮廢墟",lv:"Lv18-32",rec:18,bg:"#3d3423",mons:[
+    ["夜巡蝙蝠",18,560,24,250,"🦇","coward",1],["骸骨兵",20,700,30,320,"💀","passive"],
+    ["廢墟野貓",21,760,32,360,"🐈","coward"],["破牆蜘蛛",22,880,36,430,"🕷️","aggro",1],
+    ["石像鬼",26,1050,38,500,"🗿","aggro"],["燈籠幽魂",27,1120,40,560,"🏮","coward"],
+    ["斷柱魔像",29,1280,44,660,"🗿","passive"],["亡靈法師",31,1350,47,720,"🧙","passive"],
+    ["鎧甲亡將",32,1550,52,850,"♞","aggro"]]},
+  {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f",mons:[
+    ["煤渣小鬼",30,1400,46,820,"👺","coward"],["硫磺蝙蝠",32,1550,49,920,"🦇","coward",1],
+    ["熔岩怪",33,1800,54,1050,"🌋","passive"],["熔火蜘蛛",36,2050,59,1240,"🕷️","aggro",1],
+    ["火蜥蜴",38,2400,64,1500,"🦖","aggro"],["黑曜甲蟲",40,2750,68,1720,"🪲","passive"],
+    ["爆裂火靈",41,3000,73,1950,"🔥","coward"],["礦坑魔像",44,3600,78,2200,"🤖","passive"],
+    ["熔核巨獸",45,4200,86,2700,"🦏","aggro"]]},
+  {id:"cloud",name:"雲端花園",lv:"Lv45-60",rec:45,bg:"#f7e8f4",mons:[
+    ["雲朵綿羊",46,2200,92,2100,"🐑","passive"],["露珠精靈",47,2400,96,2350,"💧","coward"],
+    ["雲絮兔",48,2550,99,2550,"🐰","coward"],["花精靈",50,2900,104,2700,"🧚","passive"],
+    ["星砂鳥",52,3350,110,3150,"🐦","passive"],["彩虹鳥",54,3900,118,3500,"🦜","coward"],
+    ["彩虹狐",55,4200,122,3850,"🦊","coward"],["花園蜂衛",56,4550,127,4200,"🐝","aggro",1],
+    ["風車守衛",58,4900,132,4500,"🎡","aggro"]]},
 ];
 // 副本設定：沉沒神殿每日 3 次、星空溫泉鄉每日 2 次（分開計算），與多人版相同
 const DUNGEONS={
@@ -421,25 +447,54 @@ function spawnPoint(region){ const a=SPAWN_AREAS[region];
   for(let i=0;i<20;i++){ const x=a.x[0]+Math.random()*(a.x[1]-a.x[0]),
       y=a.y[0]+Math.random()*(a.y[1]-a.y[0]);
     if(!Iso.isSafe(x,y))return{x,y}; } return{x:600,y:700}; }
+
+// ===== 怪物生態 AI（v2.7，與多人版伺服器同一套規則）=====
+const MON_AI={territoryR:170,aggroR:165,eliteAggroR:205,bossAggroR:260,leashR:430,
+  bossLeashR:570,attackR:44,patrolSpeed:34,chaseSpeed:80,fleeSpeed:108,returnSpeed:112,
+  fleeHpPct:0.35,packR:230,packMax:3};
+const TEMPER_LABEL={aggro:"⚠ 主動攻擊",passive:"🌿 被動",coward:"🐾 膽小"};
+function initMonAI(m){ m.temper=m.temper||"aggro"; m.homeX=m.homeX??m.x; m.homeY=m.homeY??m.y;
+  m.state=m.state||"patrol"; m.patrolX=m.patrolX??m.x; m.patrolY=m.patrolY??m.y;
+  m.patrolWaitUntil=m.patrolWaitUntil||0; m.face=m.face||1; m.moving=false;
+  m.aggroed=!!m.aggroed; m.fleeUntil=m.fleeUntil||0; m.alertUntil=m.alertUntil||0; return m; }
+function monThreat(m,dmg){ initMonAI(m); const now=Date.now(); m.alertUntil=now+1600;
+  if(m.temper==="coward"&&m.hp<=m.max*MON_AI.fleeHpPct){ m.state="flee"; m.fleeUntil=now+2600; }
+  else if(m.state!=="return"){ m.state="chase"; m.aggroed=true; }
+  if(m.pack){ let called=0;
+    for(const p of monsters){ if(called>=MON_AI.packMax)break;
+      if(p===m||p.boss||p.name!==m.name||p.temper==="coward")continue;
+      if(Math.hypot(p.x-m.x,p.y-m.y)>MON_AI.packR)continue;
+      initMonAI(p); if(p.state==="return"||p.state==="flee")continue;
+      p.state="chase"; p.aggroed=true; p.alertUntil=now+1600; called++; } } }
+function monMove(m,tx,ty,speed,dt,field){ const d=Math.hypot(tx-m.x,ty-m.y);
+  m.moving=d>2; if(!m.moving)return d;
+  const step=Math.min(d,speed*dt), nx=m.x+(tx-m.x)/d*step, ny=m.y+(ty-m.y)/d*step;
+  if(field&&Iso.isSafe(nx,ny)){ m.moving=false; return d; }
+  m.face=tx>=m.x?1:-1;
+  const cl=Iso.clampWorld(nx,ny,!field); m.x=cl.x; m.y=cl.y;
+  return Math.hypot(tx-m.x,ty-m.y); }
 function spawn(){
   if(siege||dungeonRun) return; // 攻城/副本中不刷野怪
   const z = ZONES[S.zone];
   monsters = monsters.filter(m=>m.worldBoss); // 保留世界 BOSS，其餘依分區補滿
   for(const [region,area] of Object.entries(SPAWN_AREAS)){
     while(monsters.filter(m=>!m.boss&&m.region===region).length<area.n){
-      const pool=region==="training"?z.mons.slice(0,Math.max(1,z.mons.length-1))
-                                    :[z.mons[z.mons.length-1]];
+      let pool;
+      if(region==="training"){ pool=[];
+        for(const t of z.mons.slice(0,7)) for(let i=0;i<(t[6]==="aggro"?1:3);i++) pool.push(t);
+      } else pool=region==="elite"?z.mons.slice(-3):z.mons.slice(-2);
       const m=pool[Math.floor(Math.random()*pool.length)], pos=spawnPoint(region);
-      monsters.push({name:m[0], level:m[1], hp:m[2], max:m[2], atk:m[3], exp:m[4], icon:m[5],
+      monsters.push(initMonAI({name:m[0], level:m[1], hp:m[2], max:m[2], atk:m[3], exp:m[4], icon:m[5],
+        temper:m[6]||"passive", pack:!!m[7],
         x:pos.x, y:pos.y, homeX:pos.x, homeY:pos.y, region,
-        cd:0, boss:false, stunUntil:0, flashUntil:0});
+        cd:0, boss:false, stunUntil:0, flashUntil:0}));
     } }
   if(!monsters.some(m=>m.boss&&!m.worldBoss)&&Math.random()<0.25){
     const m=z.mons[z.mons.length-1];
-    monsters.push({name:"★"+m[0]+"王", level:m[1]+3, hp:m[2]*6, max:m[2]*6,
-      atk:Math.floor(m[3]*1.6), exp:m[4]*8, icon:"👑",
+    monsters.push(initMonAI({name:"★"+m[0]+"王", level:m[1]+3, hp:m[2]*6, max:m[2]*6,
+      atk:Math.floor(m[3]*1.6), exp:m[4]*8, icon:"👑", temper:"aggro",
       x:Iso.BOSS_POS.x, y:Iso.BOSS_POS.y, homeX:Iso.BOSS_POS.x, homeY:Iso.BOSS_POS.y,
-      region:"boss", cd:0, boss:true, stunUntil:0, flashUntil:0});
+      region:"boss", cd:0, boss:true, stunUntil:0, flashUntil:0}));
     log("⚠️ BOSS 區稀有 BOSS 出現了！"); beep(110,.6,"sawtooth",.07,55); }
 }
 function makeItem(forceRar, forceSlot, rarBoost=0){
@@ -511,7 +566,7 @@ function damage(m, mult=1, label="攻擊", stun=false){
   const crit = Math.random() < 0.12 + affixSum("crit")/100
     + (petBonusOf()?.kind==="crit"?petBonusOf().pct/100:0);
   const dmg = Math.max(1, Math.floor(atk()*mult*(0.85+Math.random()*0.3)*(crit?1.6:1)));
-  m.hp -= dmg; m.flashUntil = Date.now()+140;
+  m.hp -= dmg; m.flashUntil = Date.now()+140; monThreat(m,dmg);
   if(stun){ m.stunUntil = Date.now()+2000; floater(m.x,m.y-58,"💫 暈眩","#93c5fd",15); }
   floater(m.x,m.y-34,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?24:16);
   if(crit){ SFX.crit(); Feel.hitStop(70); shakeUntil=Date.now()+260; }
@@ -519,8 +574,10 @@ function damage(m, mult=1, label="攻擊", stun=false){
   log(`${label} 對 ${m.name} 造成 ${dmg}${crit?"（暴擊！）":""} 傷害`);
   if(m.hp<=0) kill(m);
 }
-const nearest = () => { let best=null,bd=560; // 大世界只鎖附近怪
-  for(const m of monsters){ const d=Math.hypot(m.x-S.x,m.y-S.y); if(d<bd){bd=d;best=m;} } return best; };
+const nearest = () => { let best=null,bs=1e9; // 大世界只鎖附近怪；自動狩獵避開膽小/逃跑怪
+  for(const m of monsters){ const d=Math.hypot(m.x-S.x,m.y-S.y); if(d>560)continue;
+    const score=d+(m.temper==="coward"?260:0)+(m.state==="flee"?400:0)+(m.boss?120:0);
+    if(score<bs){bs=score;best=m;} } return best; };
 function cast(idx){
   const sk = CLASSES[S.cls].skills[idx]; if(!sk) return;
   const [name,kind,mult,cost,cd] = sk;
@@ -566,7 +623,7 @@ function syncAllies(){
 }
 function allyDamage(a,m){
   const dmg=Math.max(1,Math.floor(atk()*a.atkMul*(0.85+Math.random()*0.3)));
-  m.hp-=dmg; m.flashUntil=Date.now()+120;
+  m.hp-=dmg; m.flashUntil=Date.now()+120; monThreat(m,dmg);
   floater(m.x,m.y-34,dmg,"#93c5fd",14);
   if(m.hp<=0) kill(m);
 }
@@ -578,13 +635,16 @@ function dungeonFloorSpawn(){
     const mob=(cfg.id==="onsen"&&f===2&&i%2)?cfg.floors[2]:cfg.floors[f-1]; // 溫泉鄉第2層混編燈籠妖
     monsters.push({name:mob[0], level:lv+f*2, hp, max:hp,
       atk:(12+lv*1.8+f*4)*cfg.atkMul, exp:Math.floor((120+lv*22)*cfg.expMul),
-      icon:mob[1], x:120+Math.random()*720, y:80+Math.random()*300,
-      cd:0, boss:false, dungeon:true, stunUntil:0, flashUntil:0}); }
+      icon:mob[1], temper:"aggro", x:120+Math.random()*720, y:80+Math.random()*300,
+      cd:0, boss:false, dungeon:true, stunUntil:0, flashUntil:0});
+      const dm=monsters[monsters.length-1]; dm.homeX=dm.x; dm.homeY=dm.y; initMonAI(dm); }
     log(`${cfg.icon} ${cfg.name} 第 ${f} 層：擊敗全部守衛`); }
   else { const hp=Math.floor((2200+lv*260)*cfg.hpMul);
     monsters.push({name:cfg.boss[0], level:lv+6, hp, max:hp, atk:(20+lv*2.2)*cfg.atkMul,
-      exp:Math.floor((900+lv*90)*cfg.expMul), icon:cfg.boss[1], x:480, y:150,
+      exp:Math.floor((900+lv*90)*cfg.expMul), icon:cfg.boss[1], temper:"aggro",
+      x:480, y:150, homeX:480, homeY:150,
       cd:0, boss:true, dungeon:true, stunUntil:0, flashUntil:0});
+    initMonAI(monsters[monsters.length-1]);
     log(`${cfg.icon} 最終層：${cfg.boss[0]}出現！`); beep(110,.6,"sawtooth",.07,55); }
 }
 function startDungeon(kind="temple"){
@@ -630,7 +690,9 @@ function summonWorldBoss(){
   if(Date.now()<S.worldBossAt) return log(`🐲 世界 BOSS 冷卻中，約 ${Math.ceil((S.worldBossAt-Date.now())/60000)} 分鐘後刷新（測試版）`);
   const lv=Math.max(15,S.level), hp=3500+lv*320;
   monsters.push({name:"蒼穹古龍", level:lv+8, hp, max:hp, atk:22+lv*2.4,
-    exp:1500+lv*120, icon:"🐲", x:Iso.BOSS_POS.x, y:Iso.BOSS_POS.y, region:"boss", cd:0, boss:true, worldBoss:true, stunUntil:0, flashUntil:0});
+    exp:1500+lv*120, icon:"🐲", temper:"aggro", x:Iso.BOSS_POS.x, y:Iso.BOSS_POS.y,
+    homeX:Iso.BOSS_POS.x, homeY:Iso.BOSS_POS.y, region:"boss", cd:0, boss:true, worldBoss:true, stunUntil:0, flashUntil:0});
+  initMonAI(monsters[monsters.length-1]);
   log("📢【全服公告】世界 BOSS「蒼穹古龍」降臨！討伐成功有拍賣分紅！");
   AU.SFX.boss(); syncTrack(); renderPanels();
 }
@@ -715,8 +777,9 @@ function siegeWave(n){
   for(let i=0;i<n;i++){
     const lv=Math.max(5,S.level);
     monsters.push({name:"守城軍", level:lv, hp:140+lv*34, max:140+lv*34,
-      atk:8+lv*1.7, exp:40+lv*6, icon:"💂", x:120+Math.random()*720, y:70+Math.random()*160,
+      atk:8+lv*1.7, exp:40+lv*6, icon:"💂", temper:"aggro", x:120+Math.random()*720, y:70+Math.random()*160,
       cd:0, boss:false, siege:true, stunUntil:0, flashUntil:0});
+    const sm=monsters[monsters.length-1]; sm.homeX=sm.x; sm.homeY=sm.y; initMonAI(sm);
   }
   log(`⚔️ 守城軍增援 ${n} 名！`);
 }
@@ -782,24 +845,66 @@ function update(dt){
   }
   { const cl=Iso.clampWorld(S.x,S.y,!!(siege||dungeonRun)); S.x=cl.x; S.y=cl.y; }
   for(const m of [...monsters]){
-    if(now<m.stunUntil) continue;
-    const d=Math.hypot(S.x-m.x,S.y-m.y); m.cd-=dt;
-    if(m.tower) continue;
-    if(!siege&&!dungeonRun&&d>640) continue; // 區域啟用：遠處怪不運算
-    if(!siege&&!dungeonRun&&Iso.isSafe(S.x,S.y)) continue; // 安全區不追不打
-    if(d<230 && d>38){ const nx=m.x+(S.x-m.x)/d*55*dt, ny=m.y+(S.y-m.y)/d*55*dt;
-      if(siege||dungeonRun||!Iso.isSafe(nx,ny)){ m.x=nx; m.y=ny; } }
-    else if(d<=44 && m.cd<=0){ m.cd=1.1;
-      m.atkAt=Date.now();
-      const dmg=Math.max(1,Math.floor(m.atk*(0.8+Math.random()*0.4)-def()*0.55));
-      S.hp-=dmg; floater(S.x,S.y-44,"-"+dmg,"#f87171",15);
-      AU.SFX.hurt(); Feel.hurtFrom(Math.atan2(m.y-S.y,m.x-S.x));
-      if(S.hp<=0){ S.hp=maxHp();
-        if(siege){ endSiege(false,"你在攻城中倒下"); }
-        else if(dungeonRun){ exitDungeon("你在副本中倒下，已傳送回村莊"); }
-        else { AU.SFX.death(); log("💀 你倒下了…在村莊復活（30 級前免死亡懲罰）");
-          S.x=S.tx=Iso.SAFE.x; S.y=S.ty=Iso.SAFE.y; S.target=null; } }
+    initMonAI(m); m.moving=false; m.cd-=dt;
+    if(m.tower||now<m.stunUntil) continue;
+    const field=!siege&&!dungeonRun;
+    const d=Math.hypot(S.x-m.x,S.y-m.y);
+    if(field&&d>640&&m.state==="patrol") continue; // 區域啟用：遠處怪不運算
+    const playerSafe=field&&Iso.isSafe(S.x,S.y);
+    if(m.state==="flee"){
+      if(now<m.fleeUntil){ const dd=Math.max(1,d);
+        monMove(m,m.x+(m.x-S.x)/dd*220,m.y+(m.y-S.y)/dd*220,MON_AI.fleeSpeed,dt,field); continue; }
+      m.state="recover";
     }
+    if(m.state==="recover"){ m.hp=Math.min(m.max,m.hp+m.max*0.04*dt);
+      if(m.hp>=m.max*0.7){ m.state="patrol"; m.aggroed=false; } continue; }
+    if(m.state==="return"){ m.hp=Math.min(m.max,m.hp+m.max*0.09*dt);
+      const hd=monMove(m,m.homeX,m.homeY,MON_AI.returnSpeed,dt,field);
+      if(hd<=6||m.hp>=m.max){ m.hp=Math.max(m.hp,m.max*0.999);
+        m.state="patrol"; m.aggroed=false; m.patrolWaitUntil=now+800; } continue; }
+    // 目標判定：主動怪警戒範圍內追擊；被動/膽小被打才還手
+    let want=false;
+    if(!playerSafe){
+      if(m.aggroed) want=true;
+      else if(m.temper==="aggro"||!field){
+        const r=!field?320:m.boss?MON_AI.bossAggroR:
+          (m.region==="elite"||m.region==="boss")?MON_AI.eliteAggroR:MON_AI.aggroR;
+        if(d<=r){ want=true; m.aggroed=true; m.alertUntil=now+1600; } }
+    }
+    if(want){
+      const leash=m.boss?MON_AI.bossLeashR:MON_AI.leashR;
+      if(field&&(Math.hypot(m.x-m.homeX,m.y-m.homeY)>leash||
+                 Math.hypot(S.x-m.homeX,S.y-m.homeY)>leash+90)){
+        m.state="return"; m.aggroed=false; continue; }
+      m.state="chase";
+      if(d>MON_AI.attackR){ monMove(m,S.x,S.y,MON_AI.chaseSpeed*(m.boss?0.92:1),dt,field); continue; }
+      m.face=S.x>=m.x?1:-1;
+      if(m.cd<=0){ m.cd=1.1; m.atkAt=Date.now();
+        const dmg=Math.max(1,Math.floor(m.atk*(0.8+Math.random()*0.4)-def()*0.55));
+        S.hp-=dmg; floater(S.x,S.y-44,"-"+dmg,"#f87171",15);
+        AU.SFX.hurt(); Feel.hurtFrom(Math.atan2(m.y-S.y,m.x-S.x));
+        if(S.hp<=0){ S.hp=maxHp(); m.aggroed=false;
+          if(field&&!m.boss)m.state="return";
+          if(siege){ endSiege(false,"你在攻城中倒下"); }
+          else if(dungeonRun){ exitDungeon("你在副本中倒下，已傳送回村莊"); }
+          else { AU.SFX.death(); log("💀 你倒下了…在村莊復活（30 級前免死亡懲罰）");
+            S.x=S.tx=Iso.SAFE.x; S.y=S.ty=Iso.SAFE.y; S.target=null; } } }
+      continue;
+    }
+    // 無目標：領地巡邏（隨機走動、停頓）
+    m.state="patrol";
+    if(field&&m.hp<m.max&&Math.hypot(m.x-m.homeX,m.y-m.homeY)>MON_AI.territoryR+60){
+      m.state="return"; continue; }
+    if(now<m.patrolWaitUntil) continue;
+    if(Math.hypot(m.patrolX-m.x,m.patrolY-m.y)<=6){
+      for(let i=0;i<12;i++){ const a=Math.random()*Math.PI*2,
+          r=Math.sqrt(Math.random())*MON_AI.territoryR;
+        const x=m.homeX+Math.cos(a)*r, y=m.homeY+Math.sin(a)*r;
+        if(x<40||y<40||x>Iso.W-40||y>Iso.H-40)continue;
+        if(field&&Iso.isSafe(x,y))continue;
+        m.patrolX=x; m.patrolY=y; break; }
+      m.patrolWaitUntil=now+1400+Math.random()*2600; continue; }
+    monMove(m,m.patrolX,m.patrolY,MON_AI.patrolSpeed,dt,field);
   }
   updateAllies(dt); updateSiege(dt);
   saveTimer+=dt; if(saveTimer>2){ saveTimer=0; save(); renderPanels(); }
@@ -883,11 +988,14 @@ function draw(){
         const rr2=54+5*Math.sin(now/220);
         ctx.beginPath(); ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7); ctx.stroke(); ctx.lineWidth=1; }
       Art.drawMonster(ctx,m,now,S.x,sp);
-      ctx.font="bold 12px sans-serif"; ctx.fillStyle="#5b4636";
+      ctx.font="bold 12px sans-serif";
+      ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636"; // 主動怪紅名警告
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
       const labelY=sp.y-(m.tower?112:m.boss?100:78);
-      ctx.strokeText(`${m.name} Lv.${m.level}`,sp.x,labelY);
-      ctx.fillText(`${m.name} Lv.${m.level}`,sp.x,labelY); ctx.lineWidth=1;
+      const mlabel=`${m.temper==="aggro"?"⚠ ":""}${m.name} Lv.${m.level}`+
+        (m.state==="flee"?" 💨":m.state==="chase"&&now<m.alertUntil?" ❗":"");
+      ctx.strokeText(mlabel,sp.x,labelY);
+      ctx.fillText(mlabel,sp.x,labelY); ctx.lineWidth=1;
       if((S.codex[m.name]||0)>=3 || m.boss){ const bw=m.boss?76:52;
         ctx.fillStyle="rgba(255,250,238,.88)"; Art.rr(ctx,sp.x-bw/2-1,sp.y+9,bw+2,8,4); ctx.fill();
         const hg=ctx.createLinearGradient(sp.x-bw/2,0,sp.x+bw/2,0);
@@ -925,6 +1033,19 @@ function draw(){
       ctx.strokeText("【"+tn+"】",myP.x,myP.y-82);
       ctx.fillText("【"+tn+"】",myP.x,myP.y-82); ctx.lineWidth=1; }
   }
+  if(S.target&&monsters.includes(S.target)){ const m=S.target; // 目標框：性格/等級/狀態/血量
+    ctx.fillStyle="rgba(253,246,227,.94)"; Art.rr(ctx,14,44,218,54,10); ctx.fill();
+    ctx.strokeStyle=m.temper==="aggro"?"#e86a5e":"#c9a86a"; ctx.lineWidth=2;
+    Art.rr(ctx,14,44,218,54,10); ctx.stroke(); ctx.lineWidth=1;
+    ctx.textAlign="left"; ctx.font="bold 14px sans-serif";
+    ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636";
+    ctx.fillText(`${m.icon||""} ${m.name} Lv.${m.level}`,24,64);
+    ctx.font="12px sans-serif"; ctx.fillStyle="#7a6248";
+    const stName={patrol:"巡邏中",chase:"戰鬥中",flee:"逃跑中💨",recover:"回血中",return:"返回領地"}[m.state]||"";
+    ctx.fillText(`${TEMPER_LABEL[m.temper]||""} · ${stName}`,24,82);
+    ctx.fillStyle="rgba(122,92,51,.25)"; Art.rr(ctx,128,72,94,8,4); ctx.fill();
+    ctx.fillStyle="#e86a5e"; Art.rr(ctx,128,72,94*Math.max(0,m.hp/m.max),8,4); ctx.fill();
+    ctx.textAlign="center"; }
   if(siege){ ctx.fillStyle="rgba(255,250,238,.9)"; ctx.fillRect(230,44,500,34);
     ctx.fillStyle="#a9744f"; ctx.font="bold 16px sans-serif";
     const left=Math.max(0,Math.ceil((siege.endsAt-now)/1000));
@@ -1070,8 +1191,12 @@ function renderPanels(){
   }
   $("shop").innerHTML=`藥水 ${S.potions} 瓶｜瞬移卷 ${S.scrolls} 張｜印章 ${S.seal}（5 印章換刻印裝備箱，保底綠裝）`;
   const entries=Object.entries(S.codex);
-  $("codex").innerHTML=entries.length?entries.map(([n,k])=>`${n}：${k} 隻${k>=3?" ✅ 血條顯示":"（3 隻解鎖血條）"}`).join("<br>")
-    :"擊殺怪物累積圖鑑，專注刷同一隻效率最高。";
+  const temperByName={}; for(const z of ZONES)for(const t of z.mons)temperByName[t[0]]=t[6];
+  $("codex").innerHTML=entries.length?entries.map(([n,k])=>{
+      const base=n.replace("★","").replace(/王$/,"");
+      const tp=temperByName[base]?`（${TEMPER_LABEL[temperByName[base]]}）`:"";
+      return `${n}${tp}：${k} 隻${k>=3?" ✅ 血條顯示":"（3 隻解鎖血條）"}`;}).join("<br>")
+    :"擊殺怪物累積圖鑑。⚠紅名為主動攻擊怪，🌿被動、🐾膽小受傷會逃跑。";
   $("party").innerHTML = allies.length ? allies.map(a=>
     `${a.icon} ${a.name}（${a.role==="healer"?"治療":a.role==="tank"?"前排":"輸出"}）HP ${Math.floor(a.hp)}/${a.max}`).join("<br>") +
     `<br>組隊經驗加成 +${S.party.length*10}%`

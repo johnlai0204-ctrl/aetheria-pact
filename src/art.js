@@ -651,6 +651,13 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
 const MON_PALETTE=["#a5dd82","#f2c48d","#a8d8f0","#f2a0b5","#9fd8c9","#c4b0e8"];
 function monKind(m){
   if(m.tower) return "tower";
+  if(/蘑菇/.test(m.name)) return "shroom";
+  if(/龜/.test(m.name)) return "turtle";
+  if(/蝙蝠/.test(m.name)) return "bat";
+  if(/蟹|甲蟲/.test(m.name)) return "crab";
+  if(/蜘蛛/.test(m.name)) return "spider";
+  if(/兔|貓|狐|鹿|熊|牛|蝌蚪|蜻蜓/.test(m.name)) return "beast";
+  if(/樹妖|小鬼|火靈|野牛/.test(m.name)) return "brute";
   if(/綿羊|羊/.test(m.name)) return "sheep";
   if(/精靈|女王/.test(m.name)) return "fairy";
   if(/鳥/.test(m.name)) return "bird";
@@ -668,7 +675,7 @@ function monKind(m){
 function drawMonster(ctx,m,now,playerX=480,at=null){
   const sx=at?at.x:m.x, sy=at?at.y:m.y;
   const kind=monKind(m), sc=m.boss?1.55:1, t=now/1000;
-  const bob=Math.sin(now/300+m.x)*2;
+  const bob=m.moving?Math.abs(Math.sin(now/110+m.x))*3.4:Math.sin(now/300+m.x)*2;
   let hash=0; for(const ch of m.name) hash=(hash*31+ch.charCodeAt(0))%997;
   const col=MON_PALETTE[hash%MON_PALETTE.length];
   shadow(ctx,sx,sy+4,24*sc);
@@ -679,7 +686,7 @@ function drawMonster(ctx,m,now,playerX=480,at=null){
   ctx.save(); ctx.translate(sx+ldx+(playerX>m.x?-kb:kb),sy+bob);
   // 受擊擠壓變形
   const sq=hurt?0.84:1+Math.sin(now/260+m.x)*0.03;
-  ctx.scale(sc*(playerX<m.x?-1:1)*(2-sq),sc*sq);
+  ctx.scale(sc*((m.face?m.face<0:playerX<m.x)?-1:1)*(2-sq),sc*sq); // 依移動方向翻轉
   const body=(x,y,rx,ry,fill)=>{ const g=ctx.createLinearGradient(0,y-ry,0,y+ry);
     g.addColorStop(0,shade(fill,1.16)); g.addColorStop(1,shade(fill,0.86));
     ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(x,y,rx,ry,0,0,7); ctx.fill(); softStroke(ctx,1.6); };
@@ -915,6 +922,75 @@ function drawMonster(ctx,m,now,playerX=480,at=null){
     eye(-5,-38+fy3,3); eye(5,-38+fy3,3); blush(-10,-32+fy3); blush(10,-32+fy3);
     ell(ctx,0,-29+fy3,3.4,4.2,"#a84e3a");
     circ(ctx,0,-34+fy3,6,"rgba(255,243,201,.75)");
+  } else if(kind==="shroom"){ // 蘑菇精：傘蓋＋圓滾身體
+    body(0,-16,14,16,"#fdf3dc");
+    ell(ctx,0,-10,8,9,"#fff8ea",0.9);
+    ctx.fillStyle="#e86a5e"; ctx.beginPath();
+    ctx.moveTo(-24,-28); ctx.quadraticCurveTo(0,-56,24,-28);
+    ctx.quadraticCurveTo(12,-21,0,-23); ctx.quadraticCurveTo(-12,-21,-24,-28);
+    ctx.closePath(); ctx.fill(); softStroke(ctx,1.6);
+    circ(ctx,-11,-36,4,"#fff8ea",0.9); circ(ctx,7,-42,5,"#fff8ea",0.9);
+    circ(ctx,14,-31,3,"#fff8ea",0.9);
+    eye(-5,-19,2.8); eye(5,-19,2.8); blush(-10,-14); blush(10,-14);
+    ell(ctx,-8,2,6,3.4,"#c9a86a"); ell(ctx,8,2,6,3.4,"#c9a86a");
+  } else if(kind==="turtle"){ // 蘆葦龜：苔蘚龜殼＋蘆葦
+    ell(ctx,-15,1,7,4.4,shade(col,0.86)); ell(ctx,15,1,7,4.4,shade(col,0.86));
+    body(-2,-17,25,16,shade(col,0.94));
+    blob(ctx,-8,-27,12,"#86cc62",0.9,4); blob(ctx,8,-24,9,"#74bd5a",0.85,8);
+    ctx.strokeStyle="rgba(122,82,48,.45)"; ctx.lineWidth=1.8;
+    ctx.beginPath(); ctx.ellipse(-2,-17,16,10,0,0,7); ctx.stroke();
+    wline(ctx,-12,-30,-14,-46,"#74bd5a",3); ell(ctx,-14,-49,3.4,7,"#c9a86a");
+    body(24,-24,10.4,9.4,shade(col,1.08));
+    eye(27,-26,2.7); blush(20,-20);
+    circ(ctx,33,-22,1.8,"#7a5230");
+  } else if(kind==="bat"){ // 夜巡蝙蝠：拍翅＋大耳朵
+    const flap=Math.sin(now/130)*10;
+    for(const dir of [-1,1]){ ctx.fillStyle=shade(col,0.85); ctx.beginPath();
+      ctx.moveTo(dir*7,-30);
+      ctx.quadraticCurveTo(dir*34,-48-flap,dir*42,-26-flap);
+      ctx.quadraticCurveTo(dir*30,-30,dir*24,-18);
+      ctx.quadraticCurveTo(dir*15,-24,dir*9,-15);
+      ctx.closePath(); ctx.fill(); softStroke(ctx,1.5); }
+    body(0,-24,14,16,col);
+    ell(ctx,0,-18,8,10,"#fdf3dc",0.9);
+    for(const dir of [-1,1]){ ctx.fillStyle=shade(col,0.92); ctx.beginPath();
+      ctx.moveTo(dir*6,-38); ctx.lineTo(dir*9,-52); ctx.lineTo(dir*13,-39);
+      ctx.closePath(); ctx.fill(); softStroke(ctx,1.1);
+      ell(ctx,dir*9,-44,2.4,4,"#ffb3a0",0.9); }
+    eye(-4.6,-29,3); eye(4.6,-29,3); blush(-9,-23); blush(9,-23);
+    ctx.fillStyle="#ffffff";
+    for(const dx of [-3,3]){ ctx.beginPath(); ctx.moveTo(dx-1.8,-20);
+      ctx.lineTo(dx,-15); ctx.lineTo(dx+1.8,-20); ctx.closePath(); ctx.fill(); }
+  } else if(kind==="crab"){ // 泥沼蟹/黑曜甲蟲：圓殼＋大螯
+    ctx.lineCap="round";
+    for(const dir of [-1,1]) for(let i=0;i<3;i++)
+      wline(ctx,dir*14,-10+i*3,dir*(26+i*3),2+i*2,shade(col,0.85),4.6);
+    body(0,-20,23,15,col);
+    blob(ctx,-7,-28,10,shade(col,1.16),0.75,5);
+    for(const dir of [-1,1]){ circ(ctx,dir*25,-30,9,shade(col,1.02));
+      ctx.fillStyle="#fdf6e9"; ctx.beginPath();
+      ctx.moveTo(dir*25,-38); ctx.lineTo(dir*31,-30); ctx.lineTo(dir*25,-24);
+      ctx.closePath(); ctx.fill(); }
+    wline(ctx,-6,-33,-7,-42,shade(col,0.8),3); wline(ctx,6,-33,7,-42,shade(col,0.8),3);
+    eye(-7,-44,3); eye(7,-44,3); blush(-13,-18); blush(13,-18);
+    ctx.strokeStyle="#7a5230"; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(0,-19,5,0.2*Math.PI,0.8*Math.PI); ctx.stroke();
+  } else if(kind==="spider"){ // 破牆蜘蛛：八腳＋圓腹
+    ctx.lineCap="round";
+    const step=m.moving?Math.sin(now/90)*4:0;
+    for(const dir of [-1,1]) for(let i=0;i<4;i++){
+      const ly=-26+i*8, lift=(i%2?step:-step);
+      ctx.strokeStyle=shade(col,0.78); ctx.lineWidth=4.2;
+      ctx.beginPath(); ctx.moveTo(dir*12,ly);
+      ctx.quadraticCurveTo(dir*28,ly-10,dir*34,2+lift); ctx.stroke(); }
+    body(-4,-22,19,16,col);
+    blob(ctx,-10,-30,9,shade(col,1.15),0.7,6);
+    circ(ctx,-8,-24,3.4,"#f2a0b5",0.85); circ(ctx,1,-17,2.8,"#ffd166",0.85);
+    body(15,-27,11,10,shade(col,1.06));
+    eye(13,-29,2.8); eye(20,-29,2.8); blush(10,-23);
+    ctx.fillStyle="#ffffff";
+    for(const dx of [14,19]){ ctx.beginPath(); ctx.moveTo(dx-1.8,-21);
+      ctx.lineTo(dx,-16.4); ctx.lineTo(dx+1.8,-21); ctx.closePath(); ctx.fill(); }
   } else { // brute：圓潤壯碩怪（獸人系，大眼睛腮紅）
     ctx.lineCap="round";
     wline(ctx,-14,-33,-22,-14,shade(col,0.9),8.4);

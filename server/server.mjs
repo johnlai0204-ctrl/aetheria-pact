@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v2.6（大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v2.7（怪物生態 AI；大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "2.6";
+export const VERSION = "2.7";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -24,12 +24,38 @@ export const CLASSES = {
   monarch:{name:"君主",hp:290,mp:140,atk:13,def:10,range:60,speed:170,color:"#ffd970",
     skills:[["王者之劍","single",1.9,12,4],["盟約祝福","heal",0,25,12],["威嚴","aoe",1.3,20,9],["天命降臨","single",3.4,35,25]]},
 };
+// 怪物資料：[名稱,等級,HP,攻擊,經驗,圖示,性格,群體支援?]；性格 aggro 主動 / passive 被動 / coward 膽小
 export const ZONES = [
-  {id:"plain",name:"試煉平原",lv:"Lv1-10",rec:1,bg:"#2c4423",mons:[["野狼",1,60,8,18,"🐺"],["史萊姆",2,80,6,22,"🟢"],["野豬",4,130,11,34,"🐗"]]},
-  {id:"swamp",name:"蛙沼澤",lv:"Lv8-20",rec:8,bg:"#1f3d33",mons:[["毒蛙",9,240,15,90,"🐸"],["沼澤蜥",13,380,20,145,"🦎"],["水妖",17,540,25,210,"🧜"]]},
-  {id:"ruin",name:"古鎮廢墟",lv:"Lv18-32",rec:18,bg:"#3d3423",mons:[["骸骨兵",20,700,30,320,"💀"],["石像鬼",26,1050,38,500,"🗿"],["亡靈法師",31,1350,47,720,"🧙"]]},
-  {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f",mons:[["熔岩怪",33,1800,54,1050,"🌋"],["火蜥蜴",38,2400,64,1500,"🦖"],["礦坑魔像",44,3600,78,2200,"🤖"]]},
-  {id:"cloud",name:"雲端花園",lv:"Lv45-60",rec:45,bg:"#f7e8f4",mons:[["雲朵綿羊",46,2200,92,2100,"🐑"],["花精靈",50,2900,104,2700,"🧚"],["彩虹鳥",54,3900,118,3500,"🦜"],["風車守衛",58,4900,132,4500,"🎡"]]},
+  {id:"plain",name:"試煉平原",lv:"Lv1-10",rec:1,bg:"#2c4423",mons:[
+    ["圓耳野兔",1,45,5,14,"🐰","coward"],["野狼",1,60,8,18,"🐺","aggro",1],
+    ["史萊姆",2,80,6,22,"🟢","passive"],["花斑鹿",3,95,7,28,"🦌","coward"],
+    ["蘑菇精",3,110,8,32,"🍄","passive"],["野豬",4,130,11,34,"🐗","aggro"],
+    ["草原狐",5,150,12,46,"🦊","coward"],["苔背熊",7,210,16,70,"🐻","aggro"],
+    ["苔角雄鹿",9,260,18,92,"🫎","passive"],["草原野牛",10,330,22,120,"🦬","aggro",1]]},
+  {id:"swamp",name:"蛙沼澤",lv:"Lv8-20",rec:8,bg:"#1f3d33",mons:[
+    ["泡泡蝌蚪",8,180,12,70,"🫧","coward"],["毒蛙",9,240,15,90,"🐸","passive"],
+    ["蘆葦龜",11,320,14,120,"🐢","passive"],["沼澤蜥",13,380,20,145,"🦎","aggro"],
+    ["螢火蜻蜓",14,430,18,165,"🪰","coward"],["泥沼蟹",15,500,23,195,"🦀","aggro",1],
+    ["水妖",17,540,25,210,"🧜","passive"],["毒霧蟾",19,650,29,260,"🐸","aggro"],
+    ["垂柳樹妖",20,760,32,320,"🌳","passive"]]},
+  {id:"ruin",name:"古鎮廢墟",lv:"Lv18-32",rec:18,bg:"#3d3423",mons:[
+    ["夜巡蝙蝠",18,560,24,250,"🦇","coward",1],["骸骨兵",20,700,30,320,"💀","passive"],
+    ["廢墟野貓",21,760,32,360,"🐈","coward"],["破牆蜘蛛",22,880,36,430,"🕷️","aggro",1],
+    ["石像鬼",26,1050,38,500,"🗿","aggro"],["燈籠幽魂",27,1120,40,560,"🏮","coward"],
+    ["斷柱魔像",29,1280,44,660,"🗿","passive"],["亡靈法師",31,1350,47,720,"🧙","passive"],
+    ["鎧甲亡將",32,1550,52,850,"♞","aggro"]]},
+  {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f",mons:[
+    ["煤渣小鬼",30,1400,46,820,"👺","coward"],["硫磺蝙蝠",32,1550,49,920,"🦇","coward",1],
+    ["熔岩怪",33,1800,54,1050,"🌋","passive"],["熔火蜘蛛",36,2050,59,1240,"🕷️","aggro",1],
+    ["火蜥蜴",38,2400,64,1500,"🦖","aggro"],["黑曜甲蟲",40,2750,68,1720,"🪲","passive"],
+    ["爆裂火靈",41,3000,73,1950,"🔥","coward"],["礦坑魔像",44,3600,78,2200,"🤖","passive"],
+    ["熔核巨獸",45,4200,86,2700,"🦏","aggro"]]},
+  {id:"cloud",name:"雲端花園",lv:"Lv45-60",rec:45,bg:"#f7e8f4",mons:[
+    ["雲朵綿羊",46,2200,92,2100,"🐑","passive"],["露珠精靈",47,2400,96,2350,"💧","coward"],
+    ["雲絮兔",48,2550,99,2550,"🐰","coward"],["花精靈",50,2900,104,2700,"🧚","passive"],
+    ["星砂鳥",52,3350,110,3150,"🐦","passive"],["彩虹鳥",54,3900,118,3500,"🦜","coward"],
+    ["彩虹狐",55,4200,122,3850,"🦊","coward"],["花園蜂衛",56,4550,127,4200,"🐝","aggro",1],
+    ["風車守衛",58,4900,132,4500,"🎡","aggro"]]},
 ];
 // ---------- 大世界（v2.6）：野外 2140x1340（約舊 960x600 的 5 倍面積）----------
 // 分區：南村莊安全區 / 中西部練功區 / 東部菁英區 / 北部 BOSS 區；副本/攻城維持 960x600。
@@ -60,6 +86,163 @@ export function spawnPoint(region){
 // 區域啟用：附近無玩家（640 內）的野怪不運算 AI，保伺服器效能
 export const monsterActive = (m, positions) =>
   positions.some(q => Math.hypot(q.x-m.x,q.y-m.y) <= WORLD.ACTIVATE_R);
+// ---------- 怪物生態 AI（v2.7）----------
+// 巡邏領地 / 警戒 / 脫戰半徑與速度；菁英與 BOSS 警戒更大、追更遠。
+export const MON_AI = { territoryR:170, aggroR:165, eliteAggroR:205, bossAggroR:260,
+  leashR:430, bossLeashR:570, attackR:44, patrolSpeed:34, chaseSpeed:80,
+  fleeSpeed:108, returnSpeed:112, fleeHpPct:0.35, packR:230, packMax:3 };
+export const temperOf = m => m.temper || "aggro";
+export function initMonsterAI(m, opts={}){
+  m.temper = m.temper || opts.temper || "aggro";
+  m.homeX = m.homeX ?? m.x; m.homeY = m.homeY ?? m.y;
+  m.state = m.state || "patrol";
+  m.patrolX = m.patrolX ?? m.x; m.patrolY = m.patrolY ?? m.y;
+  m.patrolWaitUntil = m.patrolWaitUntil || 0;
+  m.face = m.face || 1; m.moving = false;
+  m.threat = m.threat instanceof Map ? m.threat : new Map();
+  m.targetId = m.targetId || null;
+  m.fleeUntil = m.fleeUntil || 0; m.fleeFrom = m.fleeFrom || null;
+  m.alertUntil = m.alertUntil || 0;
+  return m;
+}
+const aiDist = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+function aiMove(m, tx, ty, speed, dt, field){
+  const d = Math.hypot(tx-m.x, ty-m.y);
+  m.moving = d > 2;
+  if (!m.moving) return d;
+  const step = Math.min(d, speed*dt);
+  const nx = m.x + (tx-m.x)/d*step, ny = m.y + (ty-m.y)/d*step;
+  if (field && isSafeZone(nx,ny)){ m.moving = false; return d; } // 怪物不進安全區
+  m.face = tx >= m.x ? 1 : -1;
+  m.x = Math.max(24, Math.min((field?WORLD.W:WORLD.SW)-24, nx));
+  m.y = Math.max(24, Math.min((field?WORLD.H:WORLD.SH)-24, ny));
+  return Math.hypot(tx-m.x, ty-m.y);
+}
+export function monsterAggroR(m){
+  if (m.boss || m.worldBoss) return MON_AI.bossAggroR;
+  if (m.region === "elite" || m.region === "boss") return MON_AI.eliteAggroR;
+  return MON_AI.aggroR;
+}
+export function monsterLeashR(m){
+  return (m.boss || m.worldBoss) ? MON_AI.bossLeashR : MON_AI.leashR;
+}
+// 受擊登記仇恨；膽小怪低血逃跑；群體怪呼叫同類支援（peers 為同場怪物清單）
+export function damageMonsterThreat(m, attackerId, dmg, peers=null, now=Date.now()){
+  initMonsterAI(m);
+  m.threat.set(attackerId, (m.threat.get(attackerId)||0) + Math.max(1,dmg));
+  m.alertUntil = now + 1600;
+  if (temperOf(m) === "coward" && m.hp <= m.max*MON_AI.fleeHpPct){
+    m.state = "flee"; m.fleeUntil = now + 2600; m.fleeFrom = attackerId;
+  } else if (m.state !== "return"){
+    m.state = "chase"; m.targetId = attackerId;
+  }
+  if (m.pack && peers){
+    let called = 0;
+    for (const p of peers){
+      if (called >= MON_AI.packMax) break;
+      if (p === m || p.boss || p.name !== m.name || temperOf(p) === "coward") continue;
+      if (aiDist(p,m) > MON_AI.packR) continue;
+      initMonsterAI(p);
+      if (p.state === "return" || p.state === "flee") continue;
+      p.threat.set(attackerId, (p.threat.get(attackerId)||0) + Math.max(1,dmg)*0.6);
+      p.state = "chase"; p.targetId = attackerId; p.alertUntil = now + 1600;
+      called++;
+    }
+  }
+}
+// 生態 AI 單步（伺服器權威；players=[{id,x,y,hp?,safe?}]，回傳 {attack:player|null}）
+// field=true 為野外大世界（安全區/領地/脫戰規則），副本/攻城為封閉場地（全主動、長脫戰）
+export function stepMonsterAI(m, players, dt, opts={}){
+  const now = opts.now ?? Date.now();
+  const field = opts.field !== false;
+  initMonsterAI(m);
+  m.moving = false;
+  if (m.tower || now < (m.stunUntil||0)) return { attack:null };
+  const home = { x:m.homeX, y:m.homeY };
+  const valid = p => p && p.hp !== 0 && !(field && (p.safe || isSafeZone(p.x,p.y)));
+  const byId = id => players.find(p => p.id === id && valid(p));
+  // 膽小逃跑：往遠離攻擊者方向跑一段，之後停下回血（recover）
+  if (m.state === "flee"){
+    const from = byId(m.fleeFrom) || players.find(p=>p.id===m.fleeFrom);
+    if (now < m.fleeUntil && from){
+      const d = Math.max(1, aiDist(m,from));
+      aiMove(m, m.x+(m.x-from.x)/d*220, m.y+(m.y-from.y)/d*220, MON_AI.fleeSpeed, dt, field);
+      return { attack:null };
+    }
+    m.state = "recover";
+  }
+  if (m.state === "recover"){
+    m.hp = Math.min(m.max, m.hp + m.max*0.04*dt);
+    if (m.hp >= m.max*0.7){ m.state = "patrol"; m.threat.clear(); m.targetId = null; }
+    return { attack:null };
+  }
+  // 脫戰返回：回領地並回血，到家或滿血後恢復巡邏
+  if (m.state === "return"){
+    m.hp = Math.min(m.max, m.hp + m.max*0.09*dt);
+    const d = aiMove(m, home.x, home.y, MON_AI.returnSpeed, dt, field);
+    if (d <= 6 || m.hp >= m.max){
+      m.hp = Math.max(m.hp, m.max*0.999); m.state = "patrol";
+      m.threat.clear(); m.targetId = null; m.patrolWaitUntil = now + 800;
+    }
+    return { attack:null };
+  }
+  // 目標選擇：仇恨最高者；主動怪另掃警戒範圍
+  let target = null, bestThreat = 0;
+  for (const [id,t] of m.threat){
+    const p = byId(id);
+    if (!p){ m.threat.delete(id); continue; }
+    if (t > bestThreat){ bestThreat = t; target = p; }
+  }
+  if (!target && (temperOf(m) === "aggro" || !field)){
+    const r = field ? monsterAggroR(m) : 320;
+    let nd = 1e9;
+    for (const p of players){
+      if (!valid(p)) continue;
+      const d = aiDist(m,p);
+      if (d <= r && d < nd){ nd = d; target = p; }
+    }
+    if (target){ m.threat.set(target.id, 1); m.alertUntil = now + 1600; }
+  }
+  if (target){
+    const leash = field ? monsterLeashR(m) : 1200;
+    const tooFar = aiDist(m,home) > leash || aiDist(target,home) > leash + 90;
+    if (field && tooFar){
+      m.state = "return"; m.threat.clear(); m.targetId = null;
+      return { attack:null };
+    }
+    m.state = "chase"; m.targetId = target.id;
+    const d = aiDist(m,target);
+    if (d > MON_AI.attackR){
+      aiMove(m, target.x, target.y,
+        MON_AI.chaseSpeed * (m.boss?0.92:1), dt, field);
+      return { attack:null };
+    }
+    m.face = target.x >= m.x ? 1 : -1;
+    if ((m.cd||0) <= 0){ m.cd = 1.1; m.atkAt = now; return { attack:target }; }
+    return { attack:null };
+  }
+  // 無目標：領地內巡邏（隨機走動、停頓、轉向）
+  m.state = "patrol"; m.targetId = null;
+  if (field && m.hp < m.max && aiDist(m,home) > MON_AI.territoryR + 60){
+    m.state = "return"; return { attack:null };
+  }
+  if (now < m.patrolWaitUntil) return { attack:null };
+  const pd = Math.hypot(m.patrolX-m.x, m.patrolY-m.y);
+  if (pd <= 6){
+    // 挑新巡邏點：領地半徑內、不進安全區
+    for (let i=0;i<12;i++){
+      const a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*MON_AI.territoryR;
+      const x = home.x + Math.cos(a)*r, y = home.y + Math.sin(a)*r;
+      if (x<40||y<40||x>WORLD.W-40||y>WORLD.H-40) continue;
+      if (field && isSafeZone(x,y)) continue;
+      m.patrolX = x; m.patrolY = y; break;
+    }
+    m.patrolWaitUntil = now + 1400 + Math.random()*2600; // 停頓
+    return { attack:null };
+  }
+  aiMove(m, m.patrolX, m.patrolY, MON_AI.patrolSpeed, dt, field);
+  return { attack:null };
+}
 export const RARITIES = [["white","白",.55,1,2],["green","綠",.30,2.2,5],["blue","藍",.11,5,11],["purple","紫",.033,14,22],["red","紅",.007,40,42]];
 const GEAR = [["長劍","weapon","🗡️"],["雙手劍","weapon","⚔️"],["匕首","weapon","🔪"],["長弓","weapon","🏹"],["法杖","weapon","🪄"],
   ["盾牌","armor","🛡️"],["鎧甲","armor","🥋"],["頭盔","armor","⛑️"],["長靴","armor","🥾"],["戒指","accessory","💍"]];
@@ -627,21 +810,27 @@ function newMonster(t, zone, boss=false, region="training"){
   return { id:"m"+(++monSeq), name:boss?"★"+t[0]+"王":t[0], level:t[1]+(boss?3:0),
     hp:boss?t[2]*6:t[2], max:boss?t[2]*6:t[2], atk:boss?Math.floor(t[3]*1.6):t[3],
     exp:boss?t[4]*8:t[4], icon:boss?"👑":t[5], zone, boss, region:boss?"boss":region,
+    temper:boss?"aggro":(t[6]||"passive"), pack:!!t[7],
     x:pos.x, y:pos.y, homeX:pos.x, homeY:pos.y,
     cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() };
 }
 function spawnZone(zi){
   const z = ZONES[zi], list = fieldMonsters[zi];
-  // 分區補怪：練功區 14（弱/中怪）、菁英區 7（最強怪）、BOSS 區守衛 3（最強怪）
+  // 分區補怪：練功區 14（弱/中怪，主動怪稀疏加權）、菁英區 7（強怪）、BOSS 區守衛 3
   for (const [region,area] of Object.entries(SPAWN_AREAS)){
     while (list.filter(m=>!m.boss && !m.worldBoss && m.region===region).length < area.n){
-      const pool = region==="training" ? z.mons.slice(0,Math.max(1,z.mons.length-1))
-                                       : [z.mons[z.mons.length-1]];
-      list.push(newMonster(pool[Math.floor(Math.random()*pool.length)], zi, false, region));
+      let pool;
+      if (region==="training"){
+        pool = [];
+        for (const t of z.mons.slice(0,7)) // 弱/中段 7 種
+          for (let i=0;i<(t[6]==="aggro"?1:3);i++) pool.push(t); // 主動怪密度克制
+      } else if (region==="elite") pool = z.mons.slice(-3);
+      else pool = z.mons.slice(-2);
+      list.push(initMonsterAI(newMonster(pool[Math.floor(Math.random()*pool.length)], zi, false, region)));
     }
   }
   if (!list.some(m=>m.boss && !m.worldBoss) && Math.random() < 0.25){
-    list.push(newMonster(z.mons[z.mons.length-1], zi, true));
+    list.push(initMonsterAI(newMonster(z.mons[z.mons.length-1], zi, true)));
     broadcast({ type:"event", kind:"boss", text:`⚠️ ${z.name} BOSS 區稀有 BOSS 出現了！` });
   }
 }
@@ -699,16 +888,18 @@ function dungeonFloorSpawn(d){
       d.monsters.push({ id:"m"+(++monSeq), name:mob[0],
         level:lv+f*2, hp, max:hp, atk:(12+lv*1.8+f*4)*cfg.atkMul,
         exp:Math.floor((120+lv*22)*cfg.expMul),
-        icon:mob[1], zone:-1, boss:false, dungeon:true,
+        icon:mob[1], zone:-1, boss:false, dungeon:true, temper:"aggro",
         x:120+Math.random()*720, y:80+Math.random()*300, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() });
+      const dm = d.monsters[d.monsters.length-1]; dm.homeX = dm.x; dm.homeY = dm.y; initMonsterAI(dm);
     }
     for (const c of present) eventTo(c,"dungeon",`${cfg.icon} ${cfg.name} 第 ${f} 層：擊敗全部守衛（在場 ${present.length} 人）`);
   } else {
     const hp = Math.floor((2200+lv*260)*scale*cfg.hpMul);
     d.monsters.push({ id:"m"+(++monSeq), name:cfg.boss[0], level:lv+6, hp, max:hp,
       atk:(20+lv*2.2)*cfg.atkMul, exp:Math.floor((900+lv*90)*cfg.expMul),
-      icon:cfg.boss[1], zone:-1, boss:true, dungeon:true,
-      x:480, y:150, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() });
+      icon:cfg.boss[1], zone:-1, boss:true, dungeon:true, temper:"aggro",
+      x:480, y:150, homeX:480, homeY:150, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() });
+    initMonsterAI(d.monsters[d.monsters.length-1]);
     for (const c of present) eventTo(c,"boss",`${cfg.icon} 最終層：${cfg.boss[0]}出現！`);
   }
 }
@@ -729,8 +920,9 @@ function siegeWave(n){
   for (let i=0;i<n;i++){
     const hp = 140+lv*34;
     siege.monsters.push({ id:"m"+(++monSeq), name:"守城軍", level:lv, hp, max:hp,
-      atk:8+lv*1.7, exp:40+lv*6, icon:"💂", zone:-2, boss:false, siege:true,
+      atk:8+lv*1.7, exp:40+lv*6, icon:"💂", zone:-2, boss:false, siege:true, temper:"aggro",
       x:120+Math.random()*720, y:70+Math.random()*160, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() });
+    const sm = siege.monsters[siege.monsters.length-1]; sm.homeX = sm.x; sm.homeY = sm.y; initMonsterAI(sm);
   }
   broadcast({ type:"event", kind:"siege", text:`⚔️ 守城軍增援 ${n} 名！` });
 }
@@ -758,8 +950,10 @@ function spawnWorldBoss(){
   const lv = Math.max(15, ...Object.values(state.characters).map(c=>c.level), 15);
   const hp = 3500+lv*320;
   worldBoss = { id:"m"+(++monSeq), name:"蒼穹古龍", level:lv+8, hp, max:hp,
-    atk:22+lv*2.4, exp:1500+lv*120, icon:"🐲", zone:0, boss:true, worldBoss:true,
-    x:WORLD.BOSS.x, y:WORLD.BOSS.y, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() };
+    atk:22+lv*2.4, exp:1500+lv*120, icon:"🐲", zone:0, boss:true, worldBoss:true, temper:"aggro",
+    x:WORLD.BOSS.x, y:WORLD.BOSS.y, homeX:WORLD.BOSS.x, homeY:WORLD.BOSS.y, region:"boss",
+    cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() };
+  initMonsterAI(worldBoss);
   fieldMonsters[0].push(worldBoss);
   broadcast({ type:"event", kind:"boss", text:"📢【全服公告】世界 BOSS「蒼穹古龍」降臨試煉平原！討伐成功有拍賣分紅！" });
   return worldBoss;
@@ -865,6 +1059,7 @@ function dealDamage(client, m, mult, label, stun=false){
     + (petBonusOf(ch)?.kind==="crit" ? petBonusOf(ch).pct/100 : 0);
   const dmg = Math.max(1, Math.floor(atkOf(ch)*mult*(0.85+Math.random()*0.3)*(crit?1.6:1)));
   m.hp -= dmg; m.flashUntil = Date.now()+140;
+  damageMonsterThreat(m, client.username, dmg, monstersOf(client)); // 仇恨/膽小逃跑/群體支援
   if (stun) m.stunUntil = Date.now()+2000;
   const s = scopeKey(client);
   for (const c of clients) if (scopeKey(c) === s)
@@ -974,41 +1169,35 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
     groups.get(key).clients.push(client);
   }
   for (const [gkey, { monsters, clients:here }] of groups.entries()){
-    if (!here.length) continue;
+    if (!here.length) continue; // 無玩家在場整區不運算（區域啟用）
     const field = gkey.startsWith("zone:");
     const positions = here.map(c=>c.char);
+    const players = here.map(c => ({ id:c.username, x:c.char.x, y:c.char.y,
+      hp:c.char.hp, client:c }));
     for (const m of [...monsters]){
       m.cd -= dt;
-      if (m.tower || now < m.stunUntil) continue;
+      if (m.tower) continue;
       if (field && !monsterActive(m, positions)) continue; // 區域啟用：附近無人不運算
-      let nearest = null, nd = 1e9;
-      for (const client of here){
-        const d = Math.hypot(client.char.x-m.x, client.char.y-m.y);
-        if (d < nd){ nd = d; nearest = client; }
-      }
-      if (!nearest) continue;
-      if (field && isSafeZone(nearest.char.x, nearest.char.y)) continue; // 安全區內不追不打
-      if (nd < 230 && nd > 38){ const nx=m.x+(nearest.char.x-m.x)/nd*55*dt,
-          ny=m.y+(nearest.char.y-m.y)/nd*55*dt;
-        if (!field || !isSafeZone(nx,ny)){ m.x=nx; m.y=ny; } } // 怪物不進安全區
-      else if (nd <= 44 && m.cd <= 0){
-        m.cd = 1.1; m.atkAt = now;
-        const ch = nearest.char;
-        const dmg = Math.max(1, Math.floor(m.atk*(0.8+Math.random()*0.4) - defOf(ch)*0.55));
-        ch.hp -= dmg;
-        sendTo(nearest, { type:"event", kind:"hurt", x:Math.round(ch.x), y:Math.round(ch.y), dmg,
-          text:`💥 ${m.name} 攻擊你 -${dmg}` });
-        if (ch.hp <= 0){
-          if (scopeOf(nearest) === "dungeon"){ ch.hp = maxHp(ch); exitDungeon(nearest, "你在副本中倒下，已傳送回村莊"); }
-          else if (scopeOf(nearest) === "siege"){ ch.hp = maxHp(ch); nearest.scope = null;
-            ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y; eventTo(nearest,"death","💀 你在攻城中倒下，已退出攻城"); }
-          else {
-            if (ch.level >= 30) ch.exp = Math.max(0, ch.exp - Math.floor(expNeed(ch.level)*0.01));
-            ch.hp = maxHp(ch); ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y;
-            eventTo(nearest,"death","💀 你倒下了，已在村莊復活");
-          }
-          save();
+      const { attack } = stepMonsterAI(m, players, dt, { field, now });
+      if (!attack) continue;
+      const nearest = attack.client, ch = nearest.char;
+      const dmg = Math.max(1, Math.floor(m.atk*(0.8+Math.random()*0.4) - defOf(ch)*0.55));
+      ch.hp -= dmg;
+      sendTo(nearest, { type:"event", kind:"hurt", x:Math.round(ch.x), y:Math.round(ch.y), dmg,
+        text:`💥 ${m.name} 攻擊你 -${dmg}` });
+      if (ch.hp <= 0){
+        // 目標死亡：怪物脫戰返回領地
+        m.threat?.delete(nearest.username);
+        if (field && !m.boss){ m.state = "return"; m.targetId = null; }
+        if (scopeOf(nearest) === "dungeon"){ ch.hp = maxHp(ch); exitDungeon(nearest, "你在副本中倒下，已傳送回村莊"); }
+        else if (scopeOf(nearest) === "siege"){ ch.hp = maxHp(ch); nearest.scope = null;
+          ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y; eventTo(nearest,"death","💀 你在攻城中倒下，已退出攻城"); }
+        else {
+          if (ch.level >= 30) ch.exp = Math.max(0, ch.exp - Math.floor(expNeed(ch.level)*0.01));
+          ch.hp = maxHp(ch); ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y;
+          eventTo(nearest,"death","💀 你倒下了，已在村莊復活");
         }
+        save();
       }
     }
   }
@@ -1022,6 +1211,8 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
       players: here.map(c => pubChar(c.char)),
       monsters: monstersOf(client).map(m => ({ id:m.id, name:m.name, level:m.level, icon:m.icon,
         boss:!!m.boss, worldBoss:!!m.worldBoss, tower:!!m.tower, region:m.region||null,
+        temper:m.temper||"aggro", state:m.state||"patrol", face:m.face||1, moving:!!m.moving,
+        alert:!!(m.alertUntil && m.alertUntil>now),
         x:Math.round(m.x), y:Math.round(m.y), hp:Math.max(0,Math.floor(m.hp)), max:m.max,
         flashUntil:m.flashUntil||0, stunUntil:m.stunUntil||0, atkAt:m.atkAt||0 })),
       siege: siege ? { phase:siege.phase, crown:siege.crown,
@@ -1590,7 +1781,7 @@ export function createServer(){
         const towerHp = 1800 + ch.level*160;
         siege = { guildId:g.id, phase:"tower", crown:null, holdUntil:0,
           endsAt:Date.now()+5*60*1000, waveAt:Date.now()+25000,
-          monsters:[{ id:"m"+(++monSeq), name:"守護塔", level:ch.level+5, hp:towerHp, max:towerHp,
+          monsters:[{ id:"m"+(++monSeq), name:"守護塔", level:ch.level+5, hp:towerHp, max:towerHp, temper:"passive",
             atk:0, exp:0, icon:"🏰", zone:-2, boss:true, tower:true, siege:true,
             x:480, y:120, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() }] };
         client.scope = "siege"; ch.x = 480; ch.y = 520;

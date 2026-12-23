@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v2.6</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v2.7</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.6（大世界）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.7（怪物生態 AI）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -129,7 +129,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v2.6（大世界＋家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v2.7（怪物生態 AI＋大世界＋家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -159,6 +159,7 @@ const ZONES=[{id:"plain",name:"試煉平原",lv:"Lv1-10",rec:1,bg:"#2c4423"},
   {id:"ruin",name:"古鎮廢墟",lv:"Lv18-32",rec:18,bg:"#3d3423"},
   {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f"},
   {id:"cloud",name:"雲端花園",lv:"Lv45-60",rec:45,bg:"#f7e8f4"}];
+const TEMPER_LABEL={aggro:"⚠ 主動攻擊",passive:"🌿 被動",coward:"🐾 膽小"};
 const SLOTNAME={weapon:"武器",armor:"防具",accessory:"飾品"};
 const AFFIXNAME={atk:"攻擊",def:"防禦",crit:"暴擊率",hp:"生命"};
 const affixText=it=>it&&it.affix?`｜詞綴 ${AFFIXNAME[it.affix.type]} +${it.affix.val}${it.affix.type==="crit"?"%":""}`:"";
@@ -211,7 +212,9 @@ const myPlayer=()=>players.find(p=>me&&p.name===me.name);
 const nearestMonster=()=>{const my=myPlayer(); if(!my||!monsters.length)return null;
   const near=monsters.filter(m=>Math.hypot(m.x-my.x,m.y-my.y)<=560); // 大世界只鎖附近怪
   if(!near.length)return null;
-  return near.reduce((a,b)=>Math.hypot(b.x-my.x,b.y-my.y)<Math.hypot(a.x-my.x,a.y-my.y)?b:a);};
+  const score=m=>Math.hypot(m.x-my.x,m.y-my.y)+(m.temper==="coward"?260:0)
+    +(m.state==="flee"?400:0)+(m.boss?120:0); // 自動狩獵避開膽小/逃跑怪
+  return near.reduce((a,b)=>score(b)<score(a)?b:a);};
 const lockedMonster=()=>monsters.find(m=>m.id===lockedId)||nearestMonster();
 function send(o){ if(ws&&ws.readyState===1)ws.send(JSON.stringify(o)); }
 function attack(){ const m=lockedMonster(); if(!m)return; lockedId=m.id;
@@ -404,7 +407,8 @@ function renderPanels(){
     `成就：${ACHIEVEMENTS.map(a=>`${me.achievements.includes(a[0])?"✅":"⬜"}${a[1]}`).join("、")}`;
   document.querySelectorAll("[data-guardian]").forEach(b=>b.onclick=()=>act("/api/collection/guardian",{name:b.dataset.guardian}));
   const codex=Object.entries(me.codex||{});
-  $("codex").innerHTML=codex.length?codex.map(([n,k])=>`${esc(n)}：${k} 隻${k>=3?" ✅":""}`).join("<br>"):"擊殺怪物累積圖鑑。";
+  $("codex").innerHTML=(codex.length?codex.map(([n,k])=>`${esc(n)}：${k} 隻${k>=3?" ✅":""}`).join("<br>"):"擊殺怪物累積圖鑑。")
+    +"<br><small>⚠紅名＝主動攻擊，🌿被動，🐾膽小受傷低血會逃跑回血。</small>";
   $("party").innerHTML=(meData.party?`隊伍：${meData.party.members.map(esc).join("、")}（同場經驗加成）`:"尚未組隊。邀請真玩家一起打怪。")+
     (meData.partyInvite?`<br>🎁 ${esc(meData.partyInvite.fromName)} 邀請你組隊`:"");
   const g=meData.guild;
@@ -859,11 +863,14 @@ setInterval(refreshMe,6000);
           const rr2=54+5*Math.sin(now/220);
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7);ctx.stroke();ctx.lineWidth=1;}
         Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480,sp);
-        ctx.font="bold 12px sans-serif";ctx.fillStyle="#5b4636";
+        ctx.font="bold 12px sans-serif";
+        ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636"; // 主動怪紅名警告
         ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
         const ly=sp.y-(m.tower?112:m.boss?100:78);
-        ctx.strokeText(`${m.name} Lv.${m.level}`,sp.x,ly);
-        ctx.fillText(`${m.name} Lv.${m.level}`,sp.x,ly);ctx.lineWidth=1;
+        const mlabel=`${m.temper==="aggro"?"⚠ ":""}${m.name} Lv.${m.level}`+
+          (m.state==="flee"?" 💨":m.state==="chase"&&m.alert?" ❗":"");
+        ctx.strokeText(mlabel,sp.x,ly);
+        ctx.fillText(mlabel,sp.x,ly);ctx.lineWidth=1;
         const bw=m.boss?76:52;
         ctx.fillStyle="rgba(255,250,238,.88)";Art.rr(ctx,sp.x-bw/2-1,sp.y+9,bw+2,8,4);ctx.fill();
         const hg=ctx.createLinearGradient(sp.x-bw/2,0,sp.x+bw/2,0);
@@ -894,6 +901,19 @@ setInterval(refreshMe,6000);
       }
     }
     for(const id of [...renderPos.keys()])if(!seen.has(id))renderPos.delete(id);
+    { const tm=monsters.find(m=>m.id===lockedId); // 目標框：性格/等級/狀態/血量
+      if(tm){ ctx.fillStyle="rgba(253,246,227,.94)";Art.rr(ctx,14,44,218,54,10);ctx.fill();
+        ctx.strokeStyle=tm.temper==="aggro"?"#e86a5e":"#c9a86a";ctx.lineWidth=2;
+        Art.rr(ctx,14,44,218,54,10);ctx.stroke();ctx.lineWidth=1;
+        ctx.textAlign="left";ctx.font="bold 14px sans-serif";
+        ctx.fillStyle=tm.temper==="aggro"?"#d94f4f":"#5b4636";
+        ctx.fillText(`${tm.icon||""} ${tm.name} Lv.${tm.level}`,24,64);
+        ctx.font="12px sans-serif";ctx.fillStyle="#7a6248";
+        const stName={patrol:"巡邏中",chase:"戰鬥中",flee:"逃跑中💨",recover:"回血中",return:"返回領地"}[tm.state]||"";
+        ctx.fillText(`${TEMPER_LABEL[tm.temper]||""} · ${stName}`,24,82);
+        ctx.fillStyle="rgba(122,92,51,.25)";Art.rr(ctx,128,72,94,8,4);ctx.fill();
+        ctx.fillStyle="#e86a5e";Art.rr(ctx,128,72,94*Math.max(0,tm.hp/tm.max),8,4);ctx.fill();
+        ctx.textAlign="center"; } }
     slashes=slashes.filter(sl=>now-sl.t<240);
     for(const sl of slashes){const age=(now-sl.t)/240;const sp=P(sl.x,sl.y+24);
       ctx.save();ctx.translate(sp.x,sp.y-26);ctx.scale(sl.dir,1);
