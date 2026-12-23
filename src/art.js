@@ -708,7 +708,7 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
   const cloudCol=env&&(env.weather.id==="rain"||env.weather.id==="storm")?"#9aa7ba"
     :env&&env.darkness>0.55?"#5a6690":env&&env.warm>0.5?"#ffd9c2":"#ffffff";
   const cloudN=env&&env.weather.id==="clear"?4:env?8:6;
-  for(let i=0;i<cloudN;i++){ const cx=((i*210-par-now/900*(env?1+env.intensity:1))%1150+1150)%1150-90, cy=22+(i*37)%70, sc=0.75+(i%3)*0.22;
+  for(let i=0;i<cloudN;i++){ const cx=((i*210-par-now/4500*(env?1+env.intensity*0.4:1))%1150+1150)%1150-90, cy=22+(i*37)%70, sc=0.75+(i%3)*0.22;
     blob(c,cx,cy,40*sc,cloudCol,0.9,i*3); blob(c,cx+34*sc,cy+8,30*sc,cloudCol,0.88,i*5);
     blob(c,cx-36*sc,cy+10,26*sc,cloudCol,0.85,i*7); }
   // 視野世界範圍（四角逆投影）→ 只畫範圍內的格
