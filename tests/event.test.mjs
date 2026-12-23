@@ -49,7 +49,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const taipei = (y,mo,d,h=12,mi=0,sec=0) => Date.UTC(y,mo-1,d,h-8,mi,sec);
 
 test("v2.9 default schedule: 2026-12-30 ~ 2027-01-03 Taipei, phases + grace", () => {
-  assert.equal(VERSION, "5.3");
+  assert.equal(VERSION, "5.4");
   assert.equal(EVENT_DEF.startAt, taipei(2026,12,30,0,0));
   assert.equal(EVENT_DEF.endAt, taipei(2027,1,3,23,59,59));
   assert.equal(EVENT_DEF.newYearAt, taipei(2027,1,1,0,0));
@@ -58,13 +58,13 @@ test("v2.9 default schedule: 2026-12-30 ~ 2027-01-03 Taipei, phases + grace", ()
   assert.equal(__event.phase(taipei(2027,1,3,23,59)), "active");
   assert.equal(__event.phase(taipei(2027,1,5)), "grace");   // 寬限期兌換
   assert.equal(__event.phase(taipei(2027,1,12)), "ended");  // 寬限 7 天後結束
-  assert.equal(EVENT_TASKS.length, 8);
+  assert.equal(EVENT_TASKS.length, 10);
   assert.ok(EVENT_SHOP.some(x=>x.id==="title"&&x.unique));
-  // 經濟上限：5 天每日 90+登入 20，累計 360，跨年禮包 50 => 約 960
+  // 經濟上限：5 天每日 90+登入 20，累計 710（含跨年衝刺任務），跨年禮包 50 => 約 1310
   const daily = EVENT_TASKS.filter(t=>t.scope==="daily").reduce((a,t)=>a+t.coins,0);
   const total = EVENT_TASKS.filter(t=>t.scope==="total").reduce((a,t)=>a+t.coins,0);
-  assert.equal(daily, 90); assert.equal(total, 360);
-  assert.ok(daily*5 + 20*5 + total + 50 <= 1000);
+  assert.equal(daily, 90); assert.equal(total, 710);
+  assert.ok(daily*5 + 20*5 + total + 50 <= 1400);
 });
 
 test("GM event control requires token; toggle + schedule + announce + audit", async () => {
@@ -218,9 +218,9 @@ test("old save migration: event fields filled, progress kept", async () => {
   assert.equal(me.data.character.level, 33);
   assert.equal(me.data.character.gold, 8888);
   assert.equal(me.data.event.coins, 0);
-  assert.equal(me.data.event.tasks.length, 8);
-  assert.equal(me.data.event.shop.length, 7);
-  assert.equal(me.data.version, "5.3");
+  assert.equal(me.data.event.tasks.length, 10);
+  assert.equal(me.data.event.shop.length, 10);
+  assert.equal(me.data.version, "5.4");
   // 壞資料清理
   ch.event = { coins:-5, exchanged:["title","bogus"], claimed:["bogus"] };
   const me2 = await api("/api/me", null, token);

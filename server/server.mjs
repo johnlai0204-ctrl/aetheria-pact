@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v5.3（每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v5.4（跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "5.3";
+export const VERSION = "5.4";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -528,6 +528,8 @@ export const EVENT_TASKS = [
   {id:"t-life30",scope:"total",kind:"life",name:"活動期間生活操作 30 次",need:30,coins:80},
   {id:"t-dungeon5",scope:"total",kind:"dungeon",name:"活動期間副本通關 5 次",need:5,coins:100},
   {id:"t-visit5",scope:"total",kind:"visit",name:"活動期間拜訪家園 5 次",need:5,coins:60},
+  {id:"t-kill1000",scope:"total",kind:"kill",name:"活動期間累計狩獵 1000 隻（跨年衝刺）",need:1000,coins:200},
+  {id:"t-dungeon10",scope:"total",kind:"dungeon",name:"活動期間副本通關 10 次（跨年衝刺）",need:10,coins:150},
 ];
 export const EVENT_SHOP = [
   {id:"title",name:"限定稱號【跨年星火使者】",icon:"🏷️",cost:300,unique:true,desc:"永久稱號"},
@@ -537,6 +539,9 @@ export const EVENT_SHOP = [
   {id:"diamond",name:"鑽石禮包 x10",icon:"💎",cost:200,desc:"可重複兌換"},
   {id:"seal",name:"印章禮包 x10",icon:"🔖",cost:150,desc:"可重複兌換"},
   {id:"firework",name:"星火煙火 x3",icon:"🎆",cost:60,desc:"施放後全地圖玩家可見"},
+  {id:"shards",name:"星淵碎片 x10",icon:"🌌",cost:180,desc:"寵物進化/深淵商店材料，可重複兌換"},
+  {id:"abysscoins",name:"深淵幣 x50",icon:"🕳️",cost:150,desc:"無盡深淵商店貨幣，可重複兌換"},
+  {id:"potions",name:"藥水禮包 x30",icon:"🧪",cost:80,desc:"掛機補給，可重複兌換"},
 ];
 
 // ---------- PvP 競技場（v3.0）：1v1 匹配、Elo 段位、屬性壓制、觀戰 ----------
@@ -3621,6 +3626,12 @@ export function createServer(){
         text = "💎 兌換鑽石禮包：+10 鑽石"; }
       else if (item.id === "seal"){ ch.seal += 10; ledger(ch.id,"seal",10,"event:exchange");
         text = "🔖 兌換印章禮包：+10 印章"; }
+      else if (item.id === "shards"){ ch.riftShards = (ch.riftShards||0) + 10;
+        text = `🌌 兌換星淵碎片 x10（持有 ${ch.riftShards}）`; }
+      else if (item.id === "abysscoins"){ ch.abyssCoins = (ch.abyssCoins||0) + 50;
+        text = `🕳️ 兌換深淵幣 x50（持有 ${ch.abyssCoins}）`; }
+      else if (item.id === "potions"){ ch.potions += 30;
+        text = `🧪 兌換藥水禮包 x30（持有 ${ch.potions} 瓶）`; }
       else if (item.id === "firework"){ ch.event.fireworks += 3;
         text = `🎆 兌換星火煙火 x3（持有 ${ch.event.fireworks} 發，活動面板施放）`; }
       save();
