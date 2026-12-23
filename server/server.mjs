@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v2.4（生活系統：釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v2.5（家園＋寵物；生活系統釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "2.4";
+export const VERSION = "2.5";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -182,6 +182,57 @@ export const RECIPES = [
 ];
 export const cookRate = (cookLv, recipe) =>
   Math.min(0.95, 0.70 + cookLv*0.03 - recipe.cookLv*0.02);
+// ---------- 家園＋寵物（v2.5）----------
+// 經濟：家具/種子/寵物蛋為金幣回收；種植期望收益低於生活系統（種子價約售價 40%，
+// 成長時間拉長）；寵物加成克制（攻擊類上限 +5%）。
+export const HOME_GRID = { cols:8, rows:5 };
+export const FURNITURE = [
+  {id:"chair",name:"藤編椅",icon:"🪑",price:200,comfort:2},
+  {id:"plant",name:"盆栽",icon:"🪴",price:300,comfort:3},
+  {id:"rug",name:"花紋地毯",icon:"🧶",price:500,comfort:4},
+  {id:"table",name:"木餐桌",icon:"🍽️",price:800,comfort:5},
+  {id:"lamp",name:"紙燈籠",icon:"🏮",price:900,comfort:6},
+  {id:"painting",name:"風景掛畫",icon:"🖼️",price:1200,comfort:7},
+  {id:"bookshelf",name:"書櫃",icon:"📚",price:1600,comfort:9},
+  {id:"bed",name:"軟床",icon:"🛏️",price:2000,comfort:11},
+  {id:"sofa",name:"布沙發",icon:"🛋️",price:2600,comfort:13},
+  {id:"fireplace",name:"壁爐",icon:"🔥",price:3500,comfort:16},
+  {id:"piano",name:"小鋼琴",icon:"🎹",price:5000,comfort:22},
+  {id:"fountain",name:"庭院噴泉",icon:"⛲",price:6500,comfort:26},
+  {id:"hottub",name:"露天溫泉桶",icon:"♨️",price:8000,comfort:30},
+  {id:"treehouse",name:"樹屋平台",icon:"🌳",price:12000,comfort:40},
+];
+export const HOME_LEVELS = [0,15,40,80,140,220]; // 舒適度門檻 -> 家園 Lv.1-6
+export const homeLevelOf = comfort => HOME_LEVELS.filter(t=>comfort>=t).length;
+export const restBuffPct = comfort => Math.min(12, 3 + homeLevelOf(comfort)*1.5); // 每日休息經驗 buff
+export const SEEDS = [
+  {id:"sunflower",name:"向日葵",icon:"🌻",seedPrice:20,growMins:10,sellPrice:48,tier:0},
+  {id:"tomato",name:"番茄",icon:"🍅",seedPrice:35,growMins:20,sellPrice:84,tier:0},
+  {id:"pumpkin",name:"南瓜",icon:"🎃",seedPrice:70,growMins:45,sellPrice:168,tier:1},
+  {id:"strawberry",name:"草莓",icon:"🍓",seedPrice:110,growMins:60,sellPrice:264,tier:1},
+  {id:"moonflower",name:"月見花",icon:"🌙",seedPrice:200,growMins:120,sellPrice:480,tier:2},
+  {id:"rainbowmelon",name:"彩虹瓜",icon:"🌈",seedPrice:350,growMins:240,sellPrice:840,tier:2},
+];
+export const GARDEN_PLOTS = 6;
+export const PET_SPECIES = [
+  {id:"cat",name:"小貓",icon:"🐱",weight:30,bonus:"atk",desc:"攻擊加成"},
+  {id:"dog",name:"小狗",icon:"🐶",weight:26,bonus:"gold",desc:"自動拾取金幣（擊殺金幣加成）"},
+  {id:"bird",name:"小鳥",icon:"🐦",weight:18,bonus:"exp",desc:"經驗加成"},
+  {id:"slime",name:"史萊姆寶寶",icon:"🟢",weight:12,bonus:"hp",desc:"生命上限加成"},
+  {id:"fox",name:"小狐狸",icon:"🦊",weight:9,bonus:"crit",desc:"暴擊率加成"},
+  {id:"cloudsheep",name:"雲朵羊寶寶",icon:"🐑",weight:5,bonus:"def",desc:"防禦加成"},
+];
+export const PET_EGG_PRICE = 800;
+export const PET_MAX_LV = 20;
+export const petExpNeed = lv => Math.floor(30 * Math.pow(lv, 1.4));
+// 加成隨等級成長、克制上限：atk/exp/hp/def 3%->5%，gold 5%->10%（拾取），crit 1.5%->3.5%
+export function petBonusPct(speciesId, lv){
+  const sp = PET_SPECIES.find(x=>x.id===speciesId); if (!sp) return 0;
+  const t = Math.min(1, Math.max(0,(lv-1)/(PET_MAX_LV-1)));
+  if (sp.bonus==="gold") return +(5 + t*5).toFixed(1);
+  if (sp.bonus==="crit") return +(1.5 + t*2).toFixed(1);
+  return +(3 + t*2).toFixed(1);
+}
 export const expNeed = lv => Math.floor(60 * Math.pow(lv, 1.9));
 const uid = () => crypto.randomUUID().slice(0, 8);
 const todayStr = () => new Date().toDateString();
@@ -291,7 +342,10 @@ function migrateChar(ch){
     mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
     cloudKills:0, onsenClears:0, onsenDate:"", onsenCount:0,
     palettes:["default"], crafts:0, dailyLife:0, lifeInv:[], foodBuff:null,
-    life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}} }; // passPremium 預留付費軌欄位（未開放付費）
+    life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
+    home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
+    seeds:{}, homeBuff:null, pets:[], petActive:null, petEggs:0,
+    homeLikesGiven:{date:"",names:[]}, homeMsgsGiven:{date:"",count:0} }; // passPremium 預留付費軌欄位（未開放付費）
   for (const [k,v] of Object.entries(defs)) if (ch[k] === undefined) ch[k] = v;
   ch.zone = Math.max(0, Math.min(ZONES.length-1, ch.zone|0));
   ch.inv = (Array.isArray(ch.inv) ? ch.inv : []).map(i => migrateItem(i, ch.level)).filter(Boolean);
@@ -317,6 +371,46 @@ function migrateChar(ch){
       rar:i.rar||"white", rarName:i.rarName||"白", slot:"life", tier:i.tier|0,
       price:Math.max(1,i.price|0||1), weight:1, buff:i.buff||null, recipeId:i.recipeId||null }));
   if (ch.foodBuff && (typeof ch.foodBuff !== "object" || !(ch.foodBuff.until > Date.now()))) ch.foodBuff = null;
+  // 家園＋寵物 migration（v2.5）
+  ch.home = ch.home && typeof ch.home === "object" ? ch.home : {};
+  ch.home.furniture = (Array.isArray(ch.home.furniture) ? ch.home.furniture : [])
+    .filter(f => f && FURNITURE.some(x=>x.id===f.fid))
+    .map(f => ({ id:f.id||uid(), fid:f.fid,
+      x: f.x==null ? null : Math.max(0,Math.min(HOME_GRID.cols-1,f.x|0)),
+      y: f.y==null ? null : Math.max(0,Math.min(HOME_GRID.rows-1,f.y|0)) }));
+  { const seen = new Set(); // 同格重疊的舊資料自動收回
+    for (const f of ch.home.furniture){ if (f.x==null) continue;
+      const k = f.x+","+f.y; if (seen.has(k)){ f.x = f.y = null; } else seen.add(k); } }
+  ch.home.garden = Array.from({length:GARDEN_PLOTS}, (_,i)=>{
+    const g = Array.isArray(ch.home.garden) ? ch.home.garden[i] : null;
+    return g && SEEDS.some(x=>x.id===g.seedId)
+      ? { seedId:g.seedId, plantedAt:+g.plantedAt||0, readyAt:+g.readyAt||0, watered:!!g.watered }
+      : { seedId:null, plantedAt:0, readyAt:0, watered:false }; });
+  ch.home.messages = (Array.isArray(ch.home.messages) ? ch.home.messages : [])
+    .filter(m => m && typeof m.text === "string").slice(-30)
+    .map(m => ({ from:String(m.from||"?").slice(0,16), text:m.text.slice(0,60), t:+m.t||0 }));
+  ch.home.likes = Math.max(0, ch.home.likes|0);
+  if (typeof ch.home.restDate !== "string") ch.home.restDate = "";
+  ch.seeds = ch.seeds && typeof ch.seeds === "object" ? ch.seeds : {};
+  for (const sd of SEEDS) ch.seeds[sd.id] = Math.max(0, ch.seeds[sd.id]|0);
+  if (ch.homeBuff && (typeof ch.homeBuff !== "object" || !(ch.homeBuff.until > Date.now()))) ch.homeBuff = null;
+  ch.pets = (Array.isArray(ch.pets) ? ch.pets : [])
+    .filter(p => p && PET_SPECIES.some(x=>x.id===p.kind))
+    .map(p => { p.id ||= uid();
+      p.name = String(p.name||PET_SPECIES.find(x=>x.id===p.kind).name).slice(0,8);
+      p.lv = Math.max(1,Math.min(PET_MAX_LV,p.lv|0||1));
+      p.exp = Math.max(0,p.exp|0); p.intimacy = Math.max(0,p.intimacy|0);
+      return p; });
+  // petActive=null 是玩家主動讓寵物休息，不可自動重新出戰；undefined（舊存檔）才補第一隻
+  if (ch.petActive === undefined) ch.petActive = ch.pets[0]?.id || null;
+  else if (ch.petActive !== null && !ch.pets.some(p=>p.id===ch.petActive))
+    ch.petActive = ch.pets[0]?.id || null;
+  ch.petEggs = Math.max(0, ch.petEggs|0);
+  if (!ch.homeLikesGiven || typeof ch.homeLikesGiven !== "object")
+    ch.homeLikesGiven = { date:"", names:[] };
+  if (!Array.isArray(ch.homeLikesGiven.names)) ch.homeLikesGiven.names = [];
+  if (!ch.homeMsgsGiven || typeof ch.homeMsgsGiven !== "object")
+    ch.homeMsgsGiven = { date:"", count:0 };
   ch.skillCd = Array.isArray(ch.skillCd) && ch.skillCd.length === 4 ? ch.skillCd : [0,0,0,0];
   ch.buffUntil ??= 0; ch.buffKind ??= "";
   delete ch.s1Cd; delete ch.s2Cd;
@@ -371,15 +465,24 @@ const collectionBuff = ch => 1 + Math.min(0.10, Object.keys(ch.cards||{}).length
      * (1+((ch.guardians[ch.guardianEquipped]||1)-1)*0.3)/100 : 0);
 const setBonus = ch => { const rars = Object.values(ch.equipped).filter(Boolean).map(i=>i.rar);
   return rars.length===3 && new Set(rars).size===1 ? 1.08 : 1; };
-const maxHp = ch => CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp");
+const maxHp = ch => Math.floor((CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp")) * petMul(ch,"hp"));
 const maxMp = ch => CLASSES[ch.cls].mp + (ch.level-1)*9;
 const foodBuffOf = ch => (ch.foodBuff && Date.now() < ch.foodBuff.until) ? ch.foodBuff : null;
+const homeBuffOf = ch => (ch.homeBuff && Date.now() < ch.homeBuff.until) ? ch.homeBuff : null;
+const activePetOf = ch => (ch.pets||[]).find(p=>p.id===ch.petActive) || null;
+function petBonusOf(ch){ const p = activePetOf(ch); if (!p) return null;
+  const sp = PET_SPECIES.find(x=>x.id===p.kind); if (!sp) return null;
+  return { kind:sp.bonus, pct:petBonusPct(p.kind, p.lv), pet:p, species:sp }; }
+const petMul = (ch,kind) => { const b = petBonusOf(ch);
+  return b && b.kind===kind ? 1 + b.pct/100 : 1; };
+const comfortOf = ch => (ch.home?.furniture||[]).filter(f=>f.x!=null)
+  .reduce((a,f)=>a+(FURNITURE.find(x=>x.id===f.fid)?.comfort||0),0);
 const atkOf = ch => { const fb = foodBuffOf(ch);
   return Math.floor((CLASSES[ch.cls].atk + ch.level*2.6 + gearBonus(ch,"weapon")
   + Math.floor(gearBonus(ch,"accessory")/2)) * guildBuff(ch) * collectionBuff(ch) * setBonus(ch)
-  * (fb && fb.kind === "atk" ? 1 + fb.pct/100 : 1)) + affixSum(ch,"atk"); };
+  * (fb && fb.kind === "atk" ? 1 + fb.pct/100 : 1) * petMul(ch,"atk")) + affixSum(ch,"atk"); };
 const defOf = ch => Math.floor((CLASSES[ch.cls].def + Math.floor(ch.level*0.8) + gearBonus(ch,"armor")
-  + affixSum(ch,"def")) * (ch.buffKind==="def" && Date.now()<ch.buffUntil ? 1.5 : 1));
+  + affixSum(ch,"def")) * (ch.buffKind==="def" && Date.now()<ch.buffUntil ? 1.5 : 1) * petMul(ch,"def"));
 export const titleUnlocked = (ch,id) => { const t=TITLES.find(x=>x.id===id);
   return !!t && t.test(ch, state); };
 export const titleNameOf = ch => titleUnlocked(ch,ch.title)
@@ -391,7 +494,8 @@ const pubChar = ch => ({ id:ch.id, name:ch.name, cls:ch.cls, level:ch.level, hp:
   x:Math.round(ch.x), y:Math.round(ch.y), zone:ch.zone, weaponPlus:ch.weaponPlus,
   weaponRar:ch.equipped.weapon?.rar || null, guildId:ch.guildId,
   guildName:guildOf(ch)?.name || null, atk:atkOf(ch), def:defOf(ch),
-  title:titleNameOf(ch), palette:ch.palette, paletteColor:paletteColorOf(ch) });
+  title:titleNameOf(ch), palette:ch.palette, paletteColor:paletteColorOf(ch),
+  pet:(()=>{ const p=activePetOf(ch); return p ? { kind:p.kind, name:p.name, lv:p.lv } : null; })() });
 function ensureDaily(ch){
   const t = todayStr();
   if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyLife = 0; ch.dailyClaimed = []; }
@@ -524,6 +628,9 @@ function eventTo(client, kind, text, extra={}){ if (client) sendTo(client, { typ
 function gainExp(ch, n, client){
   const fb = foodBuffOf(ch);
   if (fb && fb.kind === "exp") n = Math.floor(n * (1 + fb.pct/100));
+  const hb = homeBuffOf(ch);
+  if (hb) n = Math.floor(n * (1 + hb.pct/100));
+  n = Math.floor(n * petMul(ch,"exp"));
   ch.exp += n;
   while (ch.exp >= expNeed(ch.level)){
     ch.exp -= expNeed(ch.level); ch.level++; ch.hp = maxHp(ch); ch.mp = maxMp(ch);
@@ -649,7 +756,7 @@ function killMonster(client, m){
     }
     broadcast({ type:"event", kind:"boss", text:`🐲【全服公告】蒼穹古龍已被討伐！拍賣成交 ${bid} 金，${parts.length} 位參與者分紅` });
   }
-  const gold = Math.floor(m.exp*(0.9+Math.random()*0.9));
+  const gold = Math.floor(m.exp*(0.9+Math.random()*0.9) * petMul(ch,"gold")); // 小狗自動拾取加成
   ch.gold += gold; ledger(ch.id,"gold",gold,"kill:"+m.name);
   // 組隊經驗：擊殺者 +10%/同場隊員，其他同場隊員分享 30%
   const mates = partyMembersOnline(client.username).filter(c => c !== client && scopeKey(c) === scopeKey(client));
@@ -666,7 +773,10 @@ function killMonster(client, m){
     lootText = `，掉落【${item.rarName}】${item.icon}${item.name}`;
   }
   if (m.boss && !m.worldBoss){ ch.diamond += 5; ch.seal += 3; ledger(ch.id,"diamond",5,"boss"); }
-  eventTo(client,"kill",`⚔️ 擊敗 ${m.name}，+${m.exp} 經驗、+${gold} 金${lootText}${extra}`,
+  let eggText = "";
+  if (!m.siege && Math.random() < (m.boss ? 0.10 : 0.02)){
+    ch.petEggs = (ch.petEggs||0)+1; eggText = "，掉落🥚寵物蛋！（寵物面板孵化）"; }
+  eventTo(client,"kill",`⚔️ 擊敗 ${m.name}，+${m.exp} 經驗、+${gold} 金${lootText}${extra}${eggText}`,
     { x:Math.round(m.x), y:Math.round(m.y), lootRar });
   // 副本進層 / 通關（組隊實例：在場隊員各得一份獎勵，rewarded 防重領）
   if (scope === "dungeon"){
@@ -709,7 +819,8 @@ function killMonster(client, m){
 function dealDamage(client, m, mult, label, stun=false){
   const ch = client.char;
   m.participants?.add(client.username);
-  const crit = Math.random() < 0.12 + affixSum(ch,"crit")/100;
+  const crit = Math.random() < 0.12 + affixSum(ch,"crit")/100
+    + (petBonusOf(ch)?.kind==="crit" ? petBonusOf(ch).pct/100 : 0);
   const dmg = Math.max(1, Math.floor(atkOf(ch)*mult*(0.85+Math.random()*0.3)*(crit?1.6:1)));
   m.hp -= dmg; m.flashUntil = Date.now()+140;
   if (stun) m.stunUntil = Date.now()+2000;
@@ -957,6 +1068,50 @@ function retentionPayload(ch){
   const claimable = dailyReady + weekly.filter(w=>w.ready).length + pass.tiers.filter(t=>t.ready).length;
   return { weekly, pass, claimable };
 }
+function gardenPayload(ch){
+  const now = Date.now();
+  return ch.home.garden.map((g,i)=>{
+    const sd = SEEDS.find(x=>x.id===g.seedId);
+    return { plot:i, seedId:g.seedId, name:sd?.name||null, icon:sd?.icon||null,
+      watered:g.watered, ready:!!sd && now>=g.readyAt,
+      leftSec:sd ? Math.max(0,Math.ceil((g.readyAt-now)/1000)) : 0,
+      progress:sd ? Math.min(1,Math.max(0,(now-g.plantedAt)/Math.max(1,g.readyAt-g.plantedAt))) : 0 };
+  });
+}
+function homePayload(ch){
+  const comfort = comfortOf(ch);
+  return { grid:HOME_GRID, furniture:ch.home.furniture.map(f=>({ ...f,
+      ...(()=>{ const c=FURNITURE.find(x=>x.id===f.fid);
+        return { name:c.name, icon:c.icon, comfort:c.comfort }; })() })),
+    catalog:FURNITURE, comfort, level:homeLevelOf(comfort),
+    nextLevelAt:HOME_LEVELS[homeLevelOf(comfort)] ?? null,
+    restPct:restBuffPct(comfort), restClaimedToday:ch.home.restDate===todayStr(),
+    homeBuff:homeBuffOf(ch) ? { ...ch.homeBuff,
+      leftSec:Math.max(0,Math.ceil((ch.homeBuff.until-Date.now())/1000)) } : null,
+    garden:gardenPayload(ch),
+    seeds:SEEDS.map(sd=>({ ...sd, count:ch.seeds[sd.id]||0 })),
+    messages:ch.home.messages.slice(-20), likes:ch.home.likes };
+}
+function petPayload(ch){
+  return { species:PET_SPECIES.map(sp=>({ ...sp,
+      bonusPctAtLv1:petBonusPct(sp.id,1), bonusPctMax:petBonusPct(sp.id,PET_MAX_LV) })),
+    eggPrice:PET_EGG_PRICE, eggs:ch.petEggs, activeId:ch.petActive,
+    pets:ch.pets.map(p=>{ const sp=PET_SPECIES.find(x=>x.id===p.kind);
+      return { ...p, speciesName:sp.name, icon:sp.icon, bonus:sp.bonus, bonusDesc:sp.desc,
+        bonusPct:petBonusPct(p.kind,p.lv),
+        expNeed:p.lv>=PET_MAX_LV ? null : petExpNeed(p.lv) }; }) };
+}
+function publicHome(ch){
+  const comfort = comfortOf(ch);
+  const p = activePetOf(ch);
+  return { owner:ch.name, cls:ch.cls, level:ch.level, comfort,
+    homeLevel:homeLevelOf(comfort), likes:ch.home.likes,
+    furniture:ch.home.furniture.filter(f=>f.x!=null).map(f=>{
+      const c=FURNITURE.find(x=>x.id===f.fid);
+      return { fid:f.fid, name:c.name, icon:c.icon, x:f.x, y:f.y }; }),
+    garden:gardenPayload(ch), messages:ch.home.messages.slice(-20),
+    pet:p ? { kind:p.kind, name:p.name, lv:p.lv } : null };
+}
 function mePayload(ch){
   ensureDaily(ch);
   const pid = partyOf.get(ch.username), p = pid && parties.get(pid);
@@ -981,7 +1136,7 @@ function mePayload(ch){
       palette:ch.palette,
       palettes:PALETTES.map(p=>({id:p.id,name:p.name,color:p.color,cost:p.cost,
         owned:ch.palettes.includes(p.id)})) },
-    life: lifePayload(ch),
+    life: lifePayload(ch), home: homePayload(ch), pet: petPayload(ch),
     enhanceRate: ch.weaponPlus<6 ? 1 : Math.max(0.35, 0.9-(ch.weaponPlus-6)*0.15),
     enhanceCost: 100 + ch.weaponPlus*80, version:VERSION };
 }
@@ -1664,6 +1819,220 @@ export function createServer(){
       save();
       return ok({ foodBuff:ch.foodBuff,
         text:`${food.icon} 吃下【${food.name}】${healText}，增益 ${b.mins} 分鐘（取代舊食物增益）` });
+    }
+
+    // ----- 家園＋寵物（v2.5）-----
+    if (url.pathname === "/api/home/buy-furniture" && req.method === "POST"){
+      if (need()) return;
+      const cat = FURNITURE.find(f=>f.id===body.fid);
+      if (!cat) return json(res, 400, { error:"未知家具" });
+      if (ch.home.furniture.length >= 60) return json(res, 400, { error:"家具持有上限 60 件" });
+      if (ch.gold < cat.price) return json(res, 400, { error:`金幣不足，【${cat.name}】需 ${cat.price} 金` });
+      ch.gold -= cat.price; ledger(ch.id,"gold",-cat.price,"home:furniture");
+      const item = { id:uid(), fid:cat.id, x:null, y:null };
+      ch.home.furniture.push(item); save();
+      return ok({ item, text:`🛋️ 購買【${cat.icon}${cat.name}】（舒適度 +${cat.comfort}，點選後在場景格子擺放）` });
+    }
+    if (url.pathname === "/api/home/place" && req.method === "POST"){
+      if (need()) return;
+      const item = ch.home.furniture.find(f=>f.id===body.itemId);
+      if (!item) return json(res, 400, { error:"家具不存在" });
+      const x = body.x|0, y = body.y|0;
+      if (x<0||x>=HOME_GRID.cols||y<0||y>=HOME_GRID.rows)
+        return json(res, 400, { error:"擺放位置超出家園範圍" });
+      if (ch.home.furniture.some(f=>f!==item && f.x===x && f.y===y))
+        return json(res, 400, { error:"這格已有家具，先收回或換一格" });
+      item.x = x; item.y = y; save();
+      const cat = FURNITURE.find(f=>f.id===item.fid);
+      return ok({ comfort:comfortOf(ch),
+        text:`🏡 擺放【${cat.icon}${cat.name}】，家園舒適度 ${comfortOf(ch)}（Lv.${homeLevelOf(comfortOf(ch))}）` });
+    }
+    if (url.pathname === "/api/home/unplace" && req.method === "POST"){
+      if (need()) return;
+      const item = ch.home.furniture.find(f=>f.id===body.itemId);
+      if (!item) return json(res, 400, { error:"家具不存在" });
+      item.x = item.y = null; save();
+      return ok({ comfort:comfortOf(ch), text:"🏡 家具已收回倉庫" });
+    }
+    if (url.pathname === "/api/home/rest" && req.method === "POST"){
+      if (need()) return;
+      if (ch.home.restDate === todayStr())
+        return json(res, 400, { error:"今日已在家園休息過，明天再來" });
+      const comfort = comfortOf(ch), pct = restBuffPct(comfort);
+      ch.home.restDate = todayStr();
+      ch.hp = maxHp(ch); ch.mp = maxMp(ch);
+      ch.homeBuff = { pct, until:Date.now()+60*60000 };
+      save();
+      return ok({ pct, text:`🏡 在家園休息：HP/MP 全回復，經驗 +${pct}%（60 分鐘，舒適度 ${comfort}）` });
+    }
+    if (url.pathname === "/api/home/seed/buy" && req.method === "POST"){
+      if (need()) return;
+      const sd = SEEDS.find(x=>x.id===body.seedId);
+      if (!sd) return json(res, 400, { error:"未知種子" });
+      if (ch.gold < sd.seedPrice) return json(res, 400, { error:`金幣不足，種子需 ${sd.seedPrice} 金` });
+      ch.gold -= sd.seedPrice; ledger(ch.id,"gold",-sd.seedPrice,"home:seed");
+      ch.seeds[sd.id] = (ch.seeds[sd.id]||0)+1; save();
+      return ok({ text:`🌱 購買【${sd.icon}${sd.name}種子】x1（成長 ${sd.growMins} 分鐘，收成約 ${sd.sellPrice} 金）` });
+    }
+    if (url.pathname === "/api/home/plant" && req.method === "POST"){
+      if (need()) return;
+      const plot = body.plot|0, sd = SEEDS.find(x=>x.id===body.seedId);
+      if (plot<0||plot>=GARDEN_PLOTS||!sd) return json(res, 400, { error:"花圃或種子不合法" });
+      if (ch.home.garden[plot].seedId) return json(res, 400, { error:"這格花圃已種了東西" });
+      if (!(ch.seeds[sd.id]>0)) return json(res, 400, { error:`沒有【${sd.name}種子】，先向種子商人購買` });
+      ch.seeds[sd.id]--;
+      const now = Date.now();
+      ch.home.garden[plot] = { seedId:sd.id, plantedAt:now,
+        readyAt:now+sd.growMins*60000, watered:false };
+      save();
+      return ok({ text:`🌱 種下【${sd.icon}${sd.name}】，約 ${sd.growMins} 分鐘後收成（離線也會成長，澆水可加速）` });
+    }
+    if (url.pathname === "/api/home/water" && req.method === "POST"){
+      if (need()) return;
+      const plot = body.plot|0;
+      const g = ch.home.garden[plot];
+      if (!g || !g.seedId) return json(res, 400, { error:"這格花圃沒有作物" });
+      if (g.watered) return json(res, 400, { error:"這株已澆過水" });
+      if (Date.now() >= g.readyAt) return json(res, 400, { error:"已可收成，不用澆水" });
+      g.watered = true;
+      g.readyAt = Date.now() + Math.floor((g.readyAt-Date.now())*0.7); // 剩餘時間 -30%
+      save();
+      return ok({ text:`💧 澆水完成，成長加速（剩約 ${Math.ceil((g.readyAt-Date.now())/60000)} 分鐘）` });
+    }
+    if (url.pathname === "/api/home/harvest" && req.method === "POST"){
+      if (need()) return;
+      const plot = body.plot|0;
+      const g = ch.home.garden[plot];
+      if (!g || !g.seedId) return json(res, 400, { error:"這格花圃沒有作物" });
+      if (Date.now() < g.readyAt)
+        return json(res, 400, { error:`還沒成熟，剩約 ${Math.ceil((g.readyAt-Date.now())/60000)} 分鐘` });
+      const sd = SEEDS.find(x=>x.id===g.seedId);
+      ch.home.garden[plot] = { seedId:null, plantedAt:0, readyAt:0, watered:false };
+      const crop = lifeItem("herb", sd.name, sd.icon, sd.sellPrice, sd.tier,
+        sd.tier>=2?"blue":sd.tier>=1?"green":"white");
+      ch.lifeInv.push(crop); save();
+      return ok({ item:crop,
+        text:`🧺 收成【${sd.icon}${sd.name}】（約 ${sd.sellPrice} 金，可賣商人/上交易所/當烹飪香草食材）` });
+    }
+    if (url.pathname === "/api/home/list" && req.method === "GET"){
+      if (need()) return;
+      const homes = Object.values(state.characters).map(c=>{ migrateChar(c);
+        return { owner:c.name, level:c.level, comfort:comfortOf(c),
+          homeLevel:homeLevelOf(comfortOf(c)), likes:c.home.likes,
+          furnitureCount:c.home.furniture.filter(f=>f.x!=null).length }; })
+        .sort((a,b)=>b.likes-a.likes||b.comfort-a.comfort).slice(0,30);
+      return json(res, 200, { homes });
+    }
+    if (url.pathname === "/api/home/visit" && req.method === "GET"){
+      if (need()) return;
+      const target = charByName(url.searchParams.get("name")||"");
+      if (!target) return json(res, 404, { error:"找不到該玩家的家園" });
+      migrateChar(target);
+      return json(res, 200, { home:publicHome(target), mine:target.username===user });
+    }
+    if (url.pathname === "/api/home/message" && req.method === "POST"){
+      if (need()) return;
+      const target = charByName(String(body.name||""));
+      if (!target) return json(res, 404, { error:"找不到該玩家的家園" });
+      const text = String(body.text||"").trim().slice(0,60);
+      if (!text) return json(res, 400, { error:"留言不可空白" });
+      const t = todayStr();
+      if (ch.homeMsgsGiven.date !== t) ch.homeMsgsGiven = { date:t, count:0 };
+      if (ch.homeMsgsGiven.count >= 5)
+        return json(res, 400, { error:"今日留言已達上限（5 則）" });
+      migrateChar(target);
+      ch.homeMsgsGiven.count++;
+      target.home.messages.push({ from:ch.name, text, t:Date.now() });
+      if (target.home.messages.length > 30)
+        target.home.messages = target.home.messages.slice(-30);
+      eventTo(clientOf(target.username), "home", `🏡 ${ch.name} 在你的家園留言：「${text}」`);
+      save();
+      return ok({ home:publicHome(target), text:"🏡 留言已送出" });
+    }
+    if (url.pathname === "/api/home/like" && req.method === "POST"){
+      if (need()) return;
+      const target = charByName(String(body.name||""));
+      if (!target) return json(res, 404, { error:"找不到該玩家的家園" });
+      if (target.username === user) return json(res, 400, { error:"不能給自己的家園點讚" });
+      const t = todayStr();
+      if (ch.homeLikesGiven.date !== t) ch.homeLikesGiven = { date:t, names:[] };
+      if (ch.homeLikesGiven.names.includes(target.name))
+        return json(res, 400, { error:"今天已給這個家園點過讚" });
+      if (ch.homeLikesGiven.names.length >= 5)
+        return json(res, 400, { error:"今日點讚已達上限（5 個家園）" });
+      migrateChar(target);
+      ch.homeLikesGiven.names.push(target.name);
+      target.home.likes++;
+      eventTo(clientOf(target.username), "home", `❤️ ${ch.name} 給你的家園點讚（累計 ${target.home.likes}）`);
+      save();
+      return ok({ home:publicHome(target), likes:target.home.likes,
+        text:`❤️ 已給【${target.name}】的家園點讚（累計 ${target.home.likes}）` });
+    }
+    if (url.pathname === "/api/pet/buy-egg" && req.method === "POST"){
+      if (need()) return;
+      if (ch.gold < PET_EGG_PRICE) return json(res, 400, { error:`金幣不足，寵物蛋需 ${PET_EGG_PRICE} 金` });
+      ch.gold -= PET_EGG_PRICE; ledger(ch.id,"gold",-PET_EGG_PRICE,"pet:egg");
+      ch.petEggs++; save();
+      return ok({ eggs:ch.petEggs, text:`🥚 購買寵物蛋 x1（持有 ${ch.petEggs} 顆，野外打怪也有機會掉蛋）` });
+    }
+    if (url.pathname === "/api/pet/hatch" && req.method === "POST"){
+      if (need()) return;
+      if (!(ch.petEggs>0)) return json(res, 400, { error:"沒有寵物蛋（商人購買或打怪掉落）" });
+      if (ch.pets.length >= 12) return json(res, 400, { error:"寵物收藏上限 12 隻" });
+      ch.petEggs--;
+      const total = PET_SPECIES.reduce((a,x)=>a+x.weight,0);
+      let r = Math.random()*total, sp = PET_SPECIES[0];
+      for (const x of PET_SPECIES){ if (r < x.weight){ sp = x; break; } r -= x.weight; }
+      const pet = { id:uid(), kind:sp.id, name:sp.name, lv:1, exp:0, intimacy:0 };
+      ch.pets.push(pet);
+      if (!ch.petActive) ch.petActive = pet.id;
+      save();
+      return ok({ pet, text:`🐣 孵化出【${sp.icon}${sp.name}】！${sp.desc}（出戰後生效，可改名）` });
+    }
+    if (url.pathname === "/api/pet/feed" && req.method === "POST"){
+      if (need()) return;
+      const pet = ch.pets.find(p=>p.id===body.petId);
+      if (!pet) return json(res, 404, { error:"找不到這隻寵物" });
+      const idx = ch.lifeInv.findIndex(i=>i.id===body.itemId
+        && (i.kind==="fish"||i.kind==="food"));
+      if (idx < 0) return json(res, 400, { error:"餵食需要生活背包的魚或食物" });
+      const [food] = ch.lifeInv.splice(idx,1);
+      const gain = food.kind==="food" ? 30 : 12 + (food.tier|0)*6
+        + (food.rar==="purple"?20:food.rar==="blue"?8:0);
+      pet.intimacy += food.kind==="food" ? 3 : 1;
+      let lvText = "";
+      if (pet.lv < PET_MAX_LV){
+        pet.exp += gain;
+        while (pet.lv < PET_MAX_LV && pet.exp >= petExpNeed(pet.lv)){
+          pet.exp -= petExpNeed(pet.lv); pet.lv++;
+          lvText = `，升級 Lv.${pet.lv}！加成提升至 ${petBonusPct(pet.kind,pet.lv)}%`;
+        }
+        if (pet.lv >= PET_MAX_LV) pet.exp = 0;
+      }
+      save();
+      const sp = PET_SPECIES.find(x=>x.id===pet.kind);
+      return ok({ pet, gain,
+        text:`${sp.icon} 餵【${pet.name}】吃${food.icon}${food.name}，經驗 +${gain}、親密度 ${pet.intimacy}${lvText}` });
+    }
+    if (url.pathname === "/api/pet/active" && req.method === "POST"){
+      if (need()) return;
+      if (body.petId == null){ ch.petActive = null; save();
+        return ok({ text:"🐾 寵物已休息（加成暫停）" }); }
+      const pet = ch.pets.find(p=>p.id===body.petId);
+      if (!pet) return json(res, 404, { error:"找不到這隻寵物" });
+      ch.petActive = pet.id; save();
+      const sp = PET_SPECIES.find(x=>x.id===pet.kind);
+      return ok({ pet, text:`${sp.icon} 【${pet.name}】出戰跟隨（${sp.desc} +${petBonusPct(pet.kind,pet.lv)}%）` });
+    }
+    if (url.pathname === "/api/pet/rename" && req.method === "POST"){
+      if (need()) return;
+      const pet = ch.pets.find(p=>p.id===body.petId);
+      if (!pet) return json(res, 404, { error:"找不到這隻寵物" });
+      const name = String(body.name||"").trim();
+      if (!/^[A-Za-z0-9_\u4e00-\u9fff]{1,8}$/.test(name))
+        return json(res, 400, { error:"寵物名 1-8 字（中英數）" });
+      pet.name = name; save();
+      return ok({ pet, text:`🐾 寵物改名為【${name}】` });
     }
 
     // ----- GM 後台 API（全部需 X-Admin-Token；未設 ADMIN_TOKEN 時停用）-----

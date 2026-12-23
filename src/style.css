@@ -349,3 +349,9 @@ body.immersive.immersive-menu-open #immersive-close{background:rgba(255,250,238,
 /* v2.4 生活系統：浮動釣魚/採集按鈕（走近節點出現，沉浸模式同樣可達） */
 #fab-life{border-color:#7fc86e;background:rgba(240,255,238,.94);animation:lifePulse 1.2s ease-in-out infinite}
 @keyframes lifePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+
+/* v2.5 家園＋寵物：家園場景畫布、家具選取態 */
+#home-canvas{width:100%;height:auto;display:block;background:#e8f6e9;
+  border:2px solid #c9a86a;border-radius:12px;touch-action:manipulation}
+.card button.on{background:linear-gradient(180deg,#f4c95d,#e8b84e);
+  border-color:#b08968;color:#fff}

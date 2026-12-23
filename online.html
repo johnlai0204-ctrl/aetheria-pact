@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>蒼穹盟約 — 多人版 v2.4</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.4（伺服器權威）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.5（家園＋寵物）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -114,6 +114,8 @@
     <button id="btn-tax">領取城邦稅收</button></div>
 
   <div class="card" data-group="more"><h2>🎣 生活系統（釣魚／採集／烹飪）</h2><div id="life">—</div></div>
+  <div class="card" data-group="more"><h2>🏡 家園（家具／種植／拜訪）</h2><div id="home">—</div></div>
+  <div class="card" data-group="more"><h2>🐾 寵物（孵化／餵食／跟隨）</h2><div id="pet">—</div></div>
   <div class="card" data-group="more"><h2>🏆 排行榜</h2><div id="rank">—</div>
     <button id="btn-rank">刷新排行榜</button></div>
   <div class="card log" data-group="more"><h2>📢 世界頻道／紀錄</h2><ul id="log"></ul></div>
@@ -127,7 +129,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v2.4（生活系統＋吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v2.5（家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -140,6 +142,8 @@ let floaters=[], particles=[], slashes=[], shakeUntil=0, reconnects=0, wantOnlin
 let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:false,nextAt:0};
 let heroFace=1, heroAtkAt=0;
 let lifeNodes=[], fishing=null; // 生活系統：節點（伺服器同步）/ 釣魚小遊戲狀態
+let homeSelFurn=null, homeVisit=null, homeVisitName="", homeMsgText="", petRename={};
+const petPos=new Map(); // 寵物跟隨位置（每位玩家一隻，落後主人身後）
 const Iso=Art.Iso; let cam={x:0,y:0}; // 等角投影＋鏡頭微平移（世界座標不變）
 const renderPos=new Map();
 const settings=Object.assign({sound:true,shake:true},JSON.parse(localStorage.getItem("aetheria-settings")||"{}"));
@@ -412,6 +416,8 @@ function renderPanels(){
     :`目前城主：【${esc(meData.castle.ownerName)}】｜你的勝場 ${me.siegeWins}<br>上次攻城：${lastSiege}${meData.castle.lastSiegeWinner?`（勝者【${esc(meData.castle.lastSiegeWinner)}】）`:""}｜隨時可發起攻城`)+
     `<br><small>流程：摧毀守護塔→拾取冠冕→守住 60 秒（測試版）。需血盟，同盟可加入。</small>`;
   renderLife();
+  renderHome();
+  renderPets();
   renderSkillbar();
 }
 const KINDNAME={fish:"魚",herb:"花草",ore:"礦石",wood:"木材",food:"食物"};
@@ -490,6 +496,147 @@ function renderLife(){
     const price=+$("lifeprice").value||it.price;
     try{ await api("/api/market/list",{itemId:it.id,price}); log("🏪 已上架 "+it.name); refreshMe(); showMarket(); }
     catch(e){ log("❌ "+e.message); } });
+}
+function drawHomeCanvas(){
+  const cvh=$("home-canvas"); if(!cvh||!meData||!meData.home)return;
+  const view=homeVisit||{...meData.home,
+    pet:meData.pet&&meData.pet.pets.find(p=>p.id===meData.pet.activeId)||null};
+  Art.drawHome(cvh.getContext("2d"),cvh.width,cvh.height,view,Date.now());
+}
+setInterval(()=>{ if(document.body.dataset.tab==="more")drawHomeCanvas(); },700);
+function fmtLeft(sec){ if(sec<=0)return"可收成";
+  if(sec<3600)return Math.ceil(sec/60)+" 分鐘";
+  return Math.floor(sec/3600)+" 小時 "+Math.ceil(sec%3600/60)+" 分"; }
+function renderHome(){
+  const el=$("home"); if(!el||!me||!meData||!meData.home)return;
+  const H=meData.home;
+  const owned=H.furniture;
+  const sel=owned.find(f=>f.id===homeSelFurn);
+  el.innerHTML=
+    `<canvas id="home-canvas" width="640" height="400" style="width:100%;height:auto;border-radius:10px;touch-action:manipulation"></canvas>`+
+    (homeVisit?`<br>👀 參觀【${esc(homeVisit.owner)}】的家園 Lv.${homeVisit.homeLevel}（舒適度 ${homeVisit.comfort}）❤️ ${homeVisit.likes}`+
+      (homeVisit.pet?`｜${esc(homeVisit.pet.name)} Lv.${homeVisit.pet.lv} 在庭院散步`:"")+
+      ` <button id="btn-home-back">回我的家園</button>`+
+      `<br><input id="home-msg" placeholder="留言給屋主（60字）" size="18" value="${esc(homeMsgText)}">`+
+      `<button id="btn-home-msg">留言</button><button id="btn-home-like">❤️ 點讚</button>`+
+      `<br><b>留言板</b>：`+(homeVisit.messages.length
+        ?homeVisit.messages.slice().reverse().map(m=>`<br>${esc(m.from)}：「${esc(m.text)}」`).join("")
+        :"（還沒有留言）")
+    :`<br>🏡 我的家園 <b>Lv.${H.level}</b>｜舒適度 <b>${H.comfort}</b>${H.nextLevelAt?`（下一級 ${H.nextLevelAt}）`:"（滿級）"}｜❤️ ${H.likes}`+
+      `<br><button id="btn-home-rest" ${H.restClaimedToday?"disabled":""}>🛏️ 在家休息（每日一次：全回復＋經驗 +${H.restPct}% 60分）${H.restClaimedToday?"（今日已休息）":""}</button>`+
+      (H.homeBuff?`<br>🏡 休息增益：經驗 +${H.homeBuff.pct}%，剩 ${Math.ceil(H.homeBuff.leftSec/60)} 分鐘`:"")+
+      `<br><small>擺放：先點下方家具，再點場景庭院格子放置/移動；已擺放的舒適度才計入。</small><br>`+
+      `<b>我的家具</b>（${owned.length}）：`+(owned.length?owned.map(f=>
+        `<button data-furn="${f.id}" class="${f.id===homeSelFurn?"on":""}">${f.icon}${esc(f.name)}${f.x!=null?"（已擺）":""}</button>`).join("")
+        :"（空）先買家具吧")+
+      (sel?`<br>已選【${sel.icon}${esc(sel.name)}】舒適度 +${sel.comfort}，點場景格子擺放`+
+        (sel.x!=null?` <button id="btn-furn-unplace">收回倉庫</button>`:""):"")+
+      `<br><b>家具商店</b>：<br>`+H.catalog.map(c=>
+        `<button data-buyfurn="${c.id}">${c.icon}${esc(c.name)} ${c.price}金（舒適+${c.comfort}）</button>`).join("")+
+      `<br><b>庭院花圃</b>（離線也成長，澆水剩餘時間 -30%）：<br>`+
+      H.garden.map(g=>`格${g.plot+1}：`+(g.seedId
+        ?`${g.icon}${esc(g.name)} ${g.ready?"<b>可收成！</b>":"剩 "+fmtLeft(g.leftSec)}${g.watered?"💧":""}`+
+          (g.ready?` <button data-harvest="${g.plot}">收成</button>`
+            :g.watered?"":` <button data-water="${g.plot}">澆水</button>`)
+        :H.seeds.filter(sd=>sd.count>0).map(sd=>
+            `<button data-plant="${g.plot}:${sd.id}">種${sd.icon}${esc(sd.name)}(x${sd.count})</button>`).join("")
+          ||"（先買種子）")).join("<br>")+
+      `<br><b>種子商人</b>：<br>`+H.seeds.map(sd=>
+        `<button data-buyseed="${sd.id}">${sd.icon}${esc(sd.name)}種子 ${sd.seedPrice}金（${sd.growMins}分→約${sd.sellPrice}金）x${sd.count}</button>`).join("")+
+      `<br><b>拜訪鄰居</b>：<input id="home-visit-name" placeholder="玩家角色名" size="12" value="${esc(homeVisitName)}">`+
+      `<button id="btn-home-visit">拜訪</button><button id="btn-home-list">熱門家園</button><span id="home-list"></span>`+
+      `<br><b>我的留言板</b>：`+(H.messages.length
+        ?H.messages.slice().reverse().map(m=>`<br>${esc(m.from)}：「${esc(m.text)}」`).join("")
+        :"（還沒有訪客留言）"));
+  drawHomeCanvas();
+  const cvh=$("home-canvas");
+  if(cvh)cvh.onclick=e=>{
+    if(homeVisit)return log("參觀模式唯讀，回自己家園才能擺放");
+    if(!homeSelFurn)return log("先點選下方一件家具，再點格子擺放");
+    const r=cvh.getBoundingClientRect();
+    const px=(e.clientX-r.left)*cvh.width/r.width, py=(e.clientY-r.top)*cvh.height/r.height;
+    const cell=Art.homeCellAt(px,py,cvh.width,cvh.height);
+    if(!cell)return log("點庭院地板格子擺放");
+    act("/api/home/place",{itemId:homeSelFurn,x:cell.x,y:cell.y});
+  };
+  document.querySelectorAll("[data-furn]").forEach(b=>b.onclick=()=>{
+    homeSelFurn=homeSelFurn===b.dataset.furn?null:b.dataset.furn; renderHome(); });
+  document.querySelectorAll("[data-buyfurn]").forEach(b=>b.onclick=()=>
+    act("/api/home/buy-furniture",{fid:b.dataset.buyfurn}));
+  const un=$("btn-furn-unplace"); if(un)un.onclick=()=>act("/api/home/unplace",{itemId:homeSelFurn});
+  const rest=$("btn-home-rest"); if(rest)rest.onclick=()=>act("/api/home/rest",{});
+  document.querySelectorAll("[data-buyseed]").forEach(b=>b.onclick=()=>
+    act("/api/home/seed/buy",{seedId:b.dataset.buyseed}));
+  document.querySelectorAll("[data-plant]").forEach(b=>b.onclick=()=>{
+    const [plot,seedId]=b.dataset.plant.split(":");
+    act("/api/home/plant",{plot:+plot,seedId}); });
+  document.querySelectorAll("[data-water]").forEach(b=>b.onclick=()=>
+    act("/api/home/water",{plot:+b.dataset.water}));
+  document.querySelectorAll("[data-harvest]").forEach(b=>b.onclick=()=>
+    act("/api/home/harvest",{plot:+b.dataset.harvest}));
+  const vn=$("home-visit-name");
+  if(vn)vn.oninput=()=>{homeVisitName=vn.value;};
+  const vb=$("btn-home-visit");
+  if(vb)vb.onclick=async()=>{ try{
+      const d=await api("/api/home/visit?name="+encodeURIComponent(homeVisitName.trim()));
+      homeVisit=d.mine?null:d.home; if(d.mine)log("這是你自己的家園");
+      renderHome();
+    }catch(e){ log("❌ "+e.message); } };
+  const lb=$("btn-home-list");
+  if(lb)lb.onclick=async()=>{ try{
+      const d=await api("/api/home/list");
+      $("home-list").innerHTML="<br>"+d.homes.map(h=>
+        `<button data-visithome="${esc(h.owner)}">${esc(h.owner)} Lv.${h.homeLevel} ❤️${h.likes}</button>`).join("");
+      document.querySelectorAll("[data-visithome]").forEach(b=>b.onclick=async()=>{
+        homeVisitName=b.dataset.visithome;
+        const dd=await api("/api/home/visit?name="+encodeURIComponent(homeVisitName));
+        homeVisit=dd.mine?null:dd.home; renderHome(); });
+    }catch(e){ log("❌ "+e.message); } };
+  const back=$("btn-home-back");
+  if(back)back.onclick=()=>{homeVisit=null;renderHome();};
+  const msg=$("home-msg");
+  if(msg)msg.oninput=()=>{homeMsgText=msg.value;};
+  const mb=$("btn-home-msg");
+  if(mb)mb.onclick=async()=>{ const d=await act("/api/home/message",
+      {name:homeVisit.owner,text:homeMsgText});
+    if(d&&d.home){homeVisit=d.home;homeMsgText="";renderHome();} };
+  const lk=$("btn-home-like");
+  if(lk)lk.onclick=async()=>{ const d=await act("/api/home/like",{name:homeVisit.owner});
+    if(d&&d.home){homeVisit=d.home;renderHome();} };
+}
+function renderPets(){
+  const el=$("pet"); if(!el||!me||!meData||!meData.pet)return;
+  const P=meData.pet;
+  const foods=(me.lifeInv||[]).filter(i=>i.kind==="fish"||i.kind==="food");
+  el.innerHTML=
+    `🥚 寵物蛋 x${P.eggs} <button id="btn-pet-egg">買蛋（${P.eggPrice}金）</button>`+
+    `<button id="btn-pet-hatch" ${P.eggs?"":"disabled"}>孵化</button>`+
+    `<br><small>打怪 2%（BOSS 10%）掉寵物蛋；同時出戰 1 隻跟隨，加成克制上限攻擊 +5%。</small><br>`+
+    P.species.map(sp=>`${sp.icon}${esc(sp.name)}：${esc(sp.desc)} +${sp.bonusPctAtLv1}%→+${sp.bonusPctMax}%`).join("｜")+"<br>"+
+    (P.pets.length?P.pets.map(p=>
+      `<div>${p.icon}<b>${esc(p.name)}</b>（${esc(p.speciesName)}）Lv.${p.lv}`+
+      `${p.expNeed?`（${p.exp}/${p.expNeed}）`:"（滿級）"}｜親密度 ${p.intimacy}`+
+      `｜${esc(p.bonusDesc)} +${p.bonusPct}%`+
+      (P.activeId===p.id?" <b>出戰中</b>":` <button data-petactive="${p.id}">出戰</button>`)+
+      `<br><input data-petname="${p.id}" placeholder="新名字" size="8" value="${esc(petRename[p.id]||"")}">`+
+      `<button data-petrename="${p.id}">改名</button>`+
+      (foods.length?` 餵食：`+[...new Map(foods.map(f=>[f.name,f])).values()]
+        .map(f=>`<button data-petfeed="${p.id}:${f.id}">${f.icon}${esc(f.name)}</button>`).join("")
+        :"（生活背包沒有魚/食物可餵）")+"</div>").join("")
+      :"（還沒有寵物，買顆蛋孵化吧）")+
+    (P.activeId?`<br><button id="btn-pet-rest">讓寵物休息</button>`:"");
+  $("btn-pet-egg").onclick=()=>act("/api/pet/buy-egg",{});
+  $("btn-pet-hatch").onclick=()=>act("/api/pet/hatch",{});
+  const rest=$("btn-pet-rest"); if(rest)rest.onclick=()=>act("/api/pet/active",{petId:null});
+  document.querySelectorAll("[data-petactive]").forEach(b=>b.onclick=()=>
+    act("/api/pet/active",{petId:b.dataset.petactive}));
+  document.querySelectorAll("[data-petname]").forEach(inp=>
+    inp.oninput=()=>{petRename[inp.dataset.petname]=inp.value;});
+  document.querySelectorAll("[data-petrename]").forEach(b=>b.onclick=()=>
+    act("/api/pet/rename",{petId:b.dataset.petrename,name:petRename[b.dataset.petrename]||""}));
+  document.querySelectorAll("[data-petfeed]").forEach(b=>b.onclick=()=>{
+    const [petId,itemId]=b.dataset.petfeed.split(":");
+    act("/api/pet/feed",{petId,itemId}); });
 }
 async function showMarket(){
   const q=encodeURIComponent($("mq").value||""), rar=$("mrar").value, kind=$("mkind").value;
@@ -676,7 +823,14 @@ setInterval(refreshMe,6000);
     const ents=[];
     for(const sc of Art.isoScenery(ZONES[zoneIdx],mode))ents.push({d:Iso.depth(sc.x,sc.y),sc});
     for(const m of monsters)ents.push({d:Iso.depth(m.x,m.y),m});
-    for(const p of players)ents.push({d:Iso.depth(p.x,p.y),p});
+    for(const p of players){ents.push({d:Iso.depth(p.x,p.y),p});
+      if(p.pet){ let pp=petPos.get(p.name);
+        if(!pp){pp={x:p.x-36,y:p.y+18};petPos.set(p.name,pp);}
+        const tx=p.x-38, ty=p.y+20, dd=Math.hypot(tx-pp.x,ty-pp.y);
+        if(dd>260){pp.x=tx;pp.y=ty;}
+        else if(dd>4){const sp=Math.min(dd,3.2+dd*0.06);
+          pp.x+=(tx-pp.x)/dd*sp;pp.y+=(ty-pp.y)/dd*sp;}
+        ents.push({d:Iso.depth(pp.x,pp.y)-0.001,pet:p.pet,pp,owner:p.name}); } }
     ents.sort((a,b)=>a.d-b.d);
     for(const e of ents){
       if(e.sc){const sp=P(e.sc.x,e.sc.y);
@@ -701,6 +855,12 @@ setInterval(refreshMe,6000);
         const hg=ctx.createLinearGradient(sp.x-bw/2,0,sp.x+bw/2,0);
         hg.addColorStop(0,"#e86a5e");hg.addColorStop(1,"#f49a6e");
         ctx.fillStyle=hg;Art.rr(ctx,sp.x-bw/2,sp.y+10,bw*Math.max(0,m.hp/m.max),6,3);ctx.fill();
+      }else if(e.pet){const sp=P(e.pp.x,e.pp.y);
+        Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,1,Math.abs(Math.sin(now/180+e.pp.x))*2.2,now);
+        ctx.font="bold 11px sans-serif";ctx.fillStyle="#a9744f";
+        ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
+        ctx.strokeText(e.pet.name+" Lv."+e.pet.lv,sp.x,sp.y-44);
+        ctx.fillText(e.pet.name+" Lv."+e.pet.lv,sp.x,sp.y-44);ctx.lineWidth=1;
       }else{const p=e.p;seen.add("p:"+p.name);const r=lerpEnt("p:"+p.name,p.x,p.y);const sp=P(r.x,r.y);
         const mine=me&&p.name===me.name;
         if(mine){ctx.strokeStyle="#f4c95d";ctx.lineWidth=2.6;
