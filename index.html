@@ -12,7 +12,7 @@
 </head>
 <body>
 <header>
-  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v0.9 美術優化（多人架構保留中）</small></h1>
+  <h1>⚔️ 蒼穹盟約 <small>單機測試版 v1.1 音效BGM＋打擊感（多人架構保留中）</small></h1>
   <div class="hud" id="hud"></div>
 </header>
 <main>
@@ -37,7 +37,7 @@
       <button id="btn-auto">🤖 自動狩獵：關</button>
       <button id="btn-potion">🧪 藥水 (E)</button>
       <button id="btn-teleport">🌀 瞬移回城 (T)</button>
-      <button id="btn-sound">🔊 音效</button>
+      <button id="btn-bgm">🎵 音樂</button><button id="btn-sound">🔊 音效</button>
       <select id="zone"></select>
     </div>
     <p class="hint desktop-hint"><b>WASD／方向鍵</b>移動｜點地面走過去、點怪物攻擊｜<b>空白鍵</b>普攻｜<b>1–4</b>技能｜<b>E</b>藥水｜<b>T</b>回城｜手機左下搖桿。進度自動存檔。</p>
@@ -104,6 +104,7 @@
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
 <footer>單機測試版：不需後端，開啟即玩。多人連線架構（server/ + online.html）完整保留，之後可切換。</footer>
+<script src="src/audio.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>

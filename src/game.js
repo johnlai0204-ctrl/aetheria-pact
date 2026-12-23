@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v0.9（美術優化：動畫/光影/前景）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v1.1（音效BGM＋打擊感）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -37,7 +37,7 @@ const cv = $("game"), ctx = cv.getContext("2d");
 let S, monsters = [], keys = {}, last = performance.now(), saveTimer = 0;
 let floaters = [], particles = [], selectedInv = -1, joyVec = {dx:0,dy:0};
 let allies = [], siege = null, dungeonRun = null, marketListings = [];
-let slashes = [], heroFace = 1, heroAtkAt = 0;
+let slashes = [], heroFace = 1, heroAtkAt = 0, shakeUntil = 0;
 const AFFIXES=[["atk","攻擊"],["def","防禦"],["crit","暴擊率"],["hp","生命"]];
 const affixText=it=>it&&it.affix?`｜詞綴 ${AFFIXES.find(a=>a[0]===it.affix.type)[1]} +${it.affix.val}${it.affix.type==="crit"?"%":""}`:"";
 function rollAffix(rar){
@@ -64,7 +64,7 @@ const COMPANIONS = {
   archer:{name:"弓手・阿嵐", icon:"🏹", role:"dps", atkMul:0.9, hpMul:0.9, range:190},
   tank:{name:"騎士・鐵壁", icon:"🛡️", role:"tank", atkMul:0.7, hpMul:1.6, range:56},
 };
-let soundOn = localStorage.getItem("aetheria-sound") !== "0";
+const AU=window.AetheriaAudio, Feel=AU.Feel;
 
 function fresh(cls="knight"){
   const c = CLASSES[cls];
@@ -103,21 +103,15 @@ function log(msg){ const li=document.createElement("li"); li.textContent=msg; co
 function floater(x,y,text,color="#fff",size=16){ floaters.push({x,y,text,color,size,t:Date.now()}); }
 function burst(x,y,color,n=14){ for(let i=0;i<n;i++){ const a=Math.random()*7,v=40+Math.random()*110;
   particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400}); } }
-// 音效（WebAudio 合成）
-let AC=null;
-function beep(f,d=.08,t="square",v=.04,slide=0){ if(!soundOn)return;
-  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
-    const o=AC.createOscillator(),g=AC.createGain(); o.type=t; o.frequency.value=f;
-    if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f+slide),AC.currentTime+d);
-    g.gain.setValueAtTime(v,AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+d);
-    o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime+d); }catch(e){} }
-const SFX={atk:()=>beep(220,.07,"square",.035,-120),skill:()=>beep(520,.15,"sawtooth",.045,400),
-  crit:()=>beep(880,.18,"square",.06,-500),loot:()=>{beep(990,.1,"sine",.05);setTimeout(()=>beep(1320,.14,"sine",.05),90);},
-  rare:()=>[660,880,1100,1320].forEach((f,i)=>setTimeout(()=>beep(f,.16,"sine",.06),i*90)),
-  levelup:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.2,"triangle",.06),i*110)),
-  potion:()=>beep(440,.2,"sine",.045,220),equip:()=>beep(740,.12,"triangle",.05),
-  coin:()=>beep(1560,.09,"sine",.045)};
-
+// 音效走共用 src/audio.js（BGM＋分職業音效＋打擊感）
+const beep=()=>AU.SFX.boss();
+const SFX={atk:()=>AU.SFX.attack(S.cls),skill:()=>{},
+  crit:()=>AU.SFX.crit(),loot:()=>AU.SFX.loot("green"),rare:()=>AU.SFX.loot("purple"),
+  levelup:()=>AU.SFX.levelup(),potion:()=>AU.SFX.potion(),equip:()=>AU.SFX.equip(),
+  coin:()=>AU.SFX.coin()};
+function syncTrack(){
+  AU.setTrack(AU.trackFor(S.zone,siege?"siege":dungeonRun?"dungeon":null,
+    monsters.some(m=>m.worldBoss))); }
 function spawn(){
   if(siege||dungeonRun) return; // 攻城/副本中不刷野怪
   const z = ZONES[S.zone]; monsters = [];
@@ -144,8 +138,8 @@ function rollLoot(m){
   const item = makeItem(); S.inv.push(item);
   log(`🎁 掉落【${item.rarName}】${item.icon}${item.name}（${SLOTNAME[item.slot]}，約 ${item.price} 金）`);
   burst(m.x,m.y,item.rar==="red"?"#f87171":item.rar==="purple"?"#c084fc":"#ffd970",item.rar==="white"?8:22);
-  if(item.rar==="purple"||item.rar==="red"){ SFX.rare(); floater(m.x,m.y-60,"🌟 稀有掉落！","#facc15",22); }
-  else SFX.loot();
+  AU.SFX.loot(item.rar);
+  if(item.rar==="purple"||item.rar==="red") floater(m.x,m.y-60,"🌟 稀有掉落！","#facc15",22);
 }
 function gainExp(n){
   S.exp += n;
@@ -155,6 +149,7 @@ function gainExp(n){
     if(S.level===20) log("👑 君主 20 級可創立血盟（多人版功能）。"); }
 }
 function kill(m){
+  AU.SFX.monsterDeath(); Feel.slowMo(m.boss?380:200);
   if(m.tower){ monsters = monsters.filter(x=>x!==m); if(S.target===m)S.target=null;
     siege.phase = "crown"; siege.crown = {x:m.x, y:m.y+50};
     burst(m.x,m.y,"#facc15",60); SFX.rare();
@@ -168,7 +163,7 @@ function kill(m){
     const bid=3000+Math.floor(Math.random()*4000), share=Math.floor(bid*0.6);
     S.gold+=share; S.diamond+=15;
     log(`🐲 世界 BOSS 討伐成功！掉落拍賣成交 ${bid} 金，你分紅 ${share} 金＋15 鑽石`);
-    SFX.rare(); burst(m.x,m.y,"#facc15",70); }
+    AU.SFX.loot("red"); burst(m.x,m.y,"#facc15",70); }
   if(dungeonRun && monsters.filter(x=>x!==m).length===0){
     monsters=monsters.filter(x=>x!==m); if(S.target===m)S.target=null;
     return dungeonNextFloor(); }
@@ -192,7 +187,8 @@ function damage(m, mult=1, label="攻擊", stun=false){
   m.hp -= dmg; m.flashUntil = Date.now()+140;
   if(stun){ m.stunUntil = Date.now()+2000; floater(m.x,m.y-58,"💫 暈眩","#93c5fd",15); }
   floater(m.x,m.y-34,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?24:16);
-  crit?SFX.crit():SFX.atk();
+  if(crit){ SFX.crit(); Feel.hitStop(70); shakeUntil=Date.now()+260; }
+  else { SFX.atk(); AU.SFX.hit(); }
   log(`${label} 對 ${m.name} 造成 ${dmg}${crit?"（暴擊！）":""} 傷害`);
   if(m.hp<=0) kill(m);
 }
@@ -203,16 +199,17 @@ function cast(idx){
   const [name,kind,mult,cost,cd] = sk;
   if(S.skillCd[idx]>0){ log(`⏳ ${name} 冷卻中 ${S.skillCd[idx].toFixed(0)} 秒`); return; }
   if(S.mp<cost){ log(`🔵 MP 不足，${name} 需 ${cost}`); return; }
-  if(kind==="buff"){ S.mp-=cost; S.skillCd[idx]=cd; SFX.skill();
+  if(kind==="buff"){ S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
     if(S.cls==="ranger"){ S.buffKind="speed"; S.buffUntil=Date.now()+6000; }
     else { S.buffKind="def"; S.buffUntil=Date.now()+8000; }
     floater(S.x,S.y-50,"✨ "+name,"#93c5fd",18); log(`✨ 施放 ${name}`); return; }
-  if(kind==="heal"){ S.mp-=cost; S.skillCd[idx]=cd; SFX.potion();
+  if(kind==="heal"){ S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
     const heal=Math.floor(maxHp()*0.35); S.hp=Math.min(maxHp(),S.hp+heal);
     floater(S.x,S.y-50,"+"+heal,"#4ade80",20); log(`💛 ${name} 回復 ${heal} HP`); return; }
   const m = S.target || nearest(); if(!m){ log("沒有目標"); return; }
-  S.mp-=cost; S.skillCd[idx]=cd; SFX.skill();
+  S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
   if(kind==="aoe"){ log(`💥 ${name}！範圍攻擊`);
+    Feel.telegraph(S.x,S.y,idx===3?200:150,420,S.cls==="warlock"?"#c084fc":"#f87171");
     [...monsters].filter(x=>Math.hypot(x.x-S.x,x.y-S.y)<210).forEach(x=>damage(x,mult,name)); }
   else damage(m,mult,"✨"+name, S.cls==="knight"&&idx===0);
 }
@@ -222,7 +219,7 @@ function potion(){ if(S.potions>0 && S.hp<maxHp()){ S.potions--;
 function teleport(){
   if(S.scrolls<=0){ log("🌀 沒有瞬移卷了，去村莊商人買（20金）"); return; }
   S.scrolls--; S.x=S.tx=480; S.y=S.ty=520; S.target=null;
-  S.hp=Math.min(maxHp(),S.hp+50); log("🌀 瞬間移動回村莊安全區"); renderPanels();
+  S.hp=Math.min(maxHp(),S.hp+50); AU.SFX.teleport(); log("🌀 瞬間移動回村莊安全區"); renderPanels();
 }
 function mainQuestProgress(q){
   if(!q) return 0;
@@ -263,7 +260,7 @@ function startDungeon(){
   const today=new Date().toDateString();
   if(S.dungeonDate!==today){ S.dungeonDate=today; S.dungeonCount=0; }
   if(S.dungeonCount>=3) return log("🛕 今日副本次數已用完（3/3），明天再來");
-  S.dungeonCount++; dungeonRun={floor:1};
+  S.dungeonCount++; dungeonRun={floor:1}; syncTrack();
   S.x=S.tx=480; S.y=S.ty=520; S.target=null; S.auto=false; syncAllies();
   dungeonFloorSpawn();
   if(S.level<15) log("⚠️ 建議 15 級＋組隊挑戰");
@@ -281,7 +278,7 @@ function dungeonNextFloor(){
 }
 function exitDungeon(reason){
   if(!dungeonRun) return; dungeonRun=null; monsters=[]; S.target=null;
-  S.x=S.tx=480; S.y=S.ty=520; spawn(); log("🛕 "+reason); save(); renderPanels();
+  S.x=S.tx=480; S.y=S.ty=520; spawn(); syncTrack(); log("🛕 "+reason); save(); renderPanels();
 }
 function summonWorldBoss(){
   if(siege||dungeonRun) return log("攻城/副本中不能挑戰世界 BOSS");
@@ -291,7 +288,7 @@ function summonWorldBoss(){
   monsters.push({name:"蒼穹古龍", level:lv+8, hp, max:hp, atk:22+lv*2.4,
     exp:1500+lv*120, icon:"🐲", x:480, y:140, cd:0, boss:true, worldBoss:true, stunUntil:0, flashUntil:0});
   log("📢【全服公告】世界 BOSS「蒼穹古龍」降臨！討伐成功有拍賣分紅！");
-  beep(110,.7,"sawtooth",.08,55); renderPanels();
+  AU.SFX.boss(); syncTrack(); renderPanels();
 }
 function ensureDaily(){
   const today=new Date().toDateString();
@@ -353,15 +350,15 @@ function startSiege(){
   siegeWave(4); syncAllies();
   log("🏰 攻城開始！摧毀守護塔→拾取冠冕→守住 60 秒（測試版縮短，正式版 20 分鐘）");
   if(S.level<15) log("⚠️ 建議 15 級以上並帶夥伴，現在挑戰會很硬");
-  beep(110,.6,"sawtooth",.07,55); renderPanels();
+  AU.SFX.horn(); syncTrack(); renderPanels();
 }
 function endSiege(win, reason){
-  const wasSiege=siege; siege=null; monsters=[]; S.target=null;
+  const wasSiege=siege; siege=null; monsters=[]; S.target=null; syncTrack();
   S.x=S.tx=480; S.y=S.ty=520; spawn();
   if(win){ S.siegeWins++; S.castleOwner=S.guild.name;
     S.gold+=5000; S.diamond+=20; S.seal+=10; S.taxClaimedAt=Date.now();
     log(`👑 攻城勝利！【${S.guild.name}】佔領城邦，+5000 金、+20 鑽、+10 印章，之後可領稅收`);
-    SFX.levelup(); burst(S.x,S.y,"#facc15",60);
+    AU.SFX.victory(); burst(S.x,S.y,"#facc15",60);
   } else log(`🏰 攻城結束：${reason}`);
   save(); renderPanels();
 }
@@ -407,10 +404,11 @@ function update(dt){
       m.atkAt=Date.now();
       const dmg=Math.max(1,Math.floor(m.atk*(0.8+Math.random()*0.4)-def()*0.55));
       S.hp-=dmg; floater(S.x,S.y-44,"-"+dmg,"#f87171",15);
+      AU.SFX.hurt(); Feel.hurtFrom(Math.atan2(m.y-S.y,m.x-S.x));
       if(S.hp<=0){ S.hp=maxHp();
         if(siege){ endSiege(false,"你在攻城中倒下"); }
         else if(dungeonRun){ exitDungeon("你在副本中倒下，已傳送回村莊"); }
-        else { log("💀 你倒下了…在村莊復活（30 級前免死亡懲罰）");
+        else { AU.SFX.death(); log("💀 你倒下了…在村莊復活（30 級前免死亡懲罰）");
           S.x=S.tx=480; S.y=S.ty=520; S.target=null; } }
     }
   }
@@ -695,7 +693,10 @@ function drawMonster(m,now){
 }
 function draw(){
   const z=ZONES[S.zone], now=Date.now();
+  ctx.save();
+  if(now<shakeUntil)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);
   ctx.drawImage(drawMapLayer(z),0,0);
+  Feel.drawTelegraphs(ctx,now);
   { const hr=new Date().getHours(); // 依真實時間的晨昏色調
     const tint=hr<6||hr>=19?"rgba(30,40,90,.20)":hr<9?"rgba(255,170,90,.10)":hr>=17?"rgba(255,120,60,.12)":"rgba(255,255,230,.03)";
     ctx.fillStyle=tint; ctx.fillRect(0,0,960,600); }
@@ -797,6 +798,8 @@ function draw(){
   for(const m of monsters){ mm.fillStyle=m.boss?"#facc15":"#ef4444";
     mm.beginPath(); mm.arc(m.x/6,m.y/6,m.boss?4:2.5,0,7); mm.fill(); }
   mm.fillStyle="#ffd970"; mm.beginPath(); mm.arc(S.x/6,S.y/6,3.5,0,7); mm.fill();
+  Feel.drawHurt(ctx,now);
+  ctx.restore();
 }
 function renderSkillbar(){
   $("skillbar").innerHTML = CLASSES[S.cls].skills.map((sk,i)=>
@@ -877,11 +880,14 @@ function renderPanels(){
     `簽到連續 ${S.signinStreak} 天${S.signinDate===new Date().toDateString()?"（今日已簽）":""}<br>`+
     DAILY.map(d=>`${S.dailyClaimed.includes(d.id)?"✅":d.get()>=d.need?"🎁":"⬜"} ${d.name} ${Math.min(d.get(),d.need)}/${d.need}`).join("<br>");
   $("btn-auto").textContent="🤖 自動狩獵："+(S.auto?"開":"關");
-  $("btn-sound").textContent=soundOn?"🔊 音效":"🔇 音效";
+  $("btn-bgm").textContent=AU.settings.bgm?"🎵 音樂":"🔇 音樂";
+  $("btn-sound").textContent=AU.settings.sfx?"🔊 音效":"🔇 音效";
   $("zone").value=String(S.zone); $("cls").value=S.cls;
   renderSkillbar();
 }
-function loop(now){ const dt=Math.min(0.05,(now-last)/1000); last=now;
+let trackCheckAt=0;
+function loop(now){ const dt=Math.min(0.05,(now-last)/1000)*Feel.timeScale(); last=now;
+  if(now>trackCheckAt){ trackCheckAt=now+1500; syncTrack(); }
   try{ update(dt); draw(); }
   catch(e){ // 繪圖出錯時保底：至少畫出地圖底色與角色位置，不讓畫面全空
     ctx.fillStyle="#2c4423"; ctx.fillRect(0,0,960,600);
@@ -920,9 +926,13 @@ function moveJoy(e){ const r=joy.getBoundingClientRect();
 
 $("btn-auto").onclick=()=>{S.auto=!S.auto; log("🤖 自動狩獵"+(S.auto?"開啟（效率約手動 70%）":"關閉")); renderPanels();};
 $("btn-potion").onclick=potion; $("btn-teleport").onclick=teleport;
-$("btn-sound").onclick=()=>{soundOn=!soundOn; localStorage.setItem("aetheria-sound",soundOn?"1":"0"); renderPanels(); if(soundOn)SFX.loot();};
+$("btn-bgm").onclick=()=>{AU.setBgm(!AU.settings.bgm); renderPanels();};
+$("btn-sound").onclick=()=>{AU.setSfx(!AU.settings.sfx); renderPanels();};
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(b&&!["btn-bgm","btn-sound"].includes(b.id))AU.SFX.click();});
 $("zone").innerHTML=ZONES.map((z,i)=>`<option value="${i}">${z.name}（${z.lv}）</option>`).join("");
-$("zone").onchange=e=>{ S.zone=+e.target.value; S.target=null; spawn();
+$("zone").onchange=e=>{ S.zone=+e.target.value; S.target=null; spawn(); syncTrack();
   const z=ZONES[S.zone];
   log(`🗺️ 前往 ${z.name}（${z.lv}）${S.level<z.rec?" ⚠️ 等級低於建議，先練等或帶滿藥水":""}`);
   renderPanels(); };
@@ -934,7 +944,7 @@ $("btn-mainclaim").onclick=()=>{
   const r=mq.reward;
   if(r.gold)S.gold+=r.gold; if(r.diamond)S.diamond+=r.diamond;
   if(r.seal)S.seal+=r.seal; if(r.potions)S.potions+=r.potions;
-  log(`📜 主線「${mq.name}」完成！獎勵已發放`); SFX.levelup(); S.mainIdx++; save(); renderPanels(); };
+  log(`📜 主線「${mq.name}」完成！獎勵已發放`); AU.SFX.quest(); S.mainIdx++; save(); renderPanels(); };
 $("btn-claim").onclick=()=>{
   if(S.questKills<S.questNeed){ log("📋 委託尚未完成"); return; }
   S.gold+=200*S.questTier; S.seal+=S.questTier; if(S.questTier>=3)S.diamond+=2;

@@ -1,0 +1,252 @@
+"use strict";
+/* 蒼穹盟約 — 共用音訊與打擊感（v1.1）
+   WebAudio 程序合成，零外部檔案。BGM：4 地圖 + 戰鬥曲，淡入淡出切換。
+   音效：分職業普攻/技能、事件音，限流防疊音。Feel：頓幀/慢動作/預警圈/受擊方向。 */
+(function(){
+const LS="aetheria-audio";
+let settings={bgm:true,sfx:true,bgmVol:0.5,sfxVol:0.9};
+try{ Object.assign(settings,JSON.parse(localStorage.getItem(LS)||"{}")); }catch(e){}
+// 沿用舊版總開關設定
+try{
+  if(localStorage.getItem("aetheria-sound")==="0"){settings.bgm=false;settings.sfx=false;}
+  const old=JSON.parse(localStorage.getItem("aetheria-settings")||"{}");
+  if(old.sound===false){settings.bgm=false;settings.sfx=false;}
+}catch(e){}
+const saveSettings=()=>{ try{localStorage.setItem(LS,JSON.stringify(settings));}catch(e){} };
+
+let AC=null, master=null, bgmGain=null, sfxGain=null, noiseBuf=null;
+let currentTrack=null, desiredTrack="plain", schedTimer=null, nextNoteTime=0, step=0;
+const lastPlayed={}, voiceEnds=[];
+function ensureCtx(){
+  if(AC){ if(AC.state==="suspended"&&!document.hidden)AC.resume().catch(()=>{}); return true; }
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    const comp=AC.createDynamicsCompressor();
+    comp.threshold.value=-18; comp.ratio.value=8; comp.attack.value=0.003; comp.release.value=0.18;
+    master=AC.createGain(); master.gain.value=0.9;
+    master.connect(comp); comp.connect(AC.destination);
+    bgmGain=AC.createGain(); bgmGain.gain.value=0; bgmGain.connect(master);
+    sfxGain=AC.createGain(); sfxGain.gain.value=settings.sfx?settings.sfxVol:0; sfxGain.connect(master);
+    noiseBuf=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate);
+    const d=noiseBuf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    startScheduler(); applyBgmGain(1.2);
+    return true;
+  }catch(e){ return false; }
+}
+// 第一次使用者互動才初始化（自動播放政策）
+["pointerdown","keydown","touchstart"].forEach(ev=>
+  addEventListener(ev,()=>ensureCtx(),{passive:true}));
+document.addEventListener("visibilitychange",()=>{
+  if(!AC)return;
+  if(document.hidden){ bgmGain.gain.cancelScheduledValues(AC.currentTime);
+    bgmGain.gain.setTargetAtTime(0,AC.currentTime,0.15); }
+  else applyBgmGain(0.8);
+});
+function applyBgmGain(fade=1){
+  if(!AC)return;
+  const target=settings.bgm&&!document.hidden?settings.bgmVol*0.32:0;
+  bgmGain.gain.cancelScheduledValues(AC.currentTime);
+  bgmGain.gain.setTargetAtTime(target,AC.currentTime,Math.max(0.05,fade/3));
+}
+// ---------- BGM：音階進行 + 低音 + 節奏層，16 步循環 ----------
+// 每首：bpm、根音(midi)、和弦進行(半音偏移,每4步一和弦)、旋律(相對半音,null=休止)、波形、節奏密度
+const TRACKS={
+  plain:{bpm:96, root:60, wave:"triangle", chords:[0,9,5,7], bass:[0,7],
+    mel:[12,null,16,null,19,null,16,null, 14,null,12,null,9,null,12,null], perc:0.25},   // C大調明亮
+  swamp:{bpm:72, root:57, wave:"sine", chords:[0,3,10,5], bass:[0,3],
+    mel:[12,null,null,15,null,null,12,null, 10,null,null,12,null,null,null,null], perc:0.12}, // A小調陰鬱
+  ruin: {bpm:80, root:62, wave:"triangle", chords:[0,10,3,8], bass:[0,10],
+    mel:[12,null,10,null,7,null,null,null, 8,null,10,null,12,null,null,null], perc:0.15},   // D多利安蒼涼
+  mine: {bpm:112,root:52, wave:"sawtooth", chords:[0,1,0,6], bass:[0,0,1,6],
+    mel:[12,null,13,null,12,null,18,null, 12,null,13,null,6,null,12,null], perc:0.4},      // E小調+半音緊張
+  battle:{bpm:132,root:55, wave:"sawtooth", chords:[0,0,8,10], bass:[0,0,8,10],
+    mel:[12,12,null,15,12,null,19,null, 17,15,null,12,14,null,15,null], perc:0.6},        // G小調激烈
+};
+const mf=m=>440*Math.pow(2,(m-69)/12);
+function tone(dest,freq,t,dur,type,vol,slideTo){
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type=type; o.frequency.setValueAtTime(freq,t);
+  if(slideTo)o.frequency.exponentialRampToValueAtTime(Math.max(25,slideTo),t+dur);
+  g.gain.setValueAtTime(0,t);
+  g.gain.linearRampToValueAtTime(vol,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t+dur+0.05);
+}
+function noise(dest,t,dur,vol,freq,type="bandpass"){
+  const s=AC.createBufferSource(); s.buffer=noiseBuf; s.loop=true;
+  const f=AC.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=0.9;
+  const g=AC.createGain();
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t+dur+0.05);
+}
+function scheduleStep(tr,s,t){
+  const stepDur=60/tr.bpm/2; // 八分音符
+  const chord=tr.chords[Math.floor(s/4)%4];
+  if(s%4===0){ // 和弦墊音（根音+五度，柔和）
+    tone(bgmGain,mf(tr.root-12+chord),t,stepDur*4.2,"sine",0.16);
+    tone(bgmGain,mf(tr.root-5+chord),t,stepDur*4.2,"sine",0.07);
+  }
+  if(s%2===0) tone(bgmGain,mf(tr.root-24+tr.bass[Math.floor(s/2)%tr.bass.length]+chord),
+    t,stepDur*1.8,"triangle",0.20); // 低音
+  const m=tr.mel[s%16];
+  if(m!=null) tone(bgmGain,mf(tr.root+chord+m-12),t,stepDur*1.9,tr.wave,tr.wave==="sawtooth"?0.045:0.09);
+  if(tr.perc&&s%2===0) noise(bgmGain,t,0.05,tr.perc*0.05,s%4===0?180:6000,s%4===0?"lowpass":"highpass");
+  if(tr.perc>0.4&&s%4===2) noise(bgmGain,t,0.09,0.05,1800); // 戰鬥曲軍鼓感
+}
+function startScheduler(){
+  if(schedTimer)return;
+  nextNoteTime=AC.currentTime+0.1; step=0;
+  schedTimer=setInterval(()=>{
+    if(!AC||document.hidden)return;
+    const tr=TRACKS[currentTrack||desiredTrack]||TRACKS.plain;
+    const stepDur=60/tr.bpm/2;
+    while(nextNoteTime<AC.currentTime+0.25){
+      if(settings.bgm)scheduleStep(tr,step,nextNoteTime);
+      nextNoteTime+=stepDur; step=(step+1)%64;
+    }
+  },90);
+}
+function setTrack(name){
+  if(!TRACKS[name])name="plain";
+  desiredTrack=name;
+  if(name===currentTrack)return;
+  currentTrack=name; step=0;
+  if(AC){ // 淡出再淡入的聽感：短暫壓低音量
+    const now=AC.currentTime, target=settings.bgm?settings.bgmVol*0.32:0;
+    bgmGain.gain.cancelScheduledValues(now);
+    bgmGain.gain.setTargetAtTime(target*0.25,now,0.12);
+    bgmGain.gain.setTargetAtTime(target,now+0.45,0.35);
+    nextNoteTime=Math.max(nextNoteTime,now+0.05);
+  }
+}
+// ---------- 音效 ----------
+function gate(key,minGap=45){
+  if(!settings.sfx||!ensureCtx())return false;
+  const now=performance.now();
+  if(lastPlayed[key]&&now-lastPlayed[key]<minGap)return false;
+  while(voiceEnds.length&&voiceEnds[0]<now)voiceEnds.shift();
+  if(voiceEnds.length>14)return false; // 同時發聲上限防爆音
+  lastPlayed[key]=now; voiceEnds.push(now+350);
+  if(AC.state==="suspended")AC.resume().catch(()=>{});
+  return true;
+}
+const T=()=>AC.currentTime;
+const SFX={
+  click(){ if(!gate("click",60))return; tone(sfxGain,880,T(),0.06,"sine",0.10,660); },
+  attack(cls){
+    if(!gate("atk-"+cls,70))return; const t=T();
+    if(cls==="ranger"){ noise(sfxGain,t,0.12,0.12,3200); tone(sfxGain,1400,t,0.1,"sine",0.05,700); }
+    else if(cls==="warlock"){ tone(sfxGain,520,t,0.16,"sawtooth",0.05,180);
+      noise(sfxGain,t,0.14,0.05,900,"lowpass"); }
+    else if(cls==="monarch"){ tone(sfxGain,784,t,0.14,"triangle",0.10,523);
+      noise(sfxGain,t,0.08,0.08,4500); }
+    else { noise(sfxGain,t,0.09,0.14,5200); tone(sfxGain,300,t,0.08,"square",0.04,140); } // 騎士劍擊
+  },
+  skill(cls,idx){
+    if(!gate("skill",90))return; const t=T();
+    const base={knight:392,ranger:659,warlock:440,monarch:523}[cls]||440;
+    if(idx===3){ // 大招：低頻衝擊 + 上揚
+      tone(sfxGain,70,t,0.5,"sine",0.30,38); noise(sfxGain,t,0.4,0.16,500,"lowpass");
+      [0,7,12].forEach((n,i)=>tone(sfxGain,mf(69+n),t+i*0.07,0.35,"triangle",0.10));
+    }else if(idx===1){ // AoE：呼嘯落下
+      noise(sfxGain,t,0.32,0.14,2400); tone(sfxGain,base*2,t,0.3,"sawtooth",0.04,base/2);
+      tone(sfxGain,90,t+0.24,0.3,"sine",0.22,45);
+    }else if(idx===2){ // buff/heal：柔和琶音
+      [0,4,7,12].forEach((n,i)=>tone(sfxGain,mf(72+n),t+i*0.06,0.3,"sine",0.08));
+    }else{ // 單體技能
+      tone(sfxGain,base,t,0.18,"square",0.06,base*2.2); noise(sfxGain,t,0.1,0.08,3800);
+    }
+  },
+  hit(){ if(!gate("hit",60))return; noise(sfxGain,T(),0.07,0.10,1600); },
+  crit(){ if(!gate("crit",90))return; const t=T();
+    tone(sfxGain,1200,t,0.2,"square",0.10,300); noise(sfxGain,t,0.16,0.16,2600);
+    tone(sfxGain,80,t,0.25,"sine",0.24,40); },
+  monsterDeath(){ if(!gate("mdeath",80))return; const t=T();
+    tone(sfxGain,320,t,0.3,"sawtooth",0.07,60); noise(sfxGain,t,0.22,0.08,700,"lowpass"); },
+  loot(rar){
+    if(!gate("loot",120))return; const t=T();
+    const notes={white:[880],green:[880,1174],blue:[880,1174,1568],
+      purple:[784,1046,1318,1568],red:[659,880,1108,1318,1760]}[rar]||[880,1174];
+    const vol=rar==="red"?0.16:rar==="purple"?0.13:0.10;
+    notes.forEach((f,i)=>tone(sfxGain,f,t+i*0.085,0.28,"sine",vol));
+    if(rar==="red")tone(sfxGain,55,t,0.6,"sine",0.22,36);
+  },
+  levelup(){ if(!gate("lv",300))return; const t=T();
+    [523,659,784,1046,1318].forEach((f,i)=>tone(sfxGain,f,t+i*0.1,0.4,"triangle",0.12)); },
+  potion(){ if(!gate("potion",150))return; const t=T();
+    tone(sfxGain,440,t,0.22,"sine",0.10,880); noise(sfxGain,t,0.15,0.03,1200,"lowpass"); },
+  teleport(){ if(!gate("tp",200))return; const t=T();
+    tone(sfxGain,300,t,0.4,"sine",0.12,1600); tone(sfxGain,1600,t+0.3,0.3,"sine",0.08,500); },
+  quest(){ if(!gate("quest",250))return; const t=T();
+    [659,880,1046].forEach((f,i)=>tone(sfxGain,f,t+i*0.09,0.35,"triangle",0.11)); },
+  horn(){ if(!gate("horn",600))return; const t=T();
+    [196,262,392].forEach((f,i)=>tone(sfxGain,f,t+i*0.16,0.55,"sawtooth",0.09)); },
+  victory(){ if(!gate("victory",600))return; const t=T();
+    [523,659,784,1046,784,1046,1318].forEach((f,i)=>tone(sfxGain,f,t+i*0.13,0.5,"triangle",0.13));
+    tone(sfxGain,65,t,0.9,"sine",0.20,40); },
+  coin(){ if(!gate("coin",80))return; tone(sfxGain,1560,T(),0.1,"sine",0.09,2093); },
+  equip(){ if(!gate("equip",100))return; const t=T();
+    noise(sfxGain,t,0.08,0.10,4200); tone(sfxGain,740,t,0.14,"triangle",0.09); },
+  hurt(){ if(!gate("hurt",120))return; tone(sfxGain,200,T(),0.14,"square",0.08,110); },
+  death(){ if(!gate("death",500))return; const t=T();
+    tone(sfxGain,392,t,0.9,"sawtooth",0.09,98); },
+  boss(){ if(!gate("boss",600))return; const t=T();
+    tone(sfxGain,98,t,0.8,"sawtooth",0.14,147); tone(sfxGain,104,t+0.1,0.8,"sawtooth",0.10,156); },
+};
+// ---------- 打擊感 ----------
+const Feel={
+  freezeUntil:0, slowUntil:0, telegraphs:[], hurtAt:0, hurtAngle:0,
+  hitStop(ms=60){ this.freezeUntil=Math.max(this.freezeUntil,Date.now()+ms); },
+  slowMo(ms=260){ this.slowUntil=Math.max(this.slowUntil,Date.now()+ms); },
+  timeScale(){ const now=Date.now();
+    if(now<this.freezeUntil)return 0;
+    if(now<this.slowUntil)return 0.25;
+    return 1; },
+  telegraph(x,y,r=130,ms=420,color="#f87171"){
+    this.telegraphs.push({x,y,r,t:Date.now(),ms,color}); },
+  hurtFrom(angle){ this.hurtAt=Date.now(); this.hurtAngle=angle; },
+  drawTelegraphs(ctx,now){
+    this.telegraphs=this.telegraphs.filter(g=>now-g.t<g.ms+160);
+    for(const g of this.telegraphs){
+      const p=Math.min(1,(now-g.t)/g.ms);
+      ctx.save();
+      ctx.globalAlpha=0.16+0.2*p; ctx.fillStyle=g.color;
+      ctx.beginPath(); ctx.arc(g.x,g.y,g.r*p,0,7); ctx.fill();
+      ctx.globalAlpha=0.85; ctx.strokeStyle=g.color; ctx.lineWidth=2.5;
+      ctx.setLineDash([8,6]); ctx.beginPath(); ctx.arc(g.x,g.y,g.r,0,7); ctx.stroke();
+      ctx.setLineDash([]);
+      if(p>=1){ ctx.globalAlpha=Math.max(0,0.5-(now-g.t-g.ms)/320);
+        ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(g.x,g.y,g.r*0.7,0,7); ctx.fill(); }
+      ctx.restore();
+    }
+  },
+  drawHurt(ctx,now,W=960,H=600){
+    const age=now-this.hurtAt; if(age>650)return;
+    const a=(1-age/650)*0.55, cx=W/2, cy=H/2;
+    const ex=cx+Math.cos(this.hurtAngle)*W*0.52, ey=cy+Math.sin(this.hurtAngle)*H*0.52;
+    const grad=ctx.createRadialGradient(ex,ey,40,ex,ey,420);
+    grad.addColorStop(0,`rgba(220,38,38,${a})`); grad.addColorStop(1,"rgba(220,38,38,0)");
+    ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  },
+};
+window.AetheriaAudio={
+  settings, SFX, Feel,
+  unlock:ensureCtx,
+  setTrack,
+  trackFor(zoneIdx,scope,worldBossActive){
+    if(scope==="siege"||scope==="dungeon"||worldBossActive)return "battle";
+    return ["plain","swamp","ruin","mine"][zoneIdx]||"plain";
+  },
+  setBgm(on){ settings.bgm=!!on; saveSettings(); if(on)ensureCtx(); applyBgmGain(0.6); },
+  setSfx(on){ settings.sfx=!!on; saveSettings();
+    if(AC)sfxGain.gain.setTargetAtTime(on?settings.sfxVol:0,AC.currentTime,0.03);
+    if(on)SFX.click(); },
+  setVolumes(bgmVol,sfxVol){
+    if(bgmVol!=null)settings.bgmVol=Math.max(0,Math.min(1,bgmVol));
+    if(sfxVol!=null)settings.sfxVol=Math.max(0,Math.min(1,sfxVol));
+    saveSettings(); applyBgmGain(0.3);
+    if(AC&&settings.sfx)sfxGain.gain.setTargetAtTime(settings.sfxVol,AC.currentTime,0.03);
+  },
+};
+})();

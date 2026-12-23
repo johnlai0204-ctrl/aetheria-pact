@@ -18,6 +18,9 @@
 ## 重要
 GitHub Pages 只能託管靜態前端；真 MMORPG 後端（帳號、同步、交易所、攻城）需另租伺服器，架構與成本見規格書 §13 與資源總表。本專案不含任何 NCSoft 資產，名稱/數值/美術皆為原創佔位。
 
+## 多人版 v1.1（音效 BGM＋打擊感）
+共用 `src/audio.js`：WebAudio 程序合成 BGM（4 地圖各一種氛圍＋副本/攻城/世界BOSS 戰鬥曲、淡入淡出）、分職業普攻/技能音效與事件音（限流防疊音）、打擊感（命中頓幀、擊殺慢動作、爆擊震屏、AoE 預警圈、受擊方向紅光）。音樂/音效分開開關存 localStorage，首次互動才初始化，切背景自動暫停 BGM。
+
 ## 多人版 v1.0（第七批：單機 v0.9 系統同步完成）
 - 規格：[docs/BACKEND_SPEC.md](docs/BACKEND_SPEC.md)；正式版資料表：`db/schema.sql`
 - 啟動：`node server/server.mjs` → 瀏覽器開 `http://localhost:8080` 登入進入世界（手機優先介面）
