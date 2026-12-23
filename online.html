@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v3.5 體驗二包</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v3.6 新手與回流</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.5 體驗二包（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.6 新手與回流（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -20,6 +20,19 @@
       <option value="warlock">術士</option><option value="monarch">君主</option></select>
     <button id="btn-connect">登入並進入世界</button>
   </div>
+  <div id="tutorial-card" hidden>
+    <div id="tutorial-title">🎓 新手任務</div>
+    <div id="tutorial-hint"></div>
+    <div id="tutorial-reward"></div>
+    <button id="btn-tutorial-claim">領取獎勵</button>
+    <button id="btn-tutorial-skip" title="稍後再做（重新整理後會再出現）">✕</button>
+  </div>
+  <div id="return-modal" hidden><div class="wake-box">
+    <div class="wake-spinner" aria-hidden="true">🎁</div>
+    <div id="return-title">歡迎回來！</div>
+    <div id="return-text"></div>
+    <button id="btn-return-ok">收下補給，繼續冒險</button>
+  </div></div>
   <div id="version-banner" hidden>🆕 有新版本可用，重新整理即可更新
     <button id="btn-version-reload">立即更新</button>
     <button id="btn-version-dismiss">稍後</button></div>
@@ -147,7 +160,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v3.5（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v3.6（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -284,7 +297,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="3.5";
+const CLIENT_VERSION="3.6";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -509,7 +522,41 @@ document.addEventListener("click",e=>{ // 事件委派：技能/背包格只綁�
 });
 async function refreshMe(){ if(!token)return; try{
   meData=await api("/api/me"); me=meData.character; renderPanels();
+  renderTutorial(); renderReturn();
  }catch(e){} }
+// v3.6 新手任務引導卡
+let tutorialDismissed=false;
+function rewardText(r){ const names={gold:"金幣",diamond:"鑽石",potions:"藥水",scrolls:"瞬移卷"};
+  return Object.entries(r||{}).map(([k,v])=>`+${v} ${names[k]||k}`).join("、"); }
+function renderTutorial(){
+  const t=meData&&meData.tutorial, card=$("tutorial-card");
+  if(!t||t.done||tutorialDismissed){ card.hidden=true; return; }
+  card.hidden=false;
+  $("tutorial-title").textContent=`🎓 新手任務 ${t.step+1}/${t.total}：${t.current.title}`;
+  $("tutorial-hint").textContent=t.current.hint;
+  $("tutorial-reward").textContent="獎勵："+rewardText(t.current.reward);
+  const btn=$("btn-tutorial-claim");
+  btn.disabled=!t.current.claimable;
+  btn.textContent=t.current.claimable?"✅ 完成，領取獎勵":"進行中…";
+}
+$("btn-tutorial-claim").onclick=async()=>{
+  try{ const r=await api("/api/tutorial",{}); log(r.text); await refreshMe(); }
+  catch(e){ log("❌ "+e.message); }
+};
+$("btn-tutorial-skip").onclick=()=>{ tutorialDismissed=true; $("tutorial-card").hidden=true; };
+// v3.6 回流歡迎彈窗
+function renderReturn(){
+  const r=meData&&meData.returnPending;
+  if(!r){ return; }
+  $("return-title").textContent=`🎁 歡迎回來，${me?me.name:"冒險者"}！`;
+  $("return-text").textContent=`你離開了 ${r.days} 天，公會為你準備了回流補給：`+
+    rewardText({gold:r.gold,diamond:r.diamond,potions:r.potions,scrolls:r.scrolls})+"（已放入背包）";
+  $("return-modal").hidden=false;
+}
+$("btn-return-ok").onclick=async()=>{
+  $("return-modal").hidden=true;
+  try{ await api("/api/return-ack",{}); if(meData)meData.returnPending=null; }catch(e){}
+};
 function mainProgress(q){
   if(!me)return 0;
   if(q[3]==="kills")return me.kills;

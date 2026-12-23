@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v3.5（體驗二包：錯誤回報＋版本提示＋重連＋自適應畫質；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v3.6（新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -15,7 +15,7 @@ export { Weather };
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "3.5";
+export const VERSION = "3.6";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -676,7 +676,7 @@ function migrateChar(ch){
     codex:{}, kills:0, guildId:null, questKills:0, questNeed:10, questTier:1, commissionsDone:0, mainIdx:0,
     cards:{}, guardians:{}, guardianEquipped:null, achievements:[], dungeonDate:"", dungeonCount:0,
     worldBossKills:0, dailyDate:"", dailyKills:0, dailyCommissions:0, dailyClaimed:[],
-    signinDate:"", signinStreak:0, siegeWins:0, guildClaimDate:"", atkCd:0,
+    signinDate:"", signinStreak:0, siegeWins:0, tutorialStep:undefined, lastReturnAt:0, returnPending:null, guildClaimDate:"", atkCd:0,
     weeklyKey:"", weeklyKills:0, weeklyDungeon:0, weeklyCommissions:0, weeklyEnhance:0,
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
     passPremium:false, passPremiumClaimed:[],
@@ -693,6 +693,9 @@ function migrateChar(ch){
       seasonWins:0,seasonLosses:0,weekKey:"",weekMatches:0,weeklyClaimed:false,
       history:[],recent:{},lastResult:null} }; // passPremium 預留付費軌欄位（未開放付費）
   for (const [k,v] of Object.entries(defs)) if (ch[k] === undefined) ch[k] = v;
+  // v3.6 新手任務鏈：老角色（Lv5+ 或擊殺 20+）直接視為完成，不打擾
+  if (ch.tutorialStep === undefined || ch.tutorialStep === null)
+    ch.tutorialStep = (ch.level >= 5 || ch.kills >= 20) ? 5 : 0; // = TUTORIAL_STEPS.length
   ch.zone = Math.max(0, Math.min(ZONES.length-1, ch.zone|0));
   ch.inv = (Array.isArray(ch.inv) ? ch.inv : []).map(i => migrateItem(i, ch.level)).filter(Boolean);
   ch.equipped = ch.equipped && typeof ch.equipped === "object" ? ch.equipped : {};
@@ -2208,6 +2211,37 @@ function publicHome(ch){
     garden:gardenPayload(ch), messages:ch.home.messages.slice(-20),
     pet:p ? { kind:p.kind, name:p.name, lv:p.lv } : null };
 }
+// v3.6 新手任務鏈：5 步帶完前 5 分鐘，逐步發獎勵；可驗證的條件由伺服器把關
+export const TUTORIAL_STEPS = [
+  { id:"move",   title:"踏出第一步", hint:"用 WASD 或點地面移動，離開村莊安全區", reward:{ gold:100 } },
+  { id:"kill",   title:"初試身手",   hint:"擊殺任意 1 隻怪物（點怪物或按空白鍵攻擊）", reward:{ gold:200, potions:5 },
+    check:ch => ch.kills >= 1 },
+  { id:"skill",  title:"施展技能",   hint:"按 1–4 施放一次技能，或按 E 喝一瓶藥水", reward:{ gold:200 } },
+  { id:"level2", title:"成長之路",   hint:"升到 Lv2（打怪與主線任務都有經驗）", reward:{ gold:300, diamond:2 },
+    check:ch => ch.level >= 2 },
+  { id:"signin", title:"每日簽到",   hint:"開啟每日面板完成今日簽到，明天記得再來", reward:{ gold:500, diamond:5, scrolls:3 },
+    check:ch => ch.signinDate === todayStr() || ch.signinDate === taipeiDateStr() },
+];
+export function tutorialPayload(ch){
+  const step = Math.min(ch.tutorialStep || 0, TUTORIAL_STEPS.length);
+  const cur = TUTORIAL_STEPS[step] || null;
+  return { step, total:TUTORIAL_STEPS.length, done:!cur,
+    current: cur ? { id:cur.id, title:cur.title, hint:cur.hint, reward:cur.reward,
+      claimable: cur.check ? !!cur.check(ch) : true } : null };
+}
+// v3.6 回流獎勵：離線 3 天以上回來，依等級發一包補給（每 3 天最多一次）
+export const RETURN_GAP_MS = 3 * 24 * 3600 * 1000;
+export function checkReturnReward(ch, prevLoginAt, now = Date.now()){
+  if (!ch || !prevLoginAt || now - prevLoginAt < RETURN_GAP_MS) return null;
+  if (ch.lastReturnAt && now - ch.lastReturnAt < RETURN_GAP_MS) return null;
+  const days = Math.floor((now - prevLoginAt) / 86400000);
+  const reward = { days, gold:Math.min(5000, 500 + 100 * ch.level),
+    diamond:5, potions:10, scrolls:3, at:now };
+  ch.gold += reward.gold; ch.diamond += reward.diamond;
+  ch.potions += reward.potions; ch.scrolls += reward.scrolls;
+  ch.lastReturnAt = now; ch.returnPending = reward;
+  return reward;
+}
 function mePayload(ch){
   ensureDaily(ch);
   const pid = partyOf.get(ch.username), p = pid && parties.get(pid);
@@ -2218,7 +2252,7 @@ function mePayload(ch){
     partyInvite: partyInvites.get(ch.username) || null,
     guilds: Object.values(state.guilds).map(g=>({ id:g.id, name:g.name, level:g.level, members:g.members.length })),
     atk:atkOf(ch), def:defOf(ch), maxHp:maxHp(ch), maxMp:maxMp(ch), expNeed:expNeed(ch.level),
-    retention: retentionPayload(ch),
+    retention: retentionPayload(ch), tutorial: tutorialPayload(ch), returnPending: ch.returnPending || null,
     dungeonParty: (()=>{ const pid=partyOf.get(ch.username);
       const d = pid ? [...dungeons.values()].find(x=>x.partyId===pid) : null;
       return d ? { floor:d.floor, kind:d.kind||"temple",
@@ -2341,9 +2375,14 @@ export function createServer(){
         return json(res, 401, { error:"帳號或密碼錯誤" });
       if (acc.banned)
         return json(res, 403, { error:"此帳號已被封鎖"+(acc.banReason?`（${acc.banReason}）`:"")+"，如有疑問請聯絡管理員" });
-      acc.lastLoginAt = Date.now(); save();
+      const prevLoginAt = acc.lastLoginAt || 0;
+      acc.lastLoginAt = Date.now();
+      const retCh = state.characters[body.username]
+        ? migrateChar(state.characters[body.username]) : null;
+      const returnReward = retCh ? checkReturnReward(retCh, prevLoginAt) : null;
+      save();
       const token = signSession(body.username);
-      return json(res, 200, { token, hasCharacter: !!state.characters[body.username] });
+      return json(res, 200, { token, hasCharacter: !!state.characters[body.username], returnReward });
     }
     if (url.pathname === "/api/character" && req.method === "POST"){
       if (!user) return json(res, 401, { error:"請先登入" });
@@ -2355,7 +2394,25 @@ export function createServer(){
     }
     if (url.pathname === "/api/me"){
       if (need()) return;
+      // 自動登入不經 /api/login：用帳號上次登入時間判斷回流（發放後更新時間避免重複）
+      const acc = state.accounts[user];
+      if (acc && checkReturnReward(ch, acc.lastLoginAt || 0)){ acc.lastLoginAt = Date.now(); save(); }
       return json(res, 200, mePayload(ch));
+    }
+    if (url.pathname === "/api/tutorial" && req.method === "POST"){
+      if (need()) return;
+      const step = ch.tutorialStep || 0, cur = TUTORIAL_STEPS[step];
+      if (!cur) return json(res, 400, { error:"新手任務已全部完成" });
+      if (cur.check && !cur.check(ch)) return json(res, 400, { error:"尚未達成："+cur.hint });
+      for (const [k,v] of Object.entries(cur.reward)) ch[k] = (ch[k] || 0) + v;
+      ch.tutorialStep = step + 1; save();
+      return ok({ text:`🎓 新手任務「${cur.title}」完成！獎勵已發放`,
+        tutorial:tutorialPayload(ch) });
+    }
+    if (url.pathname === "/api/return-ack" && req.method === "POST"){
+      if (need()) return;
+      ch.returnPending = null; save();
+      return ok({});
     }
     // ----- 裝備 -----
     if (url.pathname === "/api/equip" && req.method === "POST"){

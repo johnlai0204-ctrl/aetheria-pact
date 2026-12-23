@@ -798,3 +798,24 @@ body.immersive #weather-chip{top:calc(34px + env(safe-area-inset-top));font-size
 #reconnect-overlay[hidden]{display:none}
 #reconnect-text{font-size:18px;font-weight:800;margin-top:10px}
 #reconnect-sub{font-size:13px;margin-top:6px;opacity:.85}
+
+/* v3.6 新手任務引導卡＋回流歡迎彈窗 */
+#tutorial-card{position:fixed;z-index:150;left:14px;bottom:14px;max-width:min(88vw,320px);
+  background:rgba(255,253,246,.97);border:2px solid #c9a86a;border-radius:16px;
+  padding:12px 14px;color:#5b4636;box-shadow:0 10px 32px rgba(120,85,40,.3)}
+#tutorial-card[hidden]{display:none}
+#tutorial-title{font-weight:800;font-size:15px}
+#tutorial-hint{font-size:13px;margin-top:4px;line-height:1.5}
+#tutorial-reward{font-size:12px;margin-top:4px;opacity:.85}
+#btn-tutorial-claim{margin-top:8px;border:1.5px solid #c9a86a;background:#fdf6e3;color:#5b4636;
+  border-radius:999px;padding:6px 14px;font-weight:800;cursor:pointer}
+#btn-tutorial-claim:disabled{opacity:.55;cursor:default}
+#btn-tutorial-skip{position:absolute;top:6px;right:8px;border:none;background:none;
+  color:#5b4636;cursor:pointer;font-size:14px;opacity:.7}
+#return-modal{position:fixed;inset:0;z-index:205;display:flex;align-items:center;justify-content:center;
+  background:rgba(253,246,227,.82);backdrop-filter:blur(3px)}
+#return-modal[hidden]{display:none}
+#return-title{font-size:20px;font-weight:800;margin-top:10px}
+#return-text{font-size:14px;margin-top:8px;line-height:1.6}
+#btn-return-ok{margin-top:14px;border:2px solid #c9a86a;background:#fdf6e3;color:#5b4636;
+  border-radius:999px;padding:8px 20px;font-weight:800;cursor:pointer}
