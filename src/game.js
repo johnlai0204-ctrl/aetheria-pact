@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.0（2.5D 等角視角）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.1（吉卜力風水彩等角視角）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -38,7 +38,7 @@ let S, monsters = [], keys = {}, last = performance.now(), saveTimer = 0;
 let floaters = [], particles = [], selectedInv = -1, joyVec = {dx:0,dy:0};
 let allies = [], siege = null, dungeonRun = null, marketListings = [];
 let slashes = [], heroFace = 1, heroAtkAt = 0, shakeUntil = 0;
-const Iso=Art.Iso; let cam={x:0,y:0}; // v2.0 等角投影＋鏡頭微平移（世界座標不變）
+const Iso=Art.Iso; let cam={x:0,y:0}; // 等角投影＋鏡頭微平移（世界座標不變）
 const AFFIXES=[["atk","攻擊"],["def","防禦"],["crit","暴擊率"],["hp","生命"]];
 const affixText=it=>it&&it.affix?`｜詞綴 ${AFFIXES.find(a=>a[0]===it.affix.type)[1]} +${it.affix.val}${it.affix.type==="crit"?"%":""}`:"";
 function rollAffix(rar){
@@ -485,7 +485,7 @@ function update(dt){
   updateAllies(dt); updateSiege(dt);
   saveTimer+=dt; if(saveTimer>2){ saveTimer=0; save(); renderPanels(); }
 }
-// ===== v2.0 美術共用 src/art.js（等角地面/造景/角色/怪物）=====
+// ===== v2.1 吉卜力風美術共用 src/art.js（等角地面/造景/角色/怪物）=====
 function draw(){
   const z=ZONES[S.zone], now=Date.now();
   cam=Iso.cameraFor(S.x,S.y,cam);
@@ -493,26 +493,26 @@ function draw(){
   const mode=siege?"siege":dungeonRun?"dungeon":null;
   ctx.save();
   if(now<shakeUntil)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);
-  ctx.fillStyle="#0d0f16"; ctx.fillRect(0,0,960,600);
+  ctx.fillStyle="#cdeef7"; ctx.fillRect(0,0,960,600);
   ctx.drawImage(Art.drawIsoGround(z,mode),cam.x-Art.ISO_GROUND_OFF.x,cam.y-Art.ISO_GROUND_OFF.y);
   Feel.drawTelegraphs(ctx,now,P);
   { const hr=new Date().getHours(); // 依真實時間的晨昏色調
-    const tint=hr<6||hr>=19?"rgba(30,40,90,.18)":hr<9?"rgba(255,170,90,.08)":hr>=17?"rgba(255,120,60,.10)":"rgba(255,255,230,.02)";
+    const tint=hr<6||hr>=19?"rgba(90,110,180,.14)":hr<9?"rgba(255,200,140,.10)":hr>=17?"rgba(255,170,110,.12)":"rgba(255,248,214,.05)";
     ctx.fillStyle=tint; ctx.fillRect(0,0,960,600); }
   // 環境漂浮粒子（螢幕空間氛圍層）
-  ctx.fillStyle=dungeonRun?"rgba(147,197,253,.7)":z.id==="mine"?"rgba(251,146,60,.8)":"rgba(255,240,190,.65)";
+  ctx.fillStyle=dungeonRun?"rgba(190,235,250,.85)":z.id==="mine"?"rgba(255,190,130,.9)":"rgba(255,248,214,.9)";
   for(let i=0;i<26;i++){ const px=(i*173+now/38*(1+i%3))%960;
     const py=(i*97+Math.sin(now/700+i)*16+600)%600;
     ctx.globalAlpha=0.35+0.4*Math.abs(Math.sin(now/500+i));
     ctx.beginPath(); ctx.arc(px,py,1.8,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
   const sv=P(480,520);
-  ctx.fillStyle="#ffd970"; ctx.font="14px sans-serif"; ctx.textAlign="center";
-  ctx.strokeStyle="rgba(0,0,0,.7)"; ctx.lineWidth=3;
+  ctx.fillStyle="#a9744f"; ctx.font="bold 14px sans-serif"; ctx.textAlign="center";
+  ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
   ctx.strokeText("🏠 村莊安全區（商人在右側面板）",sv.x,sv.y+58);
   ctx.fillText("🏠 村莊安全區（商人在右側面板）",sv.x,sv.y+58); ctx.lineWidth=1;
-  ctx.fillStyle="#fff"; ctx.font="bold 17px sans-serif";
-  ctx.strokeStyle="rgba(0,0,0,.7)"; ctx.lineWidth=3;
+  ctx.fillStyle="#7a5c33"; ctx.font="bold 17px sans-serif";
+  ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
   const ttl=siege?"🏰 城邦攻城戰":dungeonRun?`🛕 沉沒神殿 第 ${dungeonRun.floor} 層`:`${z.name}（${z.lv}）`;
   ctx.strokeText(ttl,480,28); ctx.fillText(ttl,480,28); ctx.lineWidth=1;
   if(siege && siege.crown){ const cp=P(siege.crown.x,siege.crown.y);
@@ -532,58 +532,58 @@ function draw(){
       const occludes=e.d>myDepth&&Math.abs(sp.x-myP.x)<76&&sp.y>myP.y-120&&sp.y<myP.y+30;
       Art.drawIsoScenery(ctx,e.sc,cam,occludes?0.45:1); continue; }
     if(e.m){ const m=e.m, sp=P(m.x,m.y);
-      if(S.target===m){ ctx.strokeStyle="#f87171"; ctx.lineWidth=2;
+      if(S.target===m){ ctx.strokeStyle="#e86a5e"; ctx.lineWidth=2;
         ctx.beginPath(); ctx.ellipse(sp.x,sp.y+2,m.boss?44:34,m.boss?22:17,0,0,7); ctx.stroke(); ctx.lineWidth=1;
-        ctx.fillStyle="#f87171"; ctx.font="14px sans-serif"; ctx.fillText("▼",sp.x,sp.y-(m.boss?96:76)); }
-      if(m.boss&&!m.tower){ ctx.strokeStyle="rgba(250,204,21,.65)"; ctx.lineWidth=3;
+        ctx.fillStyle="#e86a5e"; ctx.font="14px sans-serif"; ctx.fillText("▼",sp.x,sp.y-(m.boss?96:76)); }
+      if(m.boss&&!m.tower){ ctx.strokeStyle="rgba(244,201,93,.8)"; ctx.lineWidth=3;
         const rr2=54+5*Math.sin(now/220);
         ctx.beginPath(); ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7); ctx.stroke(); ctx.lineWidth=1; }
       Art.drawMonster(ctx,m,now,S.x,sp);
-      ctx.font="bold 12px sans-serif"; ctx.fillStyle="#fff";
-      ctx.strokeStyle="rgba(0,0,0,.7)"; ctx.lineWidth=3;
+      ctx.font="bold 12px sans-serif"; ctx.fillStyle="#5b4636";
+      ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
       const labelY=sp.y-(m.tower?112:m.boss?100:78);
       ctx.strokeText(`${m.name} Lv.${m.level}`,sp.x,labelY);
       ctx.fillText(`${m.name} Lv.${m.level}`,sp.x,labelY); ctx.lineWidth=1;
       if((S.codex[m.name]||0)>=3 || m.boss){ const bw=m.boss?76:52;
-        ctx.fillStyle="rgba(10,10,16,.78)"; Art.rr(ctx,sp.x-bw/2-1,sp.y+9,bw+2,8,4); ctx.fill();
+        ctx.fillStyle="rgba(255,250,238,.88)"; Art.rr(ctx,sp.x-bw/2-1,sp.y+9,bw+2,8,4); ctx.fill();
         const hg=ctx.createLinearGradient(sp.x-bw/2,0,sp.x+bw/2,0);
-        hg.addColorStop(0,"#b91c1c"); hg.addColorStop(1,"#f87171");
+        hg.addColorStop(0,"#e86a5e"); hg.addColorStop(1,"#f49a6e");
         ctx.fillStyle=hg; Art.rr(ctx,sp.x-bw/2,sp.y+10,bw*Math.max(0,m.hp/m.max),6,3); ctx.fill(); }
       continue; }
     if(e.a){ const a=e.a, sp=P(a.x,a.y);
       Art.drawHero(ctx,sp.x,sp.y,a.role==="healer"?"warlock":a.role==="archer"?"ranger":"knight",Math.sin(now/170+a.x)*2.2);
-      ctx.font="bold 12px sans-serif"; ctx.fillStyle="#93c5fd";
-      ctx.strokeStyle="rgba(0,0,0,.7)"; ctx.lineWidth=3;
+      ctx.font="bold 12px sans-serif"; ctx.fillStyle="#4e9cc9";
+      ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
       ctx.strokeText(a.name,sp.x,sp.y-66); ctx.fillText(a.name,sp.x,sp.y-66); ctx.lineWidth=1;
-      ctx.fillStyle="#400"; ctx.fillRect(sp.x-24,sp.y+10,48,5);
-      ctx.fillStyle="#22c55e"; ctx.fillRect(sp.x-24,sp.y+10,48*Math.max(0,a.hp/a.max),5);
+      ctx.fillStyle="rgba(255,250,238,.85)"; ctx.fillRect(sp.x-24,sp.y+10,48,5);
+      ctx.fillStyle="#7fc86e"; ctx.fillRect(sp.x-24,sp.y+10,48*Math.max(0,a.hp/a.max),5);
       continue; }
     // 玩家
     const c=CLASSES[S.cls];
-    ctx.strokeStyle="#ffd970"; ctx.lineWidth=2; ctx.beginPath();
+    ctx.strokeStyle="#f4c95d"; ctx.lineWidth=2.6; ctx.beginPath();
     ctx.ellipse(myP.x,myP.y+2,30,15,0,0,7); ctx.stroke(); ctx.lineWidth=1;
     Art.drawHero(ctx,myP.x,myP.y,S.cls,Math.sin(now/160)*2.5,heroFace,
       {color:paletteColorOf(),weaponRar:S.equipped.weapon?.rar,weaponPlus:S.weaponPlus,atkAt:heroAtkAt});
     ctx.fillStyle=c.color; ctx.font="bold 13px sans-serif";
-    ctx.strokeStyle="rgba(0,0,0,.7)"; ctx.lineWidth=3;
+    ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
     ctx.strokeText(`${c.name} Lv.${S.level}${S.equipped.weapon?" +"+S.weaponPlus:""}`,myP.x,myP.y-68);
     ctx.fillText(`${c.name} Lv.${S.level}${S.equipped.weapon?" +"+S.weaponPlus:""}`,myP.x,myP.y-68); ctx.lineWidth=1;
     const tn=titleNameOf();
-    if(tn){ ctx.font="bold 11px sans-serif"; ctx.fillStyle="#facc15";
-      ctx.strokeStyle="rgba(0,0,0,.7)"; ctx.lineWidth=3;
+    if(tn){ ctx.font="bold 11px sans-serif"; ctx.fillStyle="#d99a2b";
+      ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
       ctx.strokeText("【"+tn+"】",myP.x,myP.y-82);
       ctx.fillText("【"+tn+"】",myP.x,myP.y-82); ctx.lineWidth=1; }
   }
-  if(siege){ ctx.fillStyle="rgba(10,12,20,.78)"; ctx.fillRect(230,44,500,34);
-    ctx.fillStyle="#ffd970"; ctx.font="bold 16px sans-serif";
+  if(siege){ ctx.fillStyle="rgba(255,250,238,.9)"; ctx.fillRect(230,44,500,34);
+    ctx.fillStyle="#a9744f"; ctx.font="bold 16px sans-serif";
     const left=Math.max(0,Math.ceil((siege.endsAt-now)/1000));
     ctx.fillText(siege.phase==="tower"?"🏰 目標：摧毀守護塔":
       siege.phase==="crown"?"👑 目標：拾取盟約冠冕":
       `👑 守住冠冕 ${Math.max(0,Math.ceil((siege.holdUntil-now)/1000))} 秒`,480,58);
-    ctx.font="12px sans-serif"; ctx.fillStyle="#fff";
+    ctx.font="12px sans-serif"; ctx.fillStyle="#7a6248";
     ctx.fillText(`攻城剩餘 ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`,480,74); }
   // 雲影緩慢漂移（光影層）
-  ctx.fillStyle="rgba(8,12,20,.14)";
+  ctx.fillStyle="rgba(255,255,255,.13)";
   for(let i=0;i<3;i++){ const cx=((now/90)+i*380)%1250-150, cy=90+i*170;
     ctx.beginPath(); ctx.ellipse(cx,cy,150,44,0,0,7); ctx.fill(); }
   // 斬擊弧光（世界座標投影）
@@ -605,17 +605,17 @@ function draw(){
   floaters=floaters.filter(f=>now-f.t<950);
   for(const f of floaters){ const age=(now-f.t)/1000, sp=P(f.x,f.y);
     ctx.globalAlpha=1-age; ctx.font=`bold ${f.size}px sans-serif`;
-    ctx.strokeStyle="#000"; ctx.lineWidth=3;
+    ctx.strokeStyle="rgba(255,250,238,.95)"; ctx.lineWidth=3.4;
     ctx.strokeText(f.text,sp.x,sp.y-34-age*52); ctx.fillStyle=f.color;
     ctx.fillText(f.text,sp.x,sp.y-34-age*52); }
   ctx.globalAlpha=1; ctx.lineWidth=1;
   $("lowhp").style.opacity = S.hp<maxHp()*0.3 ? String(0.55+0.35*Math.sin(now/180)) : "0";
   const mm=$("minimap").getContext("2d"); // 小地圖維持平面俯視
-  mm.fillStyle="rgba(13,15,22,.92)"; mm.fillRect(0,0,160,100);
-  mm.strokeStyle="#c9a227"; mm.strokeRect(0,0,160,100);
-  for(const m of monsters){ mm.fillStyle=m.boss?"#facc15":"#ef4444";
+  mm.fillStyle="rgba(253,246,227,.94)"; mm.fillRect(0,0,160,100);
+  mm.strokeStyle="#c9a86a"; mm.strokeRect(0,0,160,100);
+  for(const m of monsters){ mm.fillStyle=m.boss?"#f4c95d":"#e86a5e";
     mm.beginPath(); mm.arc(m.x/6,m.y/6,m.boss?4:2.5,0,7); mm.fill(); }
-  mm.fillStyle="#ffd970"; mm.beginPath(); mm.arc(S.x/6,S.y/6,3.5,0,7); mm.fill();
+  mm.fillStyle="#e8b84e"; mm.beginPath(); mm.arc(S.x/6,S.y/6,3.5,0,7); mm.fill();
   Feel.drawHurt(ctx,now);
   ctx.restore();
 }
@@ -1027,5 +1027,5 @@ $("btn-pass-claim").onclick=()=>{
   fwd("fab-auto","btn-auto"); fwd("fab-potion","btn-potion"); fwd("fab-teleport","btn-teleport");
 })();
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v2.0（2.5D 等角視角）。組隊、加血盟，然後挑戰攻城！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v2.1（吉卜力風水彩）。組隊、加血盟，然後挑戰攻城！");
 requestAnimationFrame(loop);
