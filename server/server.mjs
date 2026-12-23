@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v2.7（怪物生態 AI；大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v2.8（選單介面優化；怪物生態 AI；大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "2.7";
+export const VERSION = "2.8";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -2418,7 +2418,7 @@ export function createServer(){
     }
 
     const STATIC = { "/":"online.html", "/online.html":"online.html", "/index.html":"index.html",
-      "/src/game.js":"src/game.js", "/src/style.css":"src/style.css", "/src/art.js":"src/art.js", "/src/audio.js":"src/audio.js", "/src/immersive.js":"src/immersive.js",
+      "/src/game.js":"src/game.js", "/src/style.css":"src/style.css", "/src/art.js":"src/art.js", "/src/audio.js":"src/audio.js", "/src/immersive.js":"src/immersive.js", "/src/ui.js":"src/ui.js",
       "/admin":"admin.html", "/manifest.webmanifest":"manifest.webmanifest", "/icon-192.png":"icon-192.png", "/icon-512.png":"icon-512.png" };
     if (req.method === "GET" && STATIC[url.pathname]){
       const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");

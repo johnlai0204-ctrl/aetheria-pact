@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.7（怪物生態 AI；大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；吉卜力風水彩等角、雲端花園/星空溫泉鄉）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v2.8（選單介面優化；怪物生態 AI；大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；吉卜力風水彩等角、雲端花園/星空溫泉鄉）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -430,7 +430,7 @@ const def = () => Math.floor((CLASSES[S.cls].def + Math.floor(S.level*0.8) + gea
 function log(msg){ const li=document.createElement("li"); li.textContent=msg; const ul=$("log");
   ul.prepend(li); while(ul.children.length>40) ul.lastChild.remove(); }
 function floater(x,y,text,color="#fff",size=16){ floaters.push({x,y,text,color,size,t:Date.now()}); }
-function burst(x,y,color,n=14){ for(let i=0;i<n;i++){ const a=Math.random()*7,v=40+Math.random()*110;
+function burst(x,y,color,n=14){ n=Math.round(n*(window.AetheriaUI?AetheriaUI.effectScale():1)); for(let i=0;i<n;i++){ const a=Math.random()*7,v=40+Math.random()*110;
   particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400}); } }
 // 音效走共用 src/audio.js（BGM＋分職業音效＋打擊感）
 const beep=()=>AU.SFX.boss();
@@ -575,7 +575,8 @@ function damage(m, mult=1, label="攻擊", stun=false){
   if(m.hp<=0) kill(m);
 }
 const nearest = () => { let best=null,bs=1e9; // 大世界只鎖附近怪；自動狩獵避開膽小/逃跑怪
-  for(const m of monsters){ const d=Math.hypot(m.x-S.x,m.y-S.y); if(d>560)continue;
+  const autoR=window.AetheriaUI?AetheriaUI.settings.autoRange:560; // v2.8 索敵範圍可調
+  for(const m of monsters){ const d=Math.hypot(m.x-S.x,m.y-S.y); if(d>autoR)continue;
     const score=d+(m.temper==="coward"?260:0)+(m.state==="flee"?400:0)+(m.boss?120:0);
     if(score<bs){bs=score;best=m;} } return best; };
 function cast(idx){
@@ -837,7 +838,7 @@ function update(dt){
     S.tx=S.x; S.ty=S.y; S.target=null; }
   else{
     if(S.auto && !S.target) S.target=nearest();
-    if(S.auto && S.hp<maxHp()*0.4) potion();
+    if(S.auto && window.AetheriaUI && AetheriaUI.settings.autoPotion>0 && S.hp<maxHp()*AetheriaUI.settings.autoPotion/100) potion();
     const goal=S.target||{x:S.tx,y:S.ty};
     const d=Math.hypot(goal.x-S.x,goal.y-S.y), want=S.target?c.range*0.85:4;
     if(d>want){ S.x+=(goal.x-S.x)/d*speed*60*dt; S.y+=(goal.y-S.y)/d*speed*60*dt; }
@@ -916,7 +917,7 @@ function draw(){
   const P=(x,y)=>Iso.project(x,y,cam);
   const mode=siege?"siege":dungeonRun?(dungeonRun.kind==="onsen"?"onsen":"dungeon"):null;
   ctx.save();
-  if(now<shakeUntil)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);
+  if((!window.AetheriaUI||AetheriaUI.settings.shake)&&now<shakeUntil)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);
   ctx.fillStyle="#cdeef7"; ctx.fillRect(0,0,960,600);
   Art.drawGround(ctx,z,mode,cam,now);
   Feel.drawTelegraphs(ctx,now,P);
@@ -1033,19 +1034,7 @@ function draw(){
       ctx.strokeText("【"+tn+"】",myP.x,myP.y-82);
       ctx.fillText("【"+tn+"】",myP.x,myP.y-82); ctx.lineWidth=1; }
   }
-  if(S.target&&monsters.includes(S.target)){ const m=S.target; // 目標框：性格/等級/狀態/血量
-    ctx.fillStyle="rgba(253,246,227,.94)"; Art.rr(ctx,14,44,218,54,10); ctx.fill();
-    ctx.strokeStyle=m.temper==="aggro"?"#e86a5e":"#c9a86a"; ctx.lineWidth=2;
-    Art.rr(ctx,14,44,218,54,10); ctx.stroke(); ctx.lineWidth=1;
-    ctx.textAlign="left"; ctx.font="bold 14px sans-serif";
-    ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636";
-    ctx.fillText(`${m.icon||""} ${m.name} Lv.${m.level}`,24,64);
-    ctx.font="12px sans-serif"; ctx.fillStyle="#7a6248";
-    const stName={patrol:"巡邏中",chase:"戰鬥中",flee:"逃跑中💨",recover:"回血中",return:"返回領地"}[m.state]||"";
-    ctx.fillText(`${TEMPER_LABEL[m.temper]||""} · ${stName}`,24,82);
-    ctx.fillStyle="rgba(122,92,51,.25)"; Art.rr(ctx,128,72,94,8,4); ctx.fill();
-    ctx.fillStyle="#e86a5e"; Art.rr(ctx,128,72,94*Math.max(0,m.hp/m.max),8,4); ctx.fill();
-    ctx.textAlign="center"; }
+  if(window.AetheriaUI)AetheriaUI.setTarget(S.target&&monsters.includes(S.target)?S.target:null); // v2.8 DOM 目標資訊窗
   if(siege){ ctx.fillStyle="rgba(255,250,238,.9)"; ctx.fillRect(230,44,500,34);
     ctx.fillStyle="#a9744f"; ctx.font="bold 16px sans-serif";
     const left=Math.max(0,Math.ceil((siege.endsAt-now)/1000));
@@ -1262,6 +1251,17 @@ function renderPanels(){
   $("btn-bgm").textContent=AU.settings.bgm?"🎵 音樂":"🔇 音樂";
   $("btn-sound").textContent=AU.settings.sfx?"🔊 音效":"🔇 音效";
   $("zone").value=String(S.zone); $("cls").value=S.cls;
+  if(window.AetheriaUI){ const buffs=[]; // v2.8 buff 圖示列
+    const fb=foodBuffOf();
+    if(fb)buffs.push({icon:fb.icon,text:fb.name,label:"食物增益",until:fb.until});
+    const hb=homeBuffOf();
+    if(hb)buffs.push({icon:"🏡",text:"休息 經驗+"+hb.pct+"%",label:"家園休息增益",until:hb.until});
+    if(S.buffKind&&Date.now()<S.buffUntil)
+      buffs.push({icon:"✨",text:S.buffKind==="speed"?"疾風步":"防禦增益",label:"技能增益",until:S.buffUntil});
+    const pb=petBonusOf();
+    if(pb)buffs.push({icon:pb.species.icon,text:pb.pet.name+" Lv."+pb.pet.lv,label:"寵物跟隨加成"});
+    AetheriaUI.setBuffs(buffs);
+    AetheriaUI.setSelf(S.x,S.y,!!(siege||dungeonRun),ZONES[S.zone].name,S.zone); }
   renderLife();
   renderHome();
   renderPets();
@@ -1529,6 +1529,11 @@ cv.addEventListener("pointerdown",e=>{
   else { const w=Iso.unproject(sx,sy,cam); S.target=null;
     { const cl=Iso.clampWorld(w.x,w.y,!!(siege||dungeonRun)); S.tx=cl.x; S.ty=cl.y; } }
 });
+document.addEventListener("aetheria:mapgo",e=>{ // v2.8 大地圖點擊自動走路
+  const cl=Iso.clampWorld(e.detail.x,e.detail.y,!!(siege||dungeonRun));
+  S.target=null; S.tx=cl.x; S.ty=cl.y;
+  if(!siege&&!dungeonRun){ const rg=Iso.regionAt(cl.x,cl.y);
+    log(`🧭 自動前往${rg.icon}${rg.name}（手動移動可取消）`); } });
 $("minimap").addEventListener("pointerdown",e=>{ // 點擊小地圖自動走路（直線移動）
   const r=e.currentTarget.getBoundingClientRect();
   const w=Iso.minimapToWorld((e.clientX-r.left)*160/r.width,(e.clientY-r.top)*100/r.height,
@@ -1780,5 +1785,5 @@ $("btn-pass-claim").onclick=()=>{
   setInterval(updateLifeFab,250);
 })();
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v2.5（家園＋寵物＋生活系統，吉卜力風水彩）。佈置家園、養寵物、釣魚採集烹飪、組隊、加血盟，然後挑戰攻城！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v2.8（選單介面優化＋家園＋寵物＋生活系統，吉卜力風水彩）。佈置家園、養寵物、釣魚採集烹飪、組隊、加血盟，然後挑戰攻城！");
 requestAnimationFrame(loop);

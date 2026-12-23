@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v2.7</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v2.8</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.7（怪物生態 AI）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.8（選單介面優化）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -129,10 +129,11 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v2.7（怪物生態 AI＋大世界＋家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v2.8（選單介面優化＋怪物生態 AI＋大世界＋家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
+<script src="src/ui.js"></script>
 <script>
 const $=id=>document.getElementById(id), cv=$("game"), ctx=cv.getContext("2d");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -146,8 +147,7 @@ let homeSelFurn=null, homeVisit=null, homeVisitName="", homeMsgText="", petRenam
 const petPos=new Map(); // 寵物跟隨位置（每位玩家一隻，落後主人身後）
 const Iso=Art.Iso; let cam=null, lastRegionId="", regionToast=null; // v2.6 大世界鏡頭跟隨
 const renderPos=new Map();
-const settings=Object.assign({sound:true,shake:true},JSON.parse(localStorage.getItem("aetheria-settings")||"{}"));
-const saveSettings=()=>localStorage.setItem("aetheria-settings",JSON.stringify(settings));
+const UI=window.AetheriaUI, settings=UI.settings; // v2.8 設定統一由 src/ui.js 管理
 const CLSNAME={knight:"騎士",ranger:"遊俠",warlock:"術士",monarch:"君主"};
 const CLSRANGE={knight:60,ranger:200,warlock:180,monarch:60};
 const SKILLS={knight:[["衝鋒暈",4],["旋風斬",8],["鐵壁",20],["審判之劍",25]],
@@ -187,7 +187,7 @@ const SFX={atk:()=>AU.SFX.attack(me?me.cls:"knight"),skill:()=>{},
   levelup:()=>AU.SFX.levelup(),potion:()=>AU.SFX.potion(),coin:()=>AU.SFX.coin(),
   equip:()=>AU.SFX.equip(),death:()=>AU.SFX.death(),boss:()=>AU.SFX.boss()};
 function floater(x,y,text,color="#fff",size=16){floaters.push({x,y,text,color,size,t:Date.now()});}
-function burst(x,y,color,n=14){for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*110;
+function burst(x,y,color,n=14){n=Math.round(n*UI.effectScale());for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*110;
   particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400});}}
 function log(t){const li=document.createElement("li");li.textContent=t;$("log").prepend(li);
   while($("log").children.length>40)$("log").lastChild.remove();}
@@ -210,7 +210,7 @@ async function act(path,body){
 }
 const myPlayer=()=>players.find(p=>me&&p.name===me.name);
 const nearestMonster=()=>{const my=myPlayer(); if(!my||!monsters.length)return null;
-  const near=monsters.filter(m=>Math.hypot(m.x-my.x,m.y-my.y)<=560); // 大世界只鎖附近怪
+  const near=monsters.filter(m=>Math.hypot(m.x-my.x,m.y-my.y)<=UI.settings.autoRange); // v2.8 索敵範圍可調
   if(!near.length)return null;
   const score=m=>Math.hypot(m.x-my.x,m.y-my.y)+(m.temper==="coward"?260:0)
     +(m.state==="flee"?400:0)+(m.boss?120:0); // 自動狩獵避開膽小/逃跑怪
@@ -267,7 +267,7 @@ function onEvent(m){
     floater(m.x,m.y-34,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?24:16);
     slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#fde68a"});
     if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
-      if(m.crit){Feel.hitStop(70);if(settings.shake)shakeUntil=Date.now()+260;}}
+      if(m.crit){Feel.hitStop(70);if(UI.settings.shake)shakeUntil=Date.now()+260;}}
   }
   if(m.kind==="hurt"&&m.x!=null){floater(m.x,m.y-44,"-"+m.dmg,"#f87171",15);AU.SFX.hurt();
     const near=monsters.length?monsters.reduce((a,b)=>
@@ -421,6 +421,15 @@ function renderPanels(){
   $("siege").innerHTML=(siegeInfo?`攻城進行中：${siegeInfo.phase==="tower"?"摧毀守護塔":siegeInfo.phase==="crown"?"拾取冠冕":"守住冠冕"}`
     :`目前城主：【${esc(meData.castle.ownerName)}】｜你的勝場 ${me.siegeWins}<br>上次攻城：${lastSiege}${meData.castle.lastSiegeWinner?`（勝者【${esc(meData.castle.lastSiegeWinner)}】）`:""}｜隨時可發起攻城`)+
     `<br><small>流程：摧毀守護塔→拾取冠冕→守住 60 秒（測試版）。需血盟，同盟可加入。</small>`;
+  { const buffs=[]; // v2.8 buff 圖示列：食物/家園休息/寵物加成
+    if(meData.life&&meData.life.foodBuff)buffs.push({icon:meData.life.foodBuff.icon,
+      text:meData.life.foodBuff.name,label:"食物增益",until:Date.now()+meData.life.foodBuff.leftSec*1000});
+    if(meData.home&&meData.home.homeBuff)buffs.push({icon:"🏡",
+      text:"休息 經驗+"+meData.home.homeBuff.pct+"%",label:"家園休息增益",
+      until:Date.now()+meData.home.homeBuff.leftSec*1000});
+    const ap=meData.pet&&meData.pet.pets.find(x=>x.id===meData.pet.activeId);
+    if(ap)buffs.push({icon:ap.icon,text:ap.name+" Lv."+ap.lv,label:"寵物跟隨加成"});
+    UI.setBuffs(buffs); }
   renderLife();
   renderHome();
   renderPets();
@@ -741,7 +750,11 @@ cv.addEventListener("pointerdown",e=>{
   else{const w=Iso.unproject(sx,sy,cam);
     moveTarget=Iso.clampWorld(w.x,w.y,scope==="dungeon"||scope==="siege");}
 });
-$("minimap").addEventListener("pointerdown",e=>{ // 點擊小地圖自動走路前往（直線移動）
+document.addEventListener("aetheria:mapgo",e=>{ // v2.8 大地圖點擊自動走路
+  moveTarget=Iso.clampWorld(e.detail.x,e.detail.y,scope==="dungeon"||scope==="siege");
+  const rg=Iso.regionAt(moveTarget.x,moveTarget.y);
+  log(`🧭 自動前往${scope.startsWith("zone:")?rg.icon+rg.name:"目標點"}（手動移動可取消）`);});
+$("minimap").addEventListener("pointerdown",e=>{ // 點擊小地圖開大地圖（ui.js 攔截）
   const r=e.currentTarget.getBoundingClientRect();
   const mx=(e.clientX-r.left)*160/r.width, my=(e.clientY-r.top)*100/r.height;
   moveTarget=Iso.minimapToWorld(mx,my,scope==="dungeon"||scope==="siege");
@@ -769,7 +782,7 @@ setInterval(()=>{
     if(auto){const m=nearestMonster();
       if(m){lockedId=m.id;const d=Math.hypot(m.x-my.x,m.y-my.y);
         if(d>(CLSRANGE[my.cls]||60)*0.85)goal=m; else attack();
-        if(my.hp<my.maxHp*0.4)send({type:"potion"});}}
+        if(UI.settings.autoPotion>0&&my.hp<my.maxHp*UI.settings.autoPotion/100)send({type:"potion"});}}
     else if(moveTarget){if(Math.hypot(moveTarget.x-my.x,moveTarget.y-my.y)>14)goal=moveTarget;else moveTarget=null;}
     if(goal){dx=goal.x-my.x;dy=goal.y-my.y;}
   }
@@ -787,9 +800,10 @@ setInterval(refreshMe,6000);
     const myR=my?lerpEnt("p:"+my.name,my.x,my.y):null;
     const small=scope==="dungeon"||scope==="siege";
     cam=Iso.cameraFor(myR?myR.x:Iso.SAFE.x,myR?myR.y:Iso.SAFE.y,cam,{fit:small});
+    if(myR)UI.setSelf(myR.x,myR.y,small,ZONES[zoneIdx].name,zoneIdx);
     const P=(x,y)=>Iso.project(x,y,cam);
     ctx.save();
-    if(settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
+    if(UI.settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
     const mode=scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null;
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
     Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now);
@@ -901,19 +915,7 @@ setInterval(refreshMe,6000);
       }
     }
     for(const id of [...renderPos.keys()])if(!seen.has(id))renderPos.delete(id);
-    { const tm=monsters.find(m=>m.id===lockedId); // 目標框：性格/等級/狀態/血量
-      if(tm){ ctx.fillStyle="rgba(253,246,227,.94)";Art.rr(ctx,14,44,218,54,10);ctx.fill();
-        ctx.strokeStyle=tm.temper==="aggro"?"#e86a5e":"#c9a86a";ctx.lineWidth=2;
-        Art.rr(ctx,14,44,218,54,10);ctx.stroke();ctx.lineWidth=1;
-        ctx.textAlign="left";ctx.font="bold 14px sans-serif";
-        ctx.fillStyle=tm.temper==="aggro"?"#d94f4f":"#5b4636";
-        ctx.fillText(`${tm.icon||""} ${tm.name} Lv.${tm.level}`,24,64);
-        ctx.font="12px sans-serif";ctx.fillStyle="#7a6248";
-        const stName={patrol:"巡邏中",chase:"戰鬥中",flee:"逃跑中💨",recover:"回血中",return:"返回領地"}[tm.state]||"";
-        ctx.fillText(`${TEMPER_LABEL[tm.temper]||""} · ${stName}`,24,82);
-        ctx.fillStyle="rgba(122,92,51,.25)";Art.rr(ctx,128,72,94,8,4);ctx.fill();
-        ctx.fillStyle="#e86a5e";Art.rr(ctx,128,72,94*Math.max(0,tm.hp/tm.max),8,4);ctx.fill();
-        ctx.textAlign="center"; } }
+    UI.setTarget(monsters.find(m=>m.id===lockedId)||null); // v2.8 DOM 目標資訊窗
     slashes=slashes.filter(sl=>now-sl.t<240);
     for(const sl of slashes){const age=(now-sl.t)/240;const sp=P(sl.x,sl.y+24);
       ctx.save();ctx.translate(sp.x,sp.y-26);ctx.scale(sl.dir,1);
