@@ -762,3 +762,13 @@ body.immersive #arena-hud{top:6px;width:min(560px,86%)}
   #arena-hud .ah-timer{font-size:16px}
   #arena-hud .ah-name{font-size:11px}
 }
+
+/* v3.2 天氣＋晝夜 HUD（畫面上方中央小膠囊，不擋戰鬥中心） */
+#weather-chip{position:absolute;z-index:5;top:36px;left:50%;transform:translateX(-50%);
+  max-width:92%;padding:3px 12px;border-radius:999px;pointer-events:none;
+  background:rgba(255,250,238,.88);border:1.5px solid var(--wood,#c9a86a);
+  color:var(--ink,#5b4636);font-size:12px;font-weight:700;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(160,120,60,.22)}
+#weather-chip[hidden]{display:none}
+body.immersive #weather-chip{top:calc(34px + env(safe-area-inset-top));font-size:11px}
+@media (max-width:900px){#weather-chip{top:32px;font-size:11px;max-width:96%}}

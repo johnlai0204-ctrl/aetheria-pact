@@ -15,6 +15,7 @@ try{
 const saveSettings=()=>{ try{localStorage.setItem(LS,JSON.stringify(settings));}catch(e){} };
 
 let AC=null, master=null, bgmGain=null, sfxGain=null, noiseBuf=null;
+let weatherGain=null, weatherSrc=null, weatherKind="", lastThunderId=null;
 let currentTrack=null, desiredTrack="plain", schedTimer=null, nextNoteTime=0, step=0;
 const lastPlayed={}, voiceEnds=[];
 function ensureCtx(){
@@ -27,6 +28,7 @@ function ensureCtx(){
     master.connect(comp); comp.connect(AC.destination);
     bgmGain=AC.createGain(); bgmGain.gain.value=0; bgmGain.connect(master);
     sfxGain=AC.createGain(); sfxGain.gain.value=settings.sfx?settings.sfxVol:0; sfxGain.connect(master);
+    weatherGain=AC.createGain(); weatherGain.gain.value=0; weatherGain.connect(master);
     noiseBuf=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate);
     const d=noiseBuf.getChannelData(0);
     for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
@@ -124,6 +126,23 @@ function setTrack(name){
     nextNoteTime=Math.max(nextNoteTime,now+0.05);
   }
 }
+// ---------- 天氣環境音（v3.2）：雨聲循環噪聲＋雷聲，音效開關/音量控制 ----------
+function setWeather(kind,intensity=0,thunderId=null){
+  if(thunderId&&thunderId!==lastThunderId){ lastThunderId=thunderId; SFX.thunder(); }
+  const audible=(kind==="rain"||kind==="storm")&&settings.sfx;
+  if(!audible){ if(weatherGain&&AC)weatherGain.gain.setTargetAtTime(0,AC.currentTime,0.4);
+    weatherKind=""; return; }
+  if(!ensureCtx())return;
+  if(!weatherSrc){ // 循環白噪聲經低通＝雨聲底噪，只建一次
+    weatherSrc=AC.createBufferSource(); weatherSrc.buffer=noiseBuf; weatherSrc.loop=true;
+    const f=AC.createBiquadFilter(); f.type="lowpass"; f.frequency.value=1400;
+    const f2=AC.createBiquadFilter(); f2.type="highpass"; f2.frequency.value=320;
+    weatherSrc.connect(f); f.connect(f2); f2.connect(weatherGain); weatherSrc.start();
+  }
+  weatherKind=kind;
+  const target=settings.sfxVol*(kind==="storm"?0.16:0.11)*Math.max(0.15,Math.min(1,intensity));
+  weatherGain.gain.setTargetAtTime(document.hidden?0:target,AC.currentTime,0.6);
+}
 // ---------- 音效 ----------
 function gate(key,minGap=45){
   if(!settings.sfx||!ensureCtx())return false;
@@ -197,6 +216,9 @@ const SFX={
     tone(sfxGain,392,t,0.9,"sawtooth",0.09,98); },
   boss(){ if(!gate("boss",600))return; const t=T();
     tone(sfxGain,98,t,0.8,"sawtooth",0.14,147); tone(sfxGain,104,t+0.1,0.8,"sawtooth",0.10,156); },
+  thunder(){ if(!gate("thunder",2500))return; const t=T();
+    noise(sfxGain,t,1.4,0.20,160,"lowpass"); noise(sfxGain,t+0.12,0.9,0.12,420,"lowpass");
+    tone(sfxGain,52,t,1.1,"sine",0.16,34); },
 };
 // ---------- 打擊感 ----------
 const Feel={
@@ -239,6 +261,7 @@ const Feel={
 window.AetheriaAudio={
   settings, SFX, Feel,
   unlock:ensureCtx,
+  setWeather,
   setTrack,
   trackFor(zoneIdx,scope,worldBossActive,dungeonKind){
     if(scope==="dungeon"&&dungeonKind==="onsen")return "onsen";
@@ -248,6 +271,7 @@ window.AetheriaAudio={
   setBgm(on){ settings.bgm=!!on; saveSettings(); if(on)ensureCtx(); applyBgmGain(0.6); },
   setSfx(on){ settings.sfx=!!on; saveSettings();
     if(AC)sfxGain.gain.setTargetAtTime(on?settings.sfxVol:0,AC.currentTime,0.03);
+    if(!on&&weatherGain&&AC)weatherGain.gain.setTargetAtTime(0,AC.currentTime,0.1);
     if(on)SFX.click(); },
   setVolumes(bgmVol,sfxVol){
     if(bgmVol!=null)settings.bgmVol=Math.max(0,Math.min(1,bgmVol));

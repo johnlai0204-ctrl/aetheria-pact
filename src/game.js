@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v3.1（光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v3.2（天氣＋晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -241,8 +241,9 @@ function gainLifeExp(skill,n){
     log(`${LIFE_SKILLS[skill].icon} ${LIFE_SKILLS[skill].name}熟練度升級！Lv.${sk.lv}`);SFX.levelup();}
   if(sk.lv>=LIFE_MAX_LV)sk.exp=0;}
 function rollFish(zone){
-  const legendRate=Math.min(0.08,0.03+S.life.fish.lv*0.0025);
-  const rareRate=Math.min(0.40,0.22+S.life.fish.lv*0.008);
+  const wb=AetheriaWeather.bonusesAt(Date.now(),ZONES[zone].id); // v3.2 雨天釣魚加成
+  const legendRate=Math.min(0.14,(0.03+S.life.fish.lv*0.0025)*wb.fishLegendMul);
+  const rareRate=Math.min(0.52,(0.22+S.life.fish.lv*0.008)*wb.fishRareMul);
   const r=Math.random(), idx=r<legendRate?2:r<legendRate+rareRate?1:0;
   const [name,icon,price]=FISH[zone][idx];
   return lifeItem("fish",name,icon,price,zone,idx===2?"purple":idx===1?"blue":"white");}
@@ -278,7 +279,8 @@ function lifeAction(){
   gatherReadyAt[n.id]=Date.now()+45000;
   const g=GATHER_ITEMS[n.kind];
   const count=1+(Math.random()<0.55+S.life.gather.lv*0.01?1:0)
-               +(Math.random()<0.15+S.life.gather.lv*0.008?1:0);
+               +(Math.random()<0.15+S.life.gather.lv*0.008?1:0)
+               +(Math.random()<AetheriaWeather.bonusesAt(Date.now(),ZONES[S.zone].id).gatherExtraChance?1:0); // v3.2 雪天採集加成
   for(let i=0;i<count;i++)S.lifeInv.push(lifeItem(n.kind,
     `${GATHER_ZONE_NAME[S.zone]}${g.name}`,g.icon,g.prices[S.zone],S.zone,
     S.zone>=3?"blue":S.zone>=1?"green":"white"));
@@ -735,7 +737,8 @@ function kill(m){
     return dungeonNextFloor(); }
   const gold = Math.floor(m.exp*(0.9+Math.random()*0.9)*petMul("gold")); // 小狗自動拾取
   S.gold += gold;
-  gainExp(Math.floor(m.exp * (1 + S.party.length*0.1))); // 組隊經驗加成
+  gainExp(Math.floor(m.exp * (1 + S.party.length*0.1) *
+    (dungeonRun||siege?1:AetheriaWeather.bonusesAt(Date.now(),ZONES[S.zone].id).expMul))); // 組隊＋v3.2 夜晚經驗加成
   if(S.guild && !m.siege){ S.guild.contrib += 1;
     if(S.guild.contrib >= S.guild.level*100){ S.guild.contrib = 0; S.guild.level++;
       log(`🩸 血盟升級！Lv.${S.guild.level}，全盟增益提升`); } } burst(m.x,m.y,"#ffd970",16); rollLoot(m);
@@ -1487,17 +1490,21 @@ function draw(){
   const mode=arenaRun?"arena":siege?"siege":dungeonRun?(dungeonRun.kind==="onsen"?"onsen":"dungeon"):null;
   const fxQ=window.AetheriaUI?AetheriaUI.settings.effects:"high";
   Art.beginLightingFrame(fxQ);
+  const env=AetheriaWeather.envAt(now,z.id,mode,
+    {clockMode:window.AetheriaUI?AetheriaUI.settings.clockMode:"game"}); // v3.2 天氣＋晝夜
+  if(window.AetheriaUI)AetheriaUI.setWeather(AetheriaWeather.hudText(env));
+  AU.setWeather(env.outdoor?env.weather.id:"clear",env.intensity,env.thunderId);
   ctx.save();
   if((!window.AetheriaUI||AetheriaUI.settings.shake)&&now<shakeUntil)ctx.translate((Math.random()-.5)*8,(Math.random()-.5)*8);
   ctx.fillStyle="#cdeef7"; ctx.fillRect(0,0,960,600);
-  Art.drawGround(ctx,z,mode,cam,now,{quality:fxQ});
+  Art.drawGround(ctx,z,mode,cam,now,{quality:fxQ,env});
   const sceneryList=Art.isoScenery(z,mode);
   Art.drawSceneryShadows(ctx,z,mode,cam,{quality:fxQ,scenery:sceneryList});
-  Art.drawEnvironmentLight(ctx,z,mode,cam,now,{quality:fxQ,scenery:sceneryList,
+  Art.drawEnvironmentLight(ctx,z,mode,cam,now,{quality:fxQ,env,scenery:sceneryList,
     nodes:(!siege&&!dungeonRun&&!arenaRun)?LIFE_NODES[S.zone]:[]});
   if(eventActive()&&!siege&&!dungeonRun&&!arenaRun)Art.drawFestival(ctx,cam,now,{quality:fxQ});
   Feel.drawTelegraphs(ctx,now,P);
-  Art.drawAmbientMotes(ctx,z,mode,now,{quality:fxQ});
+  Art.drawAmbientMotes(ctx,z,mode,now,{quality:fxQ,env});
   if(!arenaRun){ const sv=P(siege||dungeonRun?480:Iso.SAFE.x,siege||dungeonRun?520:Iso.SAFE.y);
     ctx.fillStyle="#a9744f"; ctx.font="bold 14px sans-serif"; ctx.textAlign="center";
     ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
@@ -1556,7 +1563,7 @@ function draw(){
       if(m.boss&&!m.tower){ ctx.strokeStyle="rgba(244,201,93,.8)"; ctx.lineWidth=3;
         const rr2=54+5*Math.sin(now/220);
         ctx.beginPath(); ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7); ctx.stroke(); ctx.lineWidth=1; }
-      Art.drawMonster(ctx,m,now,S.x,sp,{quality:fxQ});
+      Art.drawMonster(ctx,m,now,S.x,sp,{quality:fxQ,night:env.darkness>0.55});
       ctx.font="bold 12px sans-serif";
       ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636"; // 主動怪紅名警告
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
@@ -1629,7 +1636,7 @@ function draw(){
       `👑 守住冠冕 ${Math.max(0,Math.ceil((siege.holdUntil-now)/1000))} 秒`,480,58);
     ctx.font="12px sans-serif"; ctx.fillStyle="#7a6248";
     ctx.fillText(`攻城剩餘 ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`,480,74); }
-  Art.drawAmbientGlows(ctx,z,mode,cam,now,{quality:fxQ,scenery:sceneryList});
+  Art.drawAmbientGlows(ctx,z,mode,cam,now,{quality:fxQ,env,scenery:sceneryList});
   Art.drawDynamicLights(ctx,cam,now,{quality:fxQ});
   // 斬擊弧光（世界座標投影）
   slashes=slashes.filter(sl=>now-sl.t<240);
@@ -1647,7 +1654,8 @@ function draw(){
     ctx.globalAlpha=1-(now-p.t)/p.life; ctx.fillStyle=p.color;
     ctx.beginPath(); ctx.arc(sp.x,sp.y-18+90*age*age,3,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
-  Art.drawColorGrade(ctx,z,mode,now,{quality:fxQ});
+  AetheriaWeather.draw(ctx,env,now,fxQ); // v3.2 雨雪霧/彩虹/雷閃/晝夜色罩
+  Art.drawColorGrade(ctx,z,mode,now,{quality:fxQ,env});
   Art.drawForeground(ctx,z,mode,cam,now,{quality:fxQ});
   floaters=floaters.filter(f=>now-f.t<950);
   for(const f of floaters){ const age=(now-f.t)/1000, sp=P(f.x,f.y);
@@ -2488,5 +2496,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v3.1（光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v3.2（天氣＋晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

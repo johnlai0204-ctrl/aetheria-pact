@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v3.1</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v3.2 天氣＋晝夜</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.1（光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v3.2 天氣＋晝夜（光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -133,7 +133,8 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v3.1（光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v3.2（天氣＋晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -1063,18 +1064,23 @@ setInterval(refreshMe,6000);
     if(myR)UI.setSelf(myR.x,myR.y,small,ZONES[zoneIdx].name,zoneIdx);
     const P=(x,y)=>Iso.project(x,y,cam);
     const fxQ=UI.settings.effects; Art.beginLightingFrame(fxQ);
+    const env=AetheriaWeather.envAt(now,ZONES[zoneIdx].id,
+      scope==="arena"?"arena":scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null,
+      {clockMode:UI.settings.clockMode}); // v3.2 天氣＋晝夜（種子一致全服同步）
+    UI.setWeather(AetheriaWeather.hudText(env));
+    AU.setWeather(env.outdoor?env.weather.id:"clear",env.intensity,env.thunderId);
     ctx.save();
     if(UI.settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
     const mode=scope==="arena"?"arena":scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null;
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
-    Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ});
+    Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,env});
     const sceneryList=Art.isoScenery(ZONES[zoneIdx],mode);
     Art.drawSceneryShadows(ctx,ZONES[zoneIdx],mode,cam,{quality:fxQ,scenery:sceneryList});
-    Art.drawEnvironmentLight(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,
+    Art.drawEnvironmentLight(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,env,
       scenery:sceneryList,nodes:scope.startsWith("zone:")?lifeNodes:[]});
     if(eventInfo&&eventInfo.active&&scope.startsWith("zone:"))
       Art.drawFestival(ctx,cam,now,{quality:fxQ});
-    Art.drawAmbientMotes(ctx,ZONES[zoneIdx],mode,now,{quality:fxQ});
+    Art.drawAmbientMotes(ctx,ZONES[zoneIdx],mode,now,{quality:fxQ,env});
     ctx.textAlign="center";
     ctx.fillStyle="#7a5c33";ctx.font="bold 17px sans-serif";
     ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
@@ -1141,7 +1147,7 @@ setInterval(refreshMe,6000);
         if(m.boss&&!m.tower){ctx.strokeStyle="rgba(244,201,93,.8)";ctx.lineWidth=3;
           const rr2=54+5*Math.sin(now/220);
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7);ctx.stroke();ctx.lineWidth=1;}
-        Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480,sp,{quality:fxQ});
+        Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480,sp,{quality:fxQ,night:env.darkness>0.55});
         ctx.font="bold 12px sans-serif";
         ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636"; // 主動怪紅名警告
         ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
@@ -1183,7 +1189,7 @@ setInterval(refreshMe,6000);
       }
     }
     for(const id of [...renderPos.keys()])if(!seen.has(id))renderPos.delete(id);
-    Art.drawAmbientGlows(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,scenery:sceneryList});
+    Art.drawAmbientGlows(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,env,scenery:sceneryList});
     Art.drawDynamicLights(ctx,cam,now,{quality:fxQ});
     UI.setTarget(scope==="arena"&&arenaOpponent()
       ? {...arenaOpponent(),max:arenaOpponent().maxHp,temper:"aggro",state:"chase",alert:true}
@@ -1202,7 +1208,8 @@ setInterval(refreshMe,6000);
       ctx.globalAlpha=1-(now-pt.t)/pt.life;ctx.fillStyle=pt.color;
       ctx.beginPath();ctx.arc(sp.x,sp.y-18+90*age*age,3,0,7);ctx.fill();}
     ctx.globalAlpha=1;
-    Art.drawColorGrade(ctx,ZONES[zoneIdx],mode,now,{quality:fxQ});
+    AetheriaWeather.draw(ctx,env,now,fxQ); // v3.2 雨雪霧/彩虹/雷閃/晝夜色罩
+    Art.drawColorGrade(ctx,ZONES[zoneIdx],mode,now,{quality:fxQ,env});
     Art.drawForeground(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ});
     floaters=floaters.filter(f=>now-f.t<950);
     for(const f of floaters){const age=(now-f.t)/1000;const sp=P(f.x,f.y);

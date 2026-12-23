@@ -1,6 +1,6 @@
 "use strict";
 /* 蒼穹盟約 程序美術共用檔（零外部資源）— 多人版 online.html 與單機版 src/game.js 共用；
-   v3.1 光影氛圍包：接觸/長投影、環境光、動態光、色彩分級、前景景深（純前端渲染）；
+   v3.2 天氣＋晝夜（src/weather.js 環境狀態餵入光影層）；v3.1 光影氛圍包：接觸/長投影、環境光、動態光、色彩分級、前景景深（純前端渲染）；
    v2.6 大世界：野外地圖 2140x1340（約舊 960x600 的 5 倍面積）＋鏡頭跟隨捲動；
    副本/攻城維持 960x600 全圖呈現。水彩暈染 blob＋柔和描邊＋粉彩色＋紙紋暖色（原創設計）。 */
 const Art = (() => {
@@ -289,6 +289,10 @@ function drawSceneryShadows(ctx,z,mode,cam,opts={}){
 function drawEnvironmentLight(ctx,z,mode,cam,now=Date.now(),opts={}){
   const q=normalizeQuality(opts.quality); if(q==="off")return {dapples:0,beams:0,sparkles:0};
   const key=sceneKey(z,mode), prof=lightProfile(z,mode), t=now/1000;
+  const env=opts.env||null; // v3.2：夜晚/雨天壓低陽光光斑與光柱
+  const sunMul=env?Math.max(0.08,(1-env.darkness*0.85)*
+    (env.weather.id==="rain"||env.weather.id==="storm"?0.3:
+     env.weather.id==="cloudy"||env.weather.id==="fog"?0.55:1)):1;
   const cap=q==="low"?{dapple:16,beam:2,sparkle:12}:{dapple:42,beam:4,sparkle:30};
   let dapples=0,beams=0,sparkles=0;
   // 樹影斑駁：以世界格 hash 決定位置/大小，風吹時緩慢晃動
@@ -303,7 +307,7 @@ function drawEnvironmentLight(ctx,z,mode,cam,now=Date.now(),opts={}){
       const wx=(i+h)*cell, wy=(j+hash2(j,i,9))*cell;
       const p=Iso.project(wx,wy,cam); if(!Iso.inView(p,90))continue;
       const sway=Math.sin(t*0.9+h*12)*7, swayY=Math.cos(t*0.7+h*9)*3;
-      const a=prof.dapple*(0.55+0.45*Math.sin(t*1.3+h*20))*(q==="low"?0.8:1);
+      const a=prof.dapple*(0.55+0.45*Math.sin(t*1.3+h*20))*(q==="low"?0.8:1)*sunMul;
       drawSoftEllipse(ctx,p.x+sway,p.y+swayY,34+h*54,13+h*20,prof.warm,a,-0.22);
       dapples++;
     }
@@ -314,8 +318,8 @@ function drawEnvironmentLight(ctx,z,mode,cam,now=Date.now(),opts={}){
     const x=650+i*118+drift, w=54+i*17;
     const grad=ctx.createLinearGradient(x,0,x-260,600);
     const col=key==="onsen"||key==="dungeon"?"168,205,255":"255,226,160";
-    grad.addColorStop(0,`rgba(${col},${prof.beam})`);
-    grad.addColorStop(0.55,`rgba(${col},${prof.beam*0.42})`);
+    grad.addColorStop(0,`rgba(${col},${prof.beam*sunMul})`);
+    grad.addColorStop(0.55,`rgba(${col},${prof.beam*0.42*sunMul})`);
     grad.addColorStop(1,`rgba(${col},0)`);
     ctx.fillStyle=grad; ctx.beginPath();
     ctx.moveTo(x,-20); ctx.lineTo(x+w,-20); ctx.lineTo(x+w-300,620); ctx.lineTo(x-300,620);
@@ -363,6 +367,7 @@ const GLOW_KINDS={lamp:["rgba(255,205,120,1)",54,-44],lanternpost:["rgba(255,196
 function drawAmbientGlows(ctx,z,mode,cam,now=Date.now(),opts={}){
   const q=normalizeQuality(opts.quality); if(q==="off")return 0;
   const cap=q==="low"?8:20, t=now/1000; let drawn=0;
+  const glowBoost=opts.env?1+opts.env.darkness*1.35:1; // v3.2 夜晚燈籠/窗戶更亮
   const visible=[];
   for(const item of (opts.scenery||isoScenery(z,mode))){
     const g=GLOW_KINDS[item.kind]; if(!g)continue;
@@ -374,7 +379,7 @@ function drawAmbientGlows(ctx,z,mode,cam,now=Date.now(),opts={}){
   for(const {item,p,g} of visible.slice(0,cap)){
     const sc=item.s||1, flicker=0.86+0.14*Math.sin(t*5.2+(item.seed||0)*17);
     drawSoftEllipse(ctx,p.x,p.y+g[2]*sc,g[1]*sc,g[1]*0.72*sc,g[0],
-      (q==="low"?0.16:0.22)*flicker);
+      (q==="low"?0.16:0.22)*flicker*glowBoost);
     drawn++;
   }
   ctx.restore(); lightingStats.glows+=drawn; return drawn;
@@ -438,16 +443,17 @@ function drawDynamicLights(ctx,cam,now=Date.now(),opts={}){
 function drawColorGrade(ctx,z,mode,now=Date.now(),opts={}){
   const q=normalizeQuality(opts.quality); if(q==="off")return 0;
   const prof=lightProfile(z,mode), mul=q==="low"?0.62:1;
-  const hr=new Date(now).getHours();
-  const nightMul=(hr<6||hr>=19)?1.35:hr>=17?1.15:1;
+  const env=opts.env||null; // v3.2 晝夜：以環境 darkness/warm 取代真實小時判斷
+  const nightMul=env?1+env.darkness*0.55:1;
+  const warmMul=env?1+env.warm*0.9:1;
   ctx.save();
   const lin=ctx.createLinearGradient(0,0,0,600);
-  lin.addColorStop(0,prof.warm.replace(",1)",`,${prof.gradeWarm*mul})`));
+  lin.addColorStop(0,prof.warm.replace(",1)",`,${prof.gradeWarm*mul*warmMul})`));
   lin.addColorStop(0.48,"rgba(255,250,238,0)");
   lin.addColorStop(1,prof.cool.replace(",1)",`,${prof.gradeCool*mul*nightMul})`));
   ctx.fillStyle=lin; ctx.fillRect(0,0,960,600);
   const rad=ctx.createRadialGradient(480,292,250,480,300,690);
-  rad.addColorStop(0,prof.warm.replace(",1)",`,${0.05*mul})`));
+  rad.addColorStop(0,prof.warm.replace(",1)",`,${0.05*mul*warmMul})`));
   rad.addColorStop(0.62,"rgba(255,250,238,0)");
   rad.addColorStop(1,prof.cool.replace(",1)",`,${0.16*mul*nightMul})`));
   ctx.fillStyle=rad; ctx.fillRect(0,0,960,600);
@@ -506,9 +512,12 @@ function drawForeground(ctx,z,mode,cam,now=Date.now(),opts={}){
 /* 環境漂浮光塵（螢幕空間）：高 26／低 9／關 0，沿用粒子氛圍層。 */
 function drawAmbientMotes(ctx,z,mode,now=Date.now(),opts={}){
   const q=normalizeQuality(opts.quality); if(q==="off")return 0;
-  const key=sceneKey(z,mode), count=q==="low"?9:26;
+  const key=sceneKey(z,mode);
+  const night=opts.env?opts.env.darkness:0; // v3.2 夜晚螢火蟲更亮更多
+  const count=Math.round((q==="low"?9:26)*(night>0.55?1.5:1));
   ctx.save();
-  ctx.fillStyle=key==="dungeon"||key==="onsen"?"rgba(190,235,250,.9)"
+  ctx.fillStyle=night>0.55?"rgba(214,255,150,.95)"
+    :key==="dungeon"||key==="onsen"?"rgba(190,235,250,.9)"
     :key==="mine"?"rgba(255,190,130,.92)":"rgba(255,248,214,.92)";
   for(let i=0;i<count;i++){
     const px=(i*173+now/38*(1+i%3))%960;
@@ -537,17 +546,22 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
   bg.addColorStop(0,pal.sky[0]); bg.addColorStop(0.45,pal.sky[1]); bg.addColorStop(1,pal.sky[2]);
   c.fillStyle=bg; c.fillRect(0,0,960,600);
   const par=small?0:((cam.cx*0.06)%220);
-  if(fxQ!=="off")drawSoftEllipse(c,812,44,96,96,pal.sun,fxQ==="low"?0.20:0.30);
-  circ(c,812,44,54,pal.sun,0.32); circ(c,812,44,33,"#fffbe8",0.95);
+  const env=opts.env||null; // v3.2 晝夜天空：星空/月亮/太陽軌跡（weather.js）
+  if(env&&typeof AetheriaWeather!=="undefined")AetheriaWeather.drawSky(c,env,now,fxQ);
+  else if(fxQ!=="off")drawSoftEllipse(c,812,44,96,96,pal.sun,fxQ==="low"?0.20:0.30);
+  if(!env){ circ(c,812,44,54,pal.sun,0.32); circ(c,812,44,33,"#fffbe8",0.95); }
   if(key==="onsen"){ circ(c,812,44,28,"#fdf3d8",0.95); circ(c,800,36,24,pal.sky[0],0.92);
     const rnd=cellRand(777); for(let i=0;i<110;i++)
       circ(c,rnd()*960,rnd()*240,0.8+rnd()*1.6,"#fffbe8",0.4+rnd()*0.55); }
   if(key==="cloud"){ const rb=["#f49a9a","#f7c48d","#f7e38d","#a5dd82","#8fd0f0","#c4b0e8"];
     rb.forEach((col,i)=>{ c.save(); c.globalAlpha=0.42; c.strokeStyle=col; c.lineWidth=10;
       c.beginPath(); c.arc(480-par*0.4,330,320-i*11,Math.PI*1.1,Math.PI*1.9); c.stroke(); c.restore(); }); }
-  for(let i=0;i<6;i++){ const cx=((i*210-par)%1150+1150)%1150-90, cy=22+(i*37)%70, sc=0.75+(i%3)*0.22;
-    blob(c,cx,cy,40*sc,"#ffffff",0.9,i*3); blob(c,cx+34*sc,cy+8,30*sc,"#ffffff",0.88,i*5);
-    blob(c,cx-36*sc,cy+10,26*sc,"#f4fbff",0.85,i*7); }
+  const cloudCol=env&&(env.weather.id==="rain"||env.weather.id==="storm")?"#9aa7ba"
+    :env&&env.darkness>0.55?"#5a6690":env&&env.warm>0.5?"#ffd9c2":"#ffffff";
+  const cloudN=env&&env.weather.id==="clear"?4:env?8:6;
+  for(let i=0;i<cloudN;i++){ const cx=((i*210-par-now/900*(env?1+env.intensity:1))%1150+1150)%1150-90, cy=22+(i*37)%70, sc=0.75+(i%3)*0.22;
+    blob(c,cx,cy,40*sc,cloudCol,0.9,i*3); blob(c,cx+34*sc,cy+8,30*sc,cloudCol,0.88,i*5);
+    blob(c,cx-36*sc,cy+10,26*sc,cloudCol,0.85,i*7); }
   // 視野世界範圍（四角逆投影）→ 只畫範圍內的格
   const corners=[[0,0],[960,0],[0,600],[960,600]].map(([sx,sy])=>Iso.unproject(sx,sy,cam));
   const minX=Math.max(0,Math.min(...corners.map(q=>q.x))-160),
@@ -1505,6 +1519,11 @@ function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
       circ(ctx,Math.cos(a)*24,-44+Math.sin(a)*12,2.4,"#ffd166",0.95); } }
   if(now<m.stunUntil){ ctx.font="17px serif"; ctx.textAlign="center";
     ctx.fillText("💫",0,-70); }
+  if(opts.night&&kind!=="tower"){ // v3.2 夜晚怪物眼睛發光
+    ctx.save(); ctx.globalCompositeOperation="lighter";
+    const ey=kind==="beast"||kind==="turtle"||kind==="spider"||kind==="bird"?-36:-42;
+    for(const dx of [-5,5])drawSoftEllipse(ctx,dx,ey,7,7,"rgba(255,230,140,1)",0.55);
+    ctx.restore(); }
   ctx.restore();
 }
 /* ===== v2.5 寵物（原創水彩圓潤造型，6 種）===== */

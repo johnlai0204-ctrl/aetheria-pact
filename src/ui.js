@@ -1,4 +1,4 @@
-/* 蒼穹盟約 v3.1 — 分類小按鈕列＋抽屜面板（單機/多人共用）
+/* 蒼穹盟約 v3.2 天氣晝夜 HUD＋時鐘設定；v3.1 — 分類小按鈕列＋抽屜面板（單機/多人共用）
    v2.9.1：功能列表不再常駐擋畫面——右緣小圖示按鈕點開單一分類抽屜，
    可收合/自動淡化；面板懶渲染（只渲染開啟分類）、長列表分段、紅點節流。
    選單資訊架構（功能分組＋桌面側欄分頁＋快捷列＋紅點統一）、
@@ -10,7 +10,7 @@
   "use strict";
   var LS = "aetheria-ui-settings";
   var defaults = { shake:true, effects:"high", autoRange:560, autoPotion:40, tutorialSeen:false,
-    railCollapsed:false, railFade:true };
+    railCollapsed:false, railFade:true, clockMode:"game" };
   var settings = Object.assign({}, defaults);
   try { Object.assign(settings, JSON.parse(localStorage.getItem(LS) || "{}")); } catch(e){}
   try { // 沿用舊版震動設定
@@ -67,6 +67,8 @@
     '<div class="set-row"><span>📳 畫面震動</span><button type="button" id="set-shake" data-tip="暴擊時畫面震動">開</button></div>' +
     '<div class="set-row"><span>✨ 特效密度</span><select id="set-effects" aria-label="特效密度">' +
     '<option value="high">高</option><option value="low">低</option><option value="off">關</option></select></div>' +
+    '<div class="set-row"><span>🕐 晝夜時鐘</span><select id="set-clock" aria-label="晝夜時鐘">' +
+    '<option value="game">遊戲加速（2.5分=1小時）</option><option value="real">台灣真實時間</option></select></div>' +
     '<div class="set-row"><span>🤖 自動戰鬥</span><button type="button" id="set-auto" data-tip="自動鎖定附近怪物攻擊">切換</button></div>' +
     '<div class="set-row"><span>🎯 自動索敵範圍</span><input type="range" id="set-auto-range" min="300" max="900" step="20" aria-label="自動索敵範圍">' +
     '<b id="set-auto-range-v"></b></div>' +
@@ -133,7 +135,18 @@
     '<div class="tf-bar"><div class="tf-fill"></div><span class="tf-hp"></span></div>';
   var buffRow = document.createElement("div");
   buffRow.id = "buff-row"; buffRow.setAttribute("aria-label", "增益效果");
-  if (wrap){ wrap.appendChild(targetFrame); wrap.appendChild(buffRow); }
+  var weatherChip = document.createElement("div");
+  weatherChip.id = "weather-chip"; weatherChip.setAttribute("aria-label", "目前時段與天氣");
+  weatherChip.hidden = true;
+  if (wrap){ wrap.appendChild(targetFrame); wrap.appendChild(buffRow); wrap.appendChild(weatherChip); }
+  var lastWeatherSig = "";
+  function setWeather(text){
+    if (!text){ if (!weatherChip.hidden){ weatherChip.hidden = true; lastWeatherSig = ""; } return; }
+    if (text === lastWeatherSig) return; // 未變不碰 DOM
+    lastWeatherSig = text;
+    weatherChip.textContent = text;
+    weatherChip.hidden = false;
+  }
 
   var lastTargetSig = "";
   function setTarget(m){
@@ -533,6 +546,7 @@
     $("set-shake").textContent = settings.shake ? "開" : "關";
     $("set-shake").classList.toggle("on", settings.shake);
     $("set-effects").value = settings.effects;
+    if ($("set-clock")) $("set-clock").value = settings.clockMode || "game";
     $("set-auto-range").value = settings.autoRange;
     $("set-auto-range-v").textContent = settings.autoRange;
     $("set-auto-potion").value = settings.autoPotion;
@@ -558,6 +572,8 @@
     settings.shake = !settings.shake; save(); syncSettingsUI(); });
   $("set-effects").addEventListener("change", function(e){
     settings.effects = e.target.value; save(); applyBody(); });
+  $("set-clock").addEventListener("change", function(e){
+    settings.clockMode = e.target.value === "real" ? "real" : "game"; save(); });
   $("set-auto").addEventListener("click", function(){
     var b = $("btn-auto"); if (b) b.click(); setTimeout(syncSettingsUI, 50); });
   $("set-auto-range").addEventListener("input", function(e){
@@ -631,6 +647,7 @@
     pageSlice: pageSlice,
     setTarget: setTarget,
     setBuffs: setBuffs,
+    setWeather: setWeather,
     setSelf: function(x, y, small, zoneName, zoneIdx){
       setSelf(x, y, small, zoneName);
       if (selfPos) selfPos.zoneIdx = zoneIdx || 0;

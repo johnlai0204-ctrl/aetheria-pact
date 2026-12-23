@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v3.1（光影氛圍包，純前端渲染；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v3.2（天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -8,11 +8,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createStorage } from "./storage.mjs";
+import { createRequire } from "node:module";
+const Weather = createRequire(import.meta.url)("../src/weather.js"); // v3.2 與前端共用天氣邏輯
+export { Weather };
 
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "3.1";
+export const VERSION = "3.2";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -1044,19 +1047,21 @@ function lifeItem(kind, name, icon, price, tier, rar="white", extra={}){
   return { id:uid(), kind, name, icon, price, tier, rar, rarName, slot:"life", weight:1, ...extra };
 }
 // 釣魚產出：稀有/傳說機率隨釣魚等級提升（傳說上限 8%）
-function rollFish(zone, fishLv){
+function rollFish(zone, fishLv, now = Date.now()){
   const table = FISH[zone];
-  const legendRate = Math.min(0.08, 0.03 + fishLv*0.0025);
-  const rareRate = Math.min(0.40, 0.22 + fishLv*0.008);
+  const wb = Weather.bonusesAt(now, ZONES[zone].id); // v3.2 雨天釣魚稀有率提升
+  const legendRate = Math.min(0.14, (0.03 + fishLv*0.0025) * wb.fishLegendMul);
+  const rareRate = Math.min(0.52, (0.22 + fishLv*0.008) * wb.fishRareMul);
   const r = Math.random();
   const idx = r < legendRate ? 2 : r < legendRate + rareRate ? 1 : 0;
   const [name, icon, price] = table[idx];
   return lifeItem("fish", name, icon, price, zone, idx===2?"purple":idx===1?"blue":"white");
 }
-function rollGather(kind, zone, gatherLv){
+function rollGather(kind, zone, gatherLv, now = Date.now()){
   const g = GATHER_ITEMS[kind];
   const count = 1 + (Math.random() < 0.55 + gatherLv*0.01 ? 1 : 0)
-                  + (Math.random() < 0.15 + gatherLv*0.008 ? 1 : 0);
+                  + (Math.random() < 0.15 + gatherLv*0.008 ? 1 : 0)
+                  + (Math.random() < Weather.bonusesAt(now, ZONES[zone].id).gatherExtraChance ? 1 : 0); // v3.2 雪天採集加成
   return { count, item:() => lifeItem(kind, `${GATHER_ZONE_NAME[zone]}${g.name}`, g.icon,
     g.prices[zone], zone, zone>=3?"blue":zone>=1?"green":"white") };
 }
@@ -1726,8 +1731,10 @@ function killMonster(client, m){
   ch.gold += gold; ledger(ch.id,"gold",gold,"kill:"+m.name);
   // 組隊經驗：擊殺者 +10%/同場隊員，其他同場隊員分享 30%
   const mates = partyMembersOnline(client.username).filter(c => c !== client && scopeKey(c) === scopeKey(client));
-  gainExp(ch, Math.floor(m.exp*(1+mates.length*0.1)), client);
-  for (const mate of mates) gainExp(mate.char, Math.floor(m.exp*0.3), mate);
+  const nightMul = scope.startsWith("zone:")
+    ? Weather.bonusesAt(Date.now(), ZONES[+scope.slice(5)].id).expMul : 1; // v3.2 夜晚經驗 +10%
+  gainExp(ch, Math.floor(m.exp*(1+mates.length*0.1)*nightMul), client);
+  for (const mate of mates) gainExp(mate.char, Math.floor(m.exp*0.3*nightMul), mate);
   const g = guildOf(ch);
   if (g && !m.siege){ g.contrib++;
     if (g.contrib >= g.level*100){ g.contrib = 0; g.level++;
@@ -3383,7 +3390,7 @@ export function createServer(){
     }
 
     const STATIC = { "/":"online.html", "/online.html":"online.html", "/index.html":"index.html",
-      "/src/game.js":"src/game.js", "/src/style.css":"src/style.css", "/src/art.js":"src/art.js", "/src/audio.js":"src/audio.js", "/src/immersive.js":"src/immersive.js", "/src/ui.js":"src/ui.js",
+      "/src/game.js":"src/game.js", "/src/style.css":"src/style.css", "/src/art.js":"src/art.js", "/src/audio.js":"src/audio.js", "/src/immersive.js":"src/immersive.js", "/src/ui.js":"src/ui.js", "/src/weather.js":"src/weather.js",
       "/admin":"admin.html", "/manifest.webmanifest":"manifest.webmanifest", "/icon-192.png":"icon-192.png", "/icon-512.png":"icon-512.png" };
     if (req.method === "GET" && STATIC[url.pathname]){
       const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
