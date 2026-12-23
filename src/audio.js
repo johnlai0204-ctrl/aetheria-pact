@@ -1,5 +1,6 @@
 "use strict";
-/* 蒼穹盟約 — 共用音訊與打擊感（v2.2 新增雲端花園/星空溫泉鄉曲目）
+/* 蒼穹盟約 — 共用音訊與打擊感（v4.5 BGM 升級：32 步雙小節旋律、和弦三音墊底、
+   豎琴琶音層、生成式殘響+回聲、星淵裂隙專屬曲目；v2.2 雲端花園/星空溫泉鄉曲目）
    WebAudio 程序合成，零外部檔案。BGM：4 地圖 + 戰鬥曲，淡入淡出切換。
    音效：分職業普攻/技能、事件音，限流防疊音。Feel：頓幀/慢動作/預警圈/受擊方向。 */
 (function(){
@@ -27,6 +28,20 @@ function ensureCtx(){
     master=AC.createGain(); master.gain.value=0.9;
     master.connect(comp); comp.connect(AC.destination);
     bgmGain=AC.createGain(); bgmGain.gain.value=0; bgmGain.connect(master);
+    // v4.5 生成式殘響（指數衰減噪聲脈衝）＋回聲，讓合成音色有空間感
+    try{
+      const irLen=Math.floor(AC.sampleRate*1.8), ir=AC.createBuffer(2,irLen,AC.sampleRate);
+      for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch);
+        for(let i=0;i<irLen;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/irLen,2.6); }
+      const verb=AC.createConvolver(); verb.buffer=ir;
+      const verbGain=AC.createGain(); verbGain.gain.value=0.35;
+      bgmGain.connect(verb); verb.connect(verbGain); verbGain.connect(master);
+      const delay=AC.createDelay(1); delay.delayTime.value=0.28;
+      const fb=AC.createGain(); fb.gain.value=0.32;
+      const delayGain=AC.createGain(); delayGain.gain.value=0.16;
+      bgmGain.connect(delay); delay.connect(fb); fb.connect(delay);
+      delay.connect(delayGain); delayGain.connect(master);
+    }catch(e){}
     sfxGain=AC.createGain(); sfxGain.gain.value=settings.sfx?settings.sfxVol:0; sfxGain.connect(master);
     weatherGain=AC.createGain(); weatherGain.gain.value=0; weatherGain.connect(master);
     noiseBuf=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate);
@@ -55,7 +70,8 @@ function applyBgmGain(fade=1){
 // 每首：bpm、根音(midi)、和弦進行(半音偏移,每4步一和弦)、旋律(相對半音,null=休止)、波形、節奏密度
 const TRACKS={
   plain:{bpm:96, root:60, wave:"triangle", chords:[0,9,5,7], bass:[0,7],
-    mel:[12,null,16,null,19,null,16,null, 14,null,12,null,9,null,12,null], perc:0.25},   // C大調明亮
+    mel:[12,null,16,null,19,null,16,null, 14,null,12,null,9,null,12,null],
+    mel2:[16,null,19,null,24,null,19,null, 21,null,19,null,16,null,14,null], perc:0.25},   // C大調明亮
   swamp:{bpm:72, root:57, wave:"sine", chords:[0,3,10,5], bass:[0,3],
     mel:[12,null,null,15,null,null,12,null, 10,null,null,12,null,null,null,null], perc:0.12}, // A小調陰鬱
   ruin: {bpm:80, root:62, wave:"triangle", chords:[0,10,3,8], bass:[0,10],
@@ -63,11 +79,16 @@ const TRACKS={
   mine: {bpm:112,root:52, wave:"sawtooth", chords:[0,1,0,6], bass:[0,0,1,6],
     mel:[12,null,13,null,12,null,18,null, 12,null,13,null,6,null,12,null], perc:0.4},      // E小調+半音緊張
   battle:{bpm:132,root:55, wave:"sawtooth", chords:[0,0,8,10], bass:[0,0,8,10],
-    mel:[12,12,null,15,12,null,19,null, 17,15,null,12,14,null,15,null], perc:0.6},        // G小調激烈
+    mel:[12,12,null,15,12,null,19,null, 17,15,null,12,14,null,15,null],
+    mel2:[19,19,null,22,19,null,24,null, 22,19,null,17,15,null,12,null], perc:0.6},        // G小調激烈
   cloud: {bpm:84, root:65, wave:"sine", chords:[0,9,5,7], bass:[0,7],
-    mel:[12,null,16,19,null,16,null,14, 12,null,16,null,21,null,19,null], perc:0.08},      // F大調輕盈夢幻（雲端花園）
+    mel:[12,null,16,19,null,16,null,14, 12,null,16,null,21,null,19,null],
+    mel2:[19,null,21,24,null,21,null,19, 16,null,14,null,12,null,null,null], perc:0.08},      // F大調輕盈夢幻（雲端花園）
   onsen: {bpm:66, root:60, wave:"sine", chords:[0,5,9,7], bass:[0,7],
     mel:[12,null,null,9,null,null,7,null, 9,null,null,12,null,null,null,null], perc:0.04},  // C大調五聲慢板（星空溫泉鄉）
+  rift: {bpm:76, root:56, wave:"sine", chords:[0,8,3,10], bass:[0,8],
+    mel:[12,null,null,19,null,null,15,null, 17,null,null,12,null,null,null,null],
+    mel2:[20,null,null,19,null,15,null,null, 12,null,null,10,null,null,12,null], perc:0.06}, // G#小調空靈（星淵裂隙）
 };
 const mf=m=>440*Math.pow(2,(m-69)/12);
 function tone(dest,freq,t,dur,type,vol,slideTo){
@@ -89,13 +110,18 @@ function noise(dest,t,dur,vol,freq,type="bandpass"){
 function scheduleStep(tr,s,t){
   const stepDur=60/tr.bpm/2; // 八分音符
   const chord=tr.chords[Math.floor(s/4)%4];
-  if(s%4===0){ // 和弦墊音（根音+五度，柔和）
-    tone(bgmGain,mf(tr.root-12+chord),t,stepDur*4.2,"sine",0.16);
-    tone(bgmGain,mf(tr.root-5+chord),t,stepDur*4.2,"sine",0.07);
+  if(s%4===0){ // 和弦墊音（根音+三音+五度，弦樂感）
+    tone(bgmGain,mf(tr.root-12+chord),t,stepDur*4.4,"sine",0.15);
+    tone(bgmGain,mf(tr.root-8+chord),t,stepDur*4.4,"sine",0.06);
+    tone(bgmGain,mf(tr.root-5+chord),t,stepDur*4.4,"sine",0.07);
+  }
+  if(tr.perc<0.3&&s%2===1){ // 豎琴琶音層（平靜地圖）：和弦音輪替撥弦
+    const arp=[0,4,7,12][Math.floor(s/2)%4];
+    tone(bgmGain,mf(tr.root+chord+arp),t,stepDur*1.6,"triangle",0.028);
   }
   if(s%2===0) tone(bgmGain,mf(tr.root-24+tr.bass[Math.floor(s/2)%tr.bass.length]+chord),
     t,stepDur*1.8,"triangle",0.20); // 低音
-  const m=tr.mel[s%16];
+  const m=(s>=16&&tr.mel2)?tr.mel2[s%16]:tr.mel[s%16]; // v4.5 第二小節旋律變化
   if(m!=null) tone(bgmGain,mf(tr.root+chord+m-12),t,stepDur*1.9,tr.wave,tr.wave==="sawtooth"?0.045:0.09);
   if(tr.perc&&s%2===0) noise(bgmGain,t,0.05,tr.perc*0.05,s%4===0?180:6000,s%4===0?"lowpass":"highpass");
   if(tr.perc>0.4&&s%4===2) noise(bgmGain,t,0.09,0.05,1800); // 戰鬥曲軍鼓感
@@ -109,7 +135,7 @@ function startScheduler(){
     const stepDur=60/tr.bpm/2;
     while(nextNoteTime<AC.currentTime+0.25){
       if(settings.bgm)scheduleStep(tr,step,nextNoteTime);
-      nextNoteTime+=stepDur; step=(step+1)%64;
+      nextNoteTime+=stepDur; step=(step+1)%32;
     }
   },90);
 }
@@ -266,7 +292,7 @@ window.AetheriaAudio={
   trackFor(zoneIdx,scope,worldBossActive,dungeonKind){
     if(scope==="dungeon"&&dungeonKind==="onsen")return "onsen";
     if(scope==="siege"||scope==="dungeon"||worldBossActive)return "battle";
-    return ["plain","swamp","ruin","mine","cloud"][zoneIdx]||"plain";
+    return ["plain","swamp","ruin","mine","cloud","rift"][zoneIdx]||"plain";
   },
   setBgm(on){ settings.bgm=!!on; saveSettings(); if(on)ensureCtx(); applyBgmGain(0.6); },
   setSfx(on){ settings.sfx=!!on; saveSettings();
