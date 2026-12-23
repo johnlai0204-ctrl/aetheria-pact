@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v5.1 紀錄分類</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v5.2 裝備套裝</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v5.1 紀錄分類（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v5.2 裝備套裝（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -183,7 +183,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v5.1（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v5.2（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -334,7 +334,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="5.1";
+const CLIENT_VERSION="5.2";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -672,7 +672,8 @@ function renderPanels(){
       arena:meData.arena&&meData.arena.weeklyClaimable?1:0});
   }
   if(open==="char")$("me").innerHTML=`${esc(me.name)}（${CLSNAME[me.cls]}）Lv.${me.level}｜${ZONES[me.zone].name}<br>`+
-    `攻擊 ${meData.atk}｜防禦 ${meData.def}｜擊殺 ${me.kills}`+(meData.season&&meData.season.paragon?`｜⭐巔峰 ${meData.season.paragon}`:"")+`<br>`+
+    `攻擊 ${meData.atk}｜防禦 ${meData.def}｜擊殺 ${me.kills}`+(meData.season&&meData.season.paragon?`｜⭐巔峰 ${meData.season.paragon}`:"")+
+    (meData.gearSet&&meData.gearSet.label?`<br>${esc(meData.gearSet.label)}`:"")+`<br>`+
     `💰 ${me.gold} 金 💎 ${me.diamond} 鑽 🔖 ${me.seal} 印章 🧪 x${me.potions} 🌀 x${me.scrolls}`+
     (meData.life?`<br>${meData.life.skills.map(sk=>`${sk.icon}${sk.name} Lv.${sk.lv}`).join("｜")}`+
       (meData.life.foodBuff?`<br>${meData.life.foodBuff.icon}【${esc(meData.life.foodBuff.name)}】增益剩 ${Math.floor(meData.life.foodBuff.leftSec/60)}:${String(meData.life.foodBuff.leftSec%60).padStart(2,"0")}`:""):"");

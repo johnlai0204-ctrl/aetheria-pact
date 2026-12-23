@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v5.1（紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v5.2（裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "5.1";
+export const VERSION = "5.2";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -958,10 +958,23 @@ const guildBuff = ch => { const g = guildOf(ch); return g ? 1 + Math.min(0.15, g
 const collectionBuff = ch => 1 + Math.min(0.10, Object.keys(ch.cards||{}).length*0.005)
   + (ch.guardianEquipped ? (GUARDIANS.find(g=>g[0]===ch.guardianEquipped)?.[3]||0)
      * (1+((ch.guardians[ch.guardianEquipped]||1)-1)*0.3)/100 : 0);
-const setBonus = ch => { const rars = Object.values(ch.equipped).filter(Boolean).map(i=>i.rar);
-  return rars.length===3 && new Set(rars).size===1 ? 1.08 : 1; };
+// v5.2 裝備套裝：同稀有度 3 件 +8% 攻擊；星淵套 2 件 +5%、3 件 +12% 攻擊與 +10% 生命
+export function gearSetInfo(ch){
+  const items = Object.values(ch.equipped||{}).filter(Boolean);
+  const riftCount = items.filter(i=>String(i.name||"").startsWith("星淵")).length;
+  const rars = items.map(i=>i.rar);
+  const sameRar = rars.length===3 && new Set(rars).size===1;
+  return { riftCount, sameRar,
+    atkMul: riftCount>=3 ? 1.12 : riftCount===2 ? 1.05 : sameRar ? 1.08 : 1,
+    hpMul: riftCount>=3 ? 1.10 : 1,
+    label: riftCount>=3 ? "🌌 星淵套裝（3/3）：攻擊 +12%、生命 +10%"
+      : riftCount===2 ? "🌌 星淵套裝（2/3）：攻擊 +5%（湊滿 3 件再 +生命）"
+      : sameRar ? "✨ 同稀有度套裝（3/3）：攻擊 +8%"
+      : riftCount===1 ? "🌌 星淵套裝（1/3）：湊 2 件啟動攻擊 +5%" : "" };
+}
+const setBonus = ch => gearSetInfo(ch).atkMul;
 export const paragonMul = ch => 1 + Math.min(100, ch.paragon||0) * 0.002;
-const maxHp = ch => Math.floor((CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp")) * petMul(ch,"hp") * paragonMul(ch));
+const maxHp = ch => Math.floor((CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp")) * petMul(ch,"hp") * paragonMul(ch) * gearSetInfo(ch).hpMul);
 const maxMp = ch => CLASSES[ch.cls].mp + (ch.level-1)*9;
 const foodBuffOf = ch => (ch.foodBuff && Date.now() < ch.foodBuff.until) ? ch.foodBuff : null;
 const homeBuffOf = ch => (ch.homeBuff && Date.now() < ch.homeBuff.until) ? ch.homeBuff : null;
@@ -2480,7 +2493,7 @@ function mePayload(ch){
     siege: siege ? { phase:siege.phase, guildId:siege.guildId } : null,
     party: p ? { leader:p.leader, members:p.members.map(u=>state.characters[u]?.name||u) } : null,
     partyInvite: partyInvites.get(ch.username) || null,
-    inviteCount: ch.inviteCount||0,
+    inviteCount: ch.inviteCount||0, gearSet: gearSetInfo(ch),
     friends: (ch.friends||[]).map(un => { const f = state.characters[un];
       return f ? { name:f.name, level:f.level, online:!!clientOf(un) } : null; }).filter(Boolean),
     guilds: Object.values(state.guilds).map(g=>({ id:g.id, name:g.name, level:g.level, members:g.members.length })),

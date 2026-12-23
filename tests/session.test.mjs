@@ -25,7 +25,7 @@ async function api(p, body, token, admin){
 }
 
 test("v3.4 signed session: verify, tamper, expiry", async () => {
-  assert.equal(VERSION, "5.1");
+  assert.equal(VERSION, "5.2");
   await api("/api/register", { username:"sessalice", password:"secret1" });
   const { data } = await api("/api/login", { username:"sessalice", password:"secret1" });
   assert.match(data.token, /^v1\./, "login returns signed token");
@@ -43,7 +43,7 @@ test("v3.4 signed session: verify, tamper, expiry", async () => {
   await api("/api/character", { name:"sessalice", cls:"knight" }, data.token);
   const me = await api("/api/me", null, data.token);
   assert.equal(me.status, 200);
-  assert.equal(me.data.version, "5.1");
+  assert.equal(me.data.version, "5.2");
 });
 
 test("GM kick and ban revoke sessions (epoch)", async () => {
@@ -92,7 +92,7 @@ test("manifest relative paths + Pages workflow test gate, frontend only", () => 
   assert.match(index, /location\.replace\("online\.html"/);
   assert.match(index, /href="single\.html"/);
   const single = fs.readFileSync(new URL("../single.html", import.meta.url), "utf8");
-  assert.match(single, /單機測試版 v5\.1/);
+  assert.match(single, /單機測試版 v5\.2/);
   assert.match(wf, /npm run build/); // dist 含 single.html
   const render = fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8");
   assert.match(render, /SESSION_SECRET/);
@@ -104,10 +104,10 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
   assert.equal(anon.status, 401, "anonymous reports rejected");
   const login = await api("/api/login", { username:"sessalice", password:"secret1" });
   const r1 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"5.1", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"5.2", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r1.status, 200); assert.equal(r1.data.deduped, false);
   const r2 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"5.1", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"5.2", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r2.data.deduped, true, "same message within 60s deduped");
   const ov = await api("/api/admin/overview", null, null, true);
   assert.ok(ov.data.clientErrors24h >= 1);
@@ -121,7 +121,7 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
 test("v3.5 frontend: version banner, reconnect overlay, adaptive quality", () => {
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
-  assert.match(online, /const CLIENT_VERSION="5\.1"/);
+  assert.match(online, /const CLIENT_VERSION="5\.2"/);
   assert.match(online, /function checkVersion\(serverVersion\)/);
   assert.match(online, /id="version-banner"/);
   assert.match(online, /reportClientError\("draw"/);
@@ -470,4 +470,14 @@ test("v5.1 log categories: chat/combat/system tabs and colors", () => {
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
   assert.match(css, /log-chat/);
   assert.match(css, /log-combat/);
+});
+
+test("v5.2 gear sets: rift set tiers and same-rarity set", async () => {
+  const { gearSetInfo } = await import("../server/server.mjs");
+  const mk = (name, rar) => ({ name, rar });
+  assert.equal(gearSetInfo({ equipped:{ weapon:mk("星淵劍","purple") } }).atkMul, 1);
+  assert.equal(gearSetInfo({ equipped:{ weapon:mk("星淵劍","purple"), armor:mk("星淵甲","blue") } }).atkMul, 1.05);
+  const full = gearSetInfo({ equipped:{ weapon:mk("星淵劍","purple"), armor:mk("星淵甲","purple"), accessory:mk("星淵戒","red") } });
+  assert.equal(full.atkMul, 1.12); assert.equal(full.hpMul, 1.10);
+  assert.equal(gearSetInfo({ equipped:{ weapon:mk("劍","blue"), armor:mk("甲","blue"), accessory:mk("戒","blue") } }).atkMul, 1.08);
 });
