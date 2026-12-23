@@ -88,7 +88,7 @@ function drawMapLayer(z, mode){
   mapCache={key,cv}; return cv;
 }
 function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
-  const col=(ART_CLASSES[cls]||ART_CLASSES.knight).color, t=Date.now()/160;
+  const col=opts.color||(ART_CLASSES[cls]||ART_CLASSES.knight).color, t=Date.now()/160;
   shadow(ctx,x,y+4,22);
   ctx.save(); ctx.translate(x,y+bob); ctx.scale(face,1);
   // 披風（擺動）
@@ -114,11 +114,27 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const swing=atkAge<0.28?Math.sin(atkAge/0.28*Math.PI)*1.9:0;
   ctx.save(); ctx.translate(18,-20+Math.sin(t*2)*2);
   ctx.rotate(0.5+Math.sin(t*2)*0.08-swing);
+  // 武器光效：稀有度底光＋強化分段（+7 微光、+9 明亮光暈、+11 強光+粒子）
   const rarGlow={green:"rgba(74,222,128,.85)",blue:"rgba(96,165,250,.9)",
     purple:"rgba(192,132,252,.95)",red:"rgba(248,113,113,1)"}[opts.weaponRar];
-  if(rarGlow&&(cls==="knight"||cls==="monarch")){
-    ctx.strokeStyle=rarGlow; ctx.lineWidth=6; ctx.globalAlpha=0.55+0.3*Math.sin(Date.now()/200);
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-28); ctx.stroke(); ctx.globalAlpha=1; }
+  const plus=opts.weaponPlus||0;
+  const glowCol=rarGlow||"rgba(250,204,21,.95)";
+  if(rarGlow||plus>=7){
+    const tier=plus>=11?3:plus>=9?2:plus>=7?1:0;
+    ctx.strokeStyle=glowCol; ctx.lineCap="round";
+    ctx.lineWidth=tier===3?11:tier===2?8:tier===1?6.5:6;
+    ctx.globalAlpha=(tier===3?0.75:tier===2?0.62:tier===1?0.45:0.4)+0.25*Math.sin(Date.now()/200);
+    ctx.beginPath(); ctx.moveTo(0,2); ctx.lineTo(0,-28); ctx.stroke();
+    if(tier>=2){ ctx.lineWidth=3; ctx.globalAlpha=0.85;
+      ctx.beginPath(); ctx.moveTo(0,2); ctx.lineTo(0,-28); ctx.stroke(); }
+    ctx.globalAlpha=1;
+    if(tier===3){ // 強光粒子（時間函數定位，不配置物件，手機效能可控）
+      ctx.fillStyle=glowCol;
+      for(let i=0;i<7;i++){ const ph=(Date.now()/420+i/7)%1;
+        ctx.globalAlpha=1-ph;
+        ctx.beginPath();
+        ctx.arc(Math.sin(i*2.4+Date.now()/300)*7,-4-ph*30,1.6+ph*1.6,0,7); ctx.fill(); }
+      ctx.globalAlpha=1; } }
   if(cls==="ranger"){ ctx.strokeStyle="#8a5a2b"; ctx.lineWidth=3;
     ctx.beginPath(); ctx.arc(0,0,15,-1.25,1.25); ctx.stroke();
     ctx.strokeStyle="rgba(255,255,255,.8)"; ctx.lineWidth=1;

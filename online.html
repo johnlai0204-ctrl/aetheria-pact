@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v1.3</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v1.4</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v1.3（伺服器權威）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v1.4（伺服器權威）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -51,6 +51,7 @@
   <div class="card" data-group="char"><h2>👤 角色</h2><div id="me">尚未登入</div></div>
   <div class="card" data-group="char"><h2>🛡️ 裝備欄</h2><div id="equip">—</div>
     <button id="btn-enhance">🔨 強化武器</button></div>
+  <div class="card" data-group="char"><h2>🎨 外觀（稱號／色票）</h2><div id="appearance">—</div></div>
   <div class="card" data-group="char"><h2>🃏 收藏冊</h2><div id="collection">—</div>
     <button id="btn-draw">抽守護精靈（1000金）</button>
     <button id="btn-achieve">領取成就獎勵</button></div>
@@ -63,6 +64,7 @@
     <button id="btn-sellall">💰 賣出全部白/綠</button>
     <div><input id="listprice" type="number" placeholder="上架價格" size="8">
     <button id="btn-list">🏪 上架交易所</button></div></div>
+  <div class="card" data-group="bag"><h2>🔨 裝備製作</h2><div id="craft">—</div></div>
   <div class="card" data-group="bag"><h2>🏪 村莊商人</h2><div id="shop">—</div>
     <button data-shop="potion">買藥水 30金</button><button data-shop="scroll">買瞬移卷 20金</button>
     <button data-shop="heal">休息回復 50金</button><button data-shop="sealbox">印章換刻印箱（5印章）</button></div>
@@ -120,7 +122,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v1.3：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v1.4：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -184,7 +186,7 @@ async function act(path,body){
     if(d.text)log(d.text);
     if(/claim|signin/.test(path))AU.SFX.quest();
     else if(/sell|market\/buy|shop|donate|tax/.test(path))AU.SFX.coin();
-    else if(/equip|enhance|reroll|draw/.test(path))AU.SFX.equip();
+    else if(/equip|enhance|reroll|draw|craft|title|palette|dismantle/.test(path))AU.SFX.equip();
     if(d.me){meData=d.me;me=d.me.character;renderPanels();}
     else await refreshMe();
     return d;
@@ -268,7 +270,7 @@ function onEvent(m){
 }
 function renderBars(){
   const p=myPlayer(); if(!p)return;
-  $("nameplate").textContent=`${p.name}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`;
+  $("nameplate").textContent=`${p.title?"【"+p.title+"】":""}${p.name}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`;
   $("hpbar").style.width=(100*p.hp/p.maxHp)+"%"; $("hptext").textContent=`HP ${p.hp} / ${p.maxHp}`;
   $("mpbar").style.width=(100*p.mp/p.maxMp)+"%"; $("mptext").textContent=`MP ${p.mp} / ${p.maxMp}`;
   $("expbar").style.width=(100*p.exp/p.expNeed)+"%"; $("exptext").textContent=`EXP ${p.exp} / ${p.expNeed}`;
@@ -313,6 +315,31 @@ function renderPanels(){
   document.querySelectorAll("[data-inv]").forEach(b=>b.onclick=()=>{selectedInv=+b.dataset.inv;renderPanels();});
   const sel=me.inv[selectedInv];
   $("invsel").innerHTML=sel?`選取：<span class="r-${sel.rar}">【${sel.rarName}】${sel.icon||""}${esc(sel.name)}</span>（${SLOTNAME[sel.slot]}）約 ${sel.price} 金${affixText(sel)}`:"尚未選取物品";
+  const cr=meData.crafting, ap=meData.appearance;
+  if(cr&&ap){
+    const matName=id=>{const m=cr.materials.find(x=>x.id===id);return m?m.icon+m.name:id;};
+    $("craft").innerHTML=
+      `材料：${cr.materials.map(m=>`${m.icon}${m.name} <b>${m.count}</b>`).join("｜")}<br>`+
+      `<small>分解得材料：白=鐵片x2、綠=鐵片x4+精鋼x1、藍=精鋼x4+秘銀x1、紫=秘銀x4+龍鱗片x1、紅=秘銀x6+龍鱗片x4（另得少量金幣）</small><br>`+
+      cr.recipes.map(r=>`【${r.rarName}裝】成功率 ${Math.round(r.rate*100)}%｜${Object.entries(r.mats).map(([k,n])=>`${matName(k)}x${n}`).join("＋")}＋${r.gold}金<br>`+
+        ["weapon","armor","accessory"].map(slot=>
+          `<button data-craft="${r.rar}:${slot}">合成${r.rarName}${SLOTNAME[slot]}</button>`).join("")).join("<br>")+
+      `<br><small>失敗：金幣全耗、材料耗一半（無條件進位）。合成裝帶隨機詞綴，部位指定、種類隨機。已成功合成 ${me.crafts||0} 次</small>`;
+    document.querySelectorAll("[data-craft]").forEach(b=>b.onclick=()=>{
+      const [rar,slot]=b.dataset.craft.split(":"); act("/api/craft",{rar,slot}); });
+    $("appearance").innerHTML=
+      `稱號：${ap.titleName?"【"+esc(ap.titleName)+"】":"（未佩戴）"}<br>`+
+      ap.titles.map(t=>t.unlocked
+        ?`<button data-title="${t.id}">${ap.title===t.id?"✅":""}【${esc(t.name)}】</button>`
+        :`<button disabled title="${esc(t.desc)}">🔒${esc(t.name)}</button>`).join(" ")+
+      ` <button data-title="">卸下稱號</button><br>`+
+      `<small>${ap.titles.filter(t=>!t.unlocked).map(t=>`${esc(t.name)}：${esc(t.desc)}`).join("｜")||"稱號全解鎖！"}</small><br>`+
+      `色票（披風/盔甲主色）：`+
+      ap.palettes.map(pa=>`<button data-palette="${pa.id}">${ap.palette===pa.id?"✅":""}${pa.color?`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${pa.color}"></i>`:""}${esc(pa.name)}${pa.owned?"":`（${pa.cost}金）`}</button>`).join(" ")+
+      `<br><small>武器光效：強化 +7 微光、+9 明亮光暈、+11 強光＋粒子，其他玩家也看得到</small>`;
+    document.querySelectorAll("[data-title]").forEach(b=>b.onclick=()=>act("/api/title",{title:b.dataset.title}));
+    document.querySelectorAll("[data-palette]").forEach(b=>b.onclick=()=>act("/api/palette",{palette:b.dataset.palette}));
+  }
   $("shop").innerHTML=`藥水 ${me.potions} 瓶｜瞬移卷 ${me.scrolls} 張｜印章 ${me.seal}（5 印章換刻印箱，保底綠裝）`;
   const mq=MAINQUESTS[me.mainIdx];
   $("mainquest").innerHTML=mq?`【${mq[0]}】${mq[1]}（${Math.min(mainProgress(mq),mq[2])}/${mq[2]}）`:"主線已全部完成 🎉";
@@ -555,11 +582,15 @@ setInterval(refreshMe,6000);
         if(mine){ctx.strokeStyle="#ffd970";ctx.lineWidth=2;
           ctx.beginPath();ctx.arc(r.x,r.y-8,26,0,7);ctx.stroke();ctx.lineWidth=1;}
         Art.drawHero(ctx,r.x,r.y,p.cls,Math.sin(now/160+r.x)*2.5,
-          mine?heroFace:1,{weaponRar:p.weaponRar,atkAt:mine?heroAtkAt:0});
+          mine?heroFace:1,{weaponRar:p.weaponRar,weaponPlus:p.weaponPlus,color:p.paletteColor,atkAt:mine?heroAtkAt:0});
         ctx.font="bold 13px sans-serif";ctx.fillStyle=mine?"#ffd970":"#fff";
         ctx.strokeStyle="rgba(0,0,0,.7)";ctx.lineWidth=3;
         const label=`${p.name} Lv.${p.level}${p.weaponPlus?" +"+p.weaponPlus:""}`;
         ctx.strokeText(label,r.x,r.y-66);ctx.fillText(label,r.x,r.y-66);ctx.lineWidth=1;
+        if(p.title){ctx.font="bold 11px sans-serif";ctx.fillStyle="#facc15";
+          ctx.strokeStyle="rgba(0,0,0,.7)";ctx.lineWidth=3;
+          ctx.strokeText("【"+p.title+"】",r.x,r.y-80);
+          ctx.fillText("【"+p.title+"】",r.x,r.y-80);ctx.lineWidth=1;}
         ctx.fillStyle="#400";ctx.fillRect(r.x-26,r.y+8,52,6);
         ctx.fillStyle="#22c55e";ctx.fillRect(r.x-26,r.y+8,52*Math.max(0,p.hp/p.maxHp),6);
       }

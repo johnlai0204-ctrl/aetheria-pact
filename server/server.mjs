@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v1.3（留存批：組隊副本/每週任務/通行證） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v1.4（裝備製作/稱號/外觀色票/武器光效） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "1.3";
+export const VERSION = "1.4";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -78,6 +78,35 @@ const ACHIEVEMENTS = [
   {id:"siege1",name:"攻城先鋒",test:c=>c.siegeWins>=1,reward:{diamond:10,seal:5}},
   {id:"card6",name:"收藏家",test:c=>Object.keys(c.cards).length>=6,reward:{seal:8}},
   {id:"wb1",name:"屠龍者",test:c=>c.worldBossKills>=1,reward:{diamond:15}}];
+// 裝備製作：分解得材料，合成指定部位藍/紫裝（失敗：金幣全耗、材料耗一半無條件進位）
+export const MATERIALS = { iron:{name:"鐵片",icon:"🔩"}, steel:{name:"精鋼",icon:"⚙️"},
+  mithril:{name:"秘銀",icon:"✨"}, dragonscale:{name:"龍鱗片",icon:"🐉"} };
+export const DISMANTLE_YIELD = { white:{iron:2}, green:{iron:4,steel:1},
+  blue:{steel:4,mithril:1}, purple:{mithril:4,dragonscale:1}, red:{mithril:6,dragonscale:4} };
+export const CRAFT_RECIPES = {
+  blue:{rarName:"藍", rate:0.85, gold:800, mats:{steel:12,mithril:2}},
+  purple:{rarName:"紫", rate:0.65, gold:3000, mats:{mithril:10,dragonscale:3}} };
+// 稱號：條件達成即解鎖（衍生判定，不另存清單），佩戴存 ch.title
+export const TITLES = [
+  {id:"newbie",name:"初入蒼穹",desc:"建立角色",test:c=>true},
+  {id:"k100",name:"百人斬",desc:"累計擊殺 100",test:c=>c.kills>=100},
+  {id:"k500",name:"千錘百鍊",desc:"累計擊殺 500",test:c=>c.kills>=500},
+  {id:"lv20",name:"嶄露頭角",desc:"等級 20",test:c=>c.level>=20},
+  {id:"lv30",name:"盟約行者",desc:"等級 30",test:c=>c.level>=30},
+  {id:"card6",name:"圖鑑收藏家",desc:"收集 6 種怪物卡",test:c=>Object.keys(c.cards||{}).length>=6},
+  {id:"wb1",name:"屠龍者",desc:"擊敗世界 BOSS 1 次",test:c=>c.worldBossKills>=1},
+  {id:"siege1",name:"攻城先鋒",desc:"攻城勝利 1 次",test:c=>c.siegeWins>=1},
+  {id:"craft1",name:"鍛造師",desc:"合成裝備成功 1 次",test:c=>(c.crafts||0)>=1},
+  {id:"craft10",name:"宗師鍛造師",desc:"合成裝備成功 10 次",test:c=>(c.crafts||0)>=10},
+  {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:(c,st)=>!!(c.guildId&&st&&st.castle&&st.castle.ownerGuildId===c.guildId)}];
+// 外觀色票：披風/盔甲主色，金幣購買永久解鎖
+export const PALETTES = [
+  {id:"default",name:"職業原色",color:null,cost:0},
+  {id:"crimson",name:"緋紅",color:"#dc2626",cost:2000},
+  {id:"azure",name:"蒼藍",color:"#2563eb",cost:2000},
+  {id:"emerald",name:"翡翠",color:"#059669",cost:3000},
+  {id:"violet",name:"紫晶",color:"#7c3aed",cost:5000},
+  {id:"golden",name:"鎏金",color:"#d97706",cost:10000}];
 export const expNeed = lv => Math.floor(60 * Math.pow(lv, 1.9));
 const uid = () => crypto.randomUUID().slice(0, 8);
 const todayStr = () => new Date().toDateString();
@@ -139,15 +168,22 @@ function migrateChar(ch){
     signinDate:"", signinStreak:0, siegeWins:0, guildClaimDate:"", atkCd:0,
     weeklyKey:"", weeklyKills:0, weeklyDungeon:0, weeklyCommissions:0, weeklyEnhance:0,
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
-    passPremium:false, passPremiumClaimed:[] }; // passPremium 預留付費軌欄位（未開放付費）
+    passPremium:false, passPremiumClaimed:[],
+    mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
+    palettes:["default"], crafts:0 }; // passPremium 預留付費軌欄位（未開放付費）
   for (const [k,v] of Object.entries(defs)) if (ch[k] === undefined) ch[k] = v;
   ch.zone = Math.max(0, Math.min(3, ch.zone|0));
   ch.inv = (Array.isArray(ch.inv) ? ch.inv : []).map(i => migrateItem(i, ch.level)).filter(Boolean);
   ch.equipped = ch.equipped && typeof ch.equipped === "object" ? ch.equipped : {};
   for (const slot of ["weapon","armor","accessory"])
     ch.equipped[slot] = ch.equipped[slot] ? migrateItem(ch.equipped[slot], ch.level) : null;
-  for (const k of ["weeklyClaimed","passClaimed","passPremiumClaimed","dailyClaimed","achievements"])
+  for (const k of ["weeklyClaimed","passClaimed","passPremiumClaimed","dailyClaimed","achievements","palettes"])
     if (!Array.isArray(ch[k])) ch[k] = [];
+  if (!ch.palettes.includes("default")) ch.palettes.push("default");
+  ch.mats = ch.mats && typeof ch.mats === "object" ? ch.mats : {};
+  for (const k of Object.keys(MATERIALS)) ch.mats[k] = Math.max(0, ch.mats[k]|0);
+  if (!PALETTES.some(p=>p.id===ch.palette) || !ch.palettes.includes(ch.palette)) ch.palette = "default";
+  if (typeof ch.title !== "string") ch.title = "";
   ch.skillCd = Array.isArray(ch.skillCd) && ch.skillCd.length === 4 ? ch.skillCd : [0,0,0,0];
   ch.buffUntil ??= 0; ch.buffKind ??= "";
   delete ch.s1Cd; delete ch.s2Cd;
@@ -180,11 +216,12 @@ function rollAffix(rar){
   const base = rar[4];
   return { type, val: type==="crit" ? Math.max(1,Math.round(base/3)) : type==="hp" ? base*8 : base };
 }
-function makeItem(level, forceRar){
+function makeItem(level, forceRar, forceSlot){
   let rar = forceRar || RARITIES[0];
   if (!forceRar){ let r = Math.random();
     for (const x of RARITIES){ if (r < x[2]){ rar = x; break; } r -= x[2]; } }
-  const g = GEAR[Math.floor(Math.random()*GEAR.length)];
+  const pool = forceSlot ? GEAR.filter(x=>x[1]===forceSlot) : GEAR;
+  const g = pool[Math.floor(Math.random()*pool.length)];
   return { id:uid(), name:g[0], slot:g[1], icon:g[2], rar:rar[0], rarName:rar[1],
     affix:rollAffix(rar), price:Math.floor((20+level*8)*rar[3]), weight:rar[0]==="white"?2:3 };
 }
@@ -206,12 +243,18 @@ const atkOf = ch => Math.floor((CLASSES[ch.cls].atk + ch.level*2.6 + gearBonus(c
   + Math.floor(gearBonus(ch,"accessory")/2)) * guildBuff(ch) * collectionBuff(ch) * setBonus(ch)) + affixSum(ch,"atk");
 const defOf = ch => Math.floor((CLASSES[ch.cls].def + Math.floor(ch.level*0.8) + gearBonus(ch,"armor")
   + affixSum(ch,"def")) * (ch.buffKind==="def" && Date.now()<ch.buffUntil ? 1.5 : 1));
+export const titleUnlocked = (ch,id) => { const t=TITLES.find(x=>x.id===id);
+  return !!t && t.test(ch, state); };
+export const titleNameOf = ch => titleUnlocked(ch,ch.title)
+  ? TITLES.find(x=>x.id===ch.title).name : "";
+export const paletteColorOf = ch => PALETTES.find(p=>p.id===ch.palette)?.color || null;
 const pubChar = ch => ({ id:ch.id, name:ch.name, cls:ch.cls, level:ch.level, hp:Math.floor(ch.hp),
   maxHp:maxHp(ch), mp:Math.floor(ch.mp), maxMp:maxMp(ch), exp:ch.exp, expNeed:expNeed(ch.level),
   gold:ch.gold, diamond:ch.diamond, seal:ch.seal, potions:ch.potions, scrolls:ch.scrolls,
   x:Math.round(ch.x), y:Math.round(ch.y), zone:ch.zone, weaponPlus:ch.weaponPlus,
   weaponRar:ch.equipped.weapon?.rar || null, guildId:ch.guildId,
-  guildName:guildOf(ch)?.name || null, atk:atkOf(ch), def:defOf(ch) });
+  guildName:guildOf(ch)?.name || null, atk:atkOf(ch), def:defOf(ch),
+  title:titleNameOf(ch), palette:ch.palette, paletteColor:paletteColorOf(ch) });
 function ensureDaily(ch){
   const t = todayStr();
   if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyClaimed = []; }
@@ -713,6 +756,14 @@ function mePayload(ch){
       const d = pid ? [...dungeons.values()].find(x=>x.partyId===pid) : null;
       return d ? { floor:d.floor, leader:state.characters[d.leader]?.name||d.leader,
         present:dungeonPresent(d).map(c=>c.char.name), isMember:d.members.has(ch.username) } : null; })(),
+    crafting:{ materials:Object.entries(MATERIALS).map(([id,m])=>({id,...m,count:ch.mats[id]||0})),
+      dismantleYield:DISMANTLE_YIELD,
+      recipes:Object.entries(CRAFT_RECIPES).map(([rar,r])=>({rar,...r})) },
+    appearance:{ title:ch.title, titleName:titleNameOf(ch),
+      titles:TITLES.map(t=>({id:t.id,name:t.name,desc:t.desc,unlocked:titleUnlocked(ch,t.id)})),
+      palette:ch.palette,
+      palettes:PALETTES.map(p=>({id:p.id,name:p.name,color:p.color,cost:p.cost,
+        owned:ch.palettes.includes(p.id)})) },
     enhanceRate: ch.weaponPlus<6 ? 1 : Math.max(0.35, 0.9-(ch.weaponPlus-6)*0.15),
     enhanceCost: 100 + ch.weaponPlus*80, version:VERSION };
 }
@@ -835,9 +886,53 @@ export function createServer(){
       const idx = ch.inv.findIndex(i=>i.id===body.itemId);
       if (idx < 0) return json(res, 400, { error:"物品不存在" });
       const [item] = ch.inv.splice(idx,1);
-      const mats = item.rar==="white"?1:item.rar==="green"?3:item.rar==="blue"?8:20;
-      ch.gold += mats*15; ledger(ch.id,"gold",mats*15,"dismantle"); save();
-      return ok({ text:`♻️ 分解【${item.rarName}】${item.name}，得 ${mats} 材料（+${mats*15} 金）` });
+      const y = DISMANTLE_YIELD[item.rar] || DISMANTLE_YIELD.white;
+      let total = 0; const parts = [];
+      for (const [k,n] of Object.entries(y)){ ch.mats[k] += n; total += n;
+        parts.push(`${MATERIALS[k].icon}${MATERIALS[k].name}x${n}`); }
+      const gold = total*5; ch.gold += gold; ledger(ch.id,"gold",gold,"dismantle"); save();
+      return ok({ gained:y, text:`♻️ 分解【${item.rarName}】${item.name}，得 ${parts.join("、")}（+${gold} 金）` });
+    }
+    if (url.pathname === "/api/craft" && req.method === "POST"){
+      if (need()) return;
+      const recipe = CRAFT_RECIPES[body.rar];
+      if (!recipe || !["weapon","armor","accessory"].includes(body.slot))
+        return json(res, 400, { error:"請選擇合成部位與藍/紫裝" });
+      const lack = Object.entries(recipe.mats).filter(([k,n]) => (ch.mats[k]||0) < n);
+      if (lack.length) return json(res, 400, { error:"材料不足："+lack.map(([k,n])=>
+        `${MATERIALS[k].name} ${ch.mats[k]||0}/${n}`).join("、") });
+      if (ch.gold < recipe.gold) return json(res, 400, { error:`金幣不足，合成需 ${recipe.gold} 金` });
+      ch.gold -= recipe.gold; ledger(ch.id,"gold",-recipe.gold,"craft:"+body.rar);
+      const success = Math.random() < recipe.rate;
+      for (const [k,n] of Object.entries(recipe.mats))
+        ch.mats[k] -= success ? n : Math.ceil(n/2); // 失敗：材料耗一半（進位），金幣全耗
+      if (!success){ save();
+        return ok({ success:false, rate:recipe.rate,
+          text:`💥 合成【${recipe.rarName}】失敗（成功率 ${Math.round(recipe.rate*100)}%），金幣全耗、材料耗一半` }); }
+      const item = makeItem(ch.level, RARITIES.find(r=>r[0]===body.rar), body.slot);
+      ch.inv.push(item); ch.crafts = (ch.crafts||0)+1; save();
+      return ok({ success:true, rate:recipe.rate, item,
+        text:`🔨 合成成功！【${item.rarName}】${item.icon}${item.name} 已放入背包` });
+    }
+    if (url.pathname === "/api/title" && req.method === "POST"){
+      if (need()) return;
+      const id = typeof body.title === "string" ? body.title : "";
+      if (id && !titleUnlocked(ch,id)) return json(res, 400, { error:"尚未解鎖這個稱號" });
+      ch.title = id; save();
+      return ok({ text: id ? `🏷️ 稱號佩戴：【${titleNameOf(ch)}】` : "🏷️ 已卸下稱號" });
+    }
+    if (url.pathname === "/api/palette" && req.method === "POST"){
+      if (need()) return;
+      const pal = PALETTES.find(p=>p.id===body.palette);
+      if (!pal) return json(res, 400, { error:"未知色票" });
+      let bought = false;
+      if (!ch.palettes.includes(pal.id)){
+        if (ch.gold < pal.cost) return json(res, 400, { error:`金幣不足，解鎖【${pal.name}】需 ${pal.cost} 金` });
+        ch.gold -= pal.cost; ledger(ch.id,"gold",-pal.cost,"palette:"+pal.id);
+        ch.palettes.push(pal.id); bought = true;
+      }
+      ch.palette = pal.id; save();
+      return ok({ bought, text:`🎨 外觀色票：【${pal.name}】${bought?`（-${pal.cost} 金解鎖）`:""}` });
     }
     // ----- 商人 -----
     if (url.pathname === "/api/shop" && req.method === "POST"){

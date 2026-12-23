@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v1.3（橫向沉浸模式）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v1.4（裝備製作＋外觀）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -59,6 +59,33 @@ const ACHIEVEMENTS=[
  {id:"siege1",name:"攻城先鋒",desc:"攻城勝利 1 次",test:()=>S.siegeWins>=1,reward:{diamond:10,seal:5}},
  {id:"card6",name:"收藏家",desc:"收集 6 種怪物卡",test:()=>Object.keys(S.cards).length>=6,reward:{seal:8}},
  {id:"wb1",name:"屠龍者",desc:"擊敗世界 BOSS 1 次",test:()=>S.worldBossKills>=1,reward:{diamond:15}}]; // siege: {phase:'tower'|'crown'|'hold', holdUntil, endsAt, waveAt}
+const MATERIALS={iron:{name:"鐵片",icon:"🔩"},steel:{name:"精鋼",icon:"⚙️"},
+  mithril:{name:"秘銀",icon:"✨"},dragonscale:{name:"龍鱗片",icon:"🐉"}};
+const DISMANTLE_YIELD={white:{iron:2},green:{iron:4,steel:1},blue:{steel:4,mithril:1},
+  purple:{mithril:4,dragonscale:1},red:{mithril:6,dragonscale:4}};
+const CRAFT_RECIPES={blue:{rarName:"藍",rate:0.85,gold:800,mats:{steel:12,mithril:2}},
+  purple:{rarName:"紫",rate:0.65,gold:3000,mats:{mithril:10,dragonscale:3}}};
+const TITLES=[
+ {id:"newbie",name:"初入蒼穹",desc:"建立角色",test:()=>true},
+ {id:"k100",name:"百人斬",desc:"累計擊殺 100",test:()=>S.kills>=100},
+ {id:"k500",name:"千錘百鍊",desc:"累計擊殺 500",test:()=>S.kills>=500},
+ {id:"lv20",name:"嶄露頭角",desc:"等級 20",test:()=>S.level>=20},
+ {id:"lv30",name:"盟約行者",desc:"等級 30",test:()=>S.level>=30},
+ {id:"card6",name:"圖鑑收藏家",desc:"收集 6 種怪物卡",test:()=>Object.keys(S.cards||{}).length>=6},
+ {id:"wb1",name:"屠龍者",desc:"擊敗世界 BOSS 1 次",test:()=>S.worldBossKills>=1},
+ {id:"siege1",name:"攻城先鋒",desc:"攻城勝利 1 次",test:()=>S.siegeWins>=1},
+ {id:"craft1",name:"鍛造師",desc:"合成裝備成功 1 次",test:()=>(S.crafts||0)>=1},
+ {id:"craft10",name:"宗師鍛造師",desc:"合成裝備成功 10 次",test:()=>(S.crafts||0)>=10},
+ {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:()=>!!(S.guild&&S.castleOwner===S.guild.name)}];
+const PALETTES=[
+ {id:"default",name:"職業原色",color:null,cost:0},
+ {id:"crimson",name:"緋紅",color:"#dc2626",cost:2000},
+ {id:"azure",name:"蒼藍",color:"#2563eb",cost:2000},
+ {id:"emerald",name:"翡翠",color:"#059669",cost:3000},
+ {id:"violet",name:"紫晶",color:"#7c3aed",cost:5000},
+ {id:"golden",name:"鎏金",color:"#d97706",cost:10000}];
+const titleNameOf=()=>{const t=TITLES.find(x=>x.id===S.title);return t&&t.test()?t.name:"";};
+const paletteColorOf=()=>PALETTES.find(p=>p.id===S.palette)?.color||null;
 const COMPANIONS = {
   healer:{name:"補師・小祈", icon:"🧙‍♀️", role:"healer", atkMul:0.5, hpMul:0.8, range:170},
   archer:{name:"弓手・阿嵐", icon:"🏹", role:"dps", atkMul:0.9, hpMul:0.9, range:190},
@@ -80,12 +107,20 @@ function fresh(cls="knight"){
     signinDate:"", signinStreak:0,
     weeklyKey:"", weeklyKills:0, weeklyDungeon:0, weeklyCommissions:0, weeklyEnhance:0,
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
-    passPremium:false, passPremiumClaimed:[]};
+    passPremium:false, passPremiumClaimed:[],
+    mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
+    palettes:["default"], crafts:0};
 }
 function save(){ localStorage.setItem("aetheria-save", JSON.stringify(S)); }
 function load(){
   try{ const s = JSON.parse(localStorage.getItem("aetheria-save"));
-    if(s && CLASSES[s.cls]) return Object.assign(fresh(s.cls), s); }catch(e){}
+    if(s && CLASSES[s.cls]){ const out=Object.assign(fresh(s.cls), s);
+      out.mats=Object.assign({iron:0,steel:0,mithril:0,dragonscale:0}, s.mats||{});
+      if(!Array.isArray(out.palettes)||!out.palettes.length) out.palettes=["default"];
+      if(!out.palettes.includes("default")) out.palettes.push("default");
+      if(!PALETTES.some(p=>p.id===out.palette)||!out.palettes.includes(out.palette)) out.palette="default";
+      if(typeof out.title!=="string") out.title="";
+      return out; } }catch(e){}
   return fresh();
 }
 const expNeed = lv => Math.floor(60 * Math.pow(lv, 1.9)); // 平衡模擬後調整，見 tools/balance-sim.mjs
@@ -128,11 +163,12 @@ function spawn(){
       exp:m[4]*8, icon:"👑", x:480, y:110, cd:0, boss:true, stunUntil:0, flashUntil:0});
     log("⚠️ 稀有 BOSS 出現了！"); beep(110,.6,"sawtooth",.07,55); }
 }
-function makeItem(forceRar){
+function makeItem(forceRar, forceSlot){
   let rar = forceRar || RARITIES[0];
   if(!forceRar){ let r=Math.random();
     for(const x of RARITIES){ if(r<x[2]){ rar=x; break; } r-=x[2]; } }
-  const g = GEAR[Math.floor(Math.random()*GEAR.length)];
+  const pool=forceSlot?GEAR.filter(x=>x[1]===forceSlot):GEAR;
+  const g = pool[Math.floor(Math.random()*pool.length)];
   return {name:g[0], slot:g[1], icon:g[2], rar:rar[0], rarName:rar[1], affix:rollAffix(rar),
     price:Math.floor((20+S.level*8)*rar[3]), weight:rar[0]==="white"?2:3};
 }
@@ -529,8 +565,8 @@ function drawMapLayer(z){
   c.fillStyle=vn; c.fillRect(0,0,960,600);
   mapCache={key,cv}; return cv;
 }
-function drawHero(x,y,cls,bob,face=1){
-  const c=CLASSES[cls], col=c.color, t=Date.now()/160;
+function drawHero(x,y,cls,bob,face=1,opts={}){
+  const c=CLASSES[cls], col=opts.color||c.color, t=Date.now()/160;
   shadow(x,y+4,22);
   ctx.save(); ctx.translate(x,y+bob); ctx.scale(face,1);
   // 披風（擺動）
@@ -557,10 +593,22 @@ function drawHero(x,y,cls,bob,face=1){
   ctx.save(); ctx.translate(18,-20+Math.sin(t*2)*2);
   ctx.rotate(0.5+Math.sin(t*2)*0.08-swing);
   const rarGlow={green:"rgba(74,222,128,.85)",blue:"rgba(96,165,250,.9)",
-    purple:"rgba(192,132,252,.95)",red:"rgba(248,113,113,1)"}[S.equipped?.weapon?.rar];
-  if(rarGlow&&(cls==="knight"||cls==="monarch")){
-    ctx.strokeStyle=rarGlow; ctx.lineWidth=6; ctx.globalAlpha=0.55+0.3*Math.sin(Date.now()/200);
-    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-28); ctx.stroke(); ctx.globalAlpha=1; }
+    purple:"rgba(192,132,252,.95)",red:"rgba(248,113,113,1)"}[opts.weaponRar];
+  const plus=opts.weaponPlus||0, glowCol=rarGlow||"rgba(250,204,21,.95)";
+  if(rarGlow||plus>=7){ // +7 微光、+9 明亮光暈、+11 強光+粒子
+    const tier=plus>=11?3:plus>=9?2:plus>=7?1:0;
+    ctx.strokeStyle=glowCol; ctx.lineCap="round";
+    ctx.lineWidth=tier===3?11:tier===2?8:tier===1?6.5:6;
+    ctx.globalAlpha=(tier===3?0.75:tier===2?0.62:tier===1?0.45:0.4)+0.25*Math.sin(Date.now()/200);
+    ctx.beginPath(); ctx.moveTo(0,2); ctx.lineTo(0,-28); ctx.stroke();
+    if(tier>=2){ ctx.lineWidth=3; ctx.globalAlpha=0.85;
+      ctx.beginPath(); ctx.moveTo(0,2); ctx.lineTo(0,-28); ctx.stroke(); }
+    ctx.globalAlpha=1;
+    if(tier===3){ ctx.fillStyle=glowCol;
+      for(let i=0;i<7;i++){ const ph=(Date.now()/420+i/7)%1;
+        ctx.globalAlpha=1-ph; ctx.beginPath();
+        ctx.arc(Math.sin(i*2.4+Date.now()/300)*7,-4-ph*30,1.6+ph*1.6,0,7); ctx.fill(); }
+      ctx.globalAlpha=1; } }
   if(cls==="ranger"){ ctx.strokeStyle="#8a5a2b"; ctx.lineWidth=3;
     ctx.beginPath(); ctx.arc(0,0,15,-1.25,1.25); ctx.stroke();
     ctx.strokeStyle="rgba(255,255,255,.8)"; ctx.lineWidth=1;
@@ -780,11 +828,15 @@ function draw(){
   const c=CLASSES[S.cls];
   ctx.strokeStyle="#ffd970"; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(S.x,S.y-8,26,0,7); ctx.stroke(); ctx.lineWidth=1;
   if(Math.abs(S.tx-S.x)>4) heroFace=S.tx>S.x?1:-1;
-  drawHero(S.x,S.y,S.cls,Math.sin(now/160)*2.5,heroFace);
+  drawHero(S.x,S.y,S.cls,Math.sin(now/160)*2.5,heroFace,{color:paletteColorOf(),weaponRar:S.equipped.weapon?.rar,weaponPlus:S.weaponPlus});
   ctx.fillStyle=c.color; ctx.font="bold 13px sans-serif";
   ctx.strokeStyle="rgba(0,0,0,.7)"; ctx.lineWidth=3;
   ctx.strokeText(`${c.name} Lv.${S.level}${S.equipped.weapon?" +"+S.weaponPlus:""}`,S.x,S.y-66);
   ctx.fillText(`${c.name} Lv.${S.level}${S.equipped.weapon?" +"+S.weaponPlus:""}`,S.x,S.y-66); ctx.lineWidth=1;
+  const tn=titleNameOf();
+  if(tn){ ctx.font="bold 11px sans-serif"; ctx.fillStyle="#facc15";
+    ctx.strokeStyle="rgba(0,0,0,.7)"; ctx.lineWidth=3;
+    ctx.strokeText("【"+tn+"】",S.x,S.y-80); ctx.fillText("【"+tn+"】",S.x,S.y-80); ctx.lineWidth=1; }
   // 雲影緩慢漂移（光影層）
   ctx.fillStyle="rgba(8,12,20,.16)";
   for(let i=0;i<3;i++){ const cx=((now/90)+i*380)%1250-150, cy=90+i*170;
@@ -836,10 +888,25 @@ function renderSkillbar(){
     `<button data-skill="${i}">${["✨","💥","🛡️","🌟"][i]} ${sk[0]}<small>按鍵 ${i+1} · MP ${sk[3]}${sk[5]?" · "+sk[5]:""}</small><i class="cd">${S.skillCd[i]>0?Math.ceil(S.skillCd[i]):""}</i></button>`).join("");
   document.querySelectorAll("[data-skill]").forEach(b=>b.onclick=()=>cast(+b.dataset.skill));
 }
+function craftItem(rar,slot){
+  const r=CRAFT_RECIPES[rar]; if(!r) return;
+  const lack=Object.entries(r.mats).filter(([k,n])=>(S.mats[k]||0)<n);
+  if(lack.length) return log("材料不足："+lack.map(([k,n])=>`${MATERIALS[k].name} ${S.mats[k]||0}/${n}`).join("、"));
+  if(S.gold<r.gold) return log(`金幣不足，合成需 ${r.gold} 金`);
+  S.gold-=r.gold;
+  const success=Math.random()<r.rate;
+  for(const [k,n] of Object.entries(r.mats)) S.mats[k]-=success?n:Math.ceil(n/2);
+  if(!success){ log(`💥 合成【${r.rarName}】失敗（成功率 ${Math.round(r.rate*100)}%），金幣全耗、材料耗一半`);
+    save(); renderPanels(); return; }
+  const item=makeItem(RARITIES.find(x=>x[0]===rar),slot);
+  S.inv.push(item); S.crafts=(S.crafts||0)+1; SFX.equip();
+  log(`🔨 合成成功！【${item.rarName}】${item.icon}${item.name} 已放入背包`);
+  save(); renderPanels();
+}
 function renderPanels(){
   const c=CLASSES[S.cls], weight=S.inv.reduce((a,i)=>a+(i.weight||2),0), cap=60+S.level*4;
   $("hud").textContent=`Lv.${S.level}　💰 ${S.gold} 金　💎 ${S.diamond} 鑽　🔖 ${S.seal} 印章　🧪 x${S.potions}　🌀 x${S.scrolls}`;
-  $("nameplate").textContent=`${c.name} Lv.${S.level}　💰${S.gold} 💎${S.diamond} 🔖${S.seal} 🧪x${S.potions}`;
+  $("nameplate").textContent=`${titleNameOf()?"【"+titleNameOf()+"】":""}${c.name} Lv.${S.level}　💰${S.gold} 💎${S.diamond} 🔖${S.seal} 🧪x${S.potions}`;
   $("hpbar").style.width=(100*S.hp/maxHp())+"%"; $("hptext").textContent=`HP ${Math.floor(S.hp)} / ${maxHp()}`;
   $("mpbar").style.width=(100*S.mp/maxMp())+"%"; $("mptext").textContent=`MP ${Math.floor(S.mp)} / ${maxMp()}`;
   $("expbar").style.width=(100*S.exp/expNeed(S.level))+"%"; $("exptext").textContent=`EXP ${S.exp} / ${expNeed(S.level)}`;
@@ -862,6 +929,36 @@ function renderPanels(){
   document.querySelectorAll("[data-inv]").forEach(b=>b.onclick=()=>{ selectedInv=+b.dataset.inv; renderPanels(); });
   const sel=S.inv[selectedInv];
   $("invsel").innerHTML = sel ? `選取：<span class="r-${sel.rar}">【${sel.rarName}】${sel.icon||""}${sel.name}</span>（${SLOTNAME[sel.slot||"weapon"]}）約 ${sel.price} 金${affixText(sel)}` : "尚未選取物品";
+  { const matName=id=>MATERIALS[id].icon+MATERIALS[id].name;
+    $("craft").innerHTML=
+      `材料：${Object.entries(MATERIALS).map(([id,m])=>`${m.icon}${m.name} <b>${S.mats[id]||0}</b>`).join("｜")}<br>`+
+      `<small>分解得材料：白=鐵片x2、綠=鐵片x4+精鋼x1、藍=精鋼x4+秘銀x1、紫=秘銀x4+龍鱗片x1、紅=秘銀x6+龍鱗片x4（另得少量金幣）</small><br>`+
+      Object.entries(CRAFT_RECIPES).map(([rar,r])=>`【${r.rarName}裝】成功率 ${Math.round(r.rate*100)}%｜${Object.entries(r.mats).map(([k,n])=>`${matName(k)}x${n}`).join("＋")}＋${r.gold}金<br>`+
+        ["weapon","armor","accessory"].map(slot=>
+          `<button data-craft="${rar}:${slot}">合成${r.rarName}${SLOTNAME[slot]}</button>`).join("")).join("<br>")+
+      `<br><small>失敗：金幣全耗、材料耗一半（無條件進位）。合成裝帶隨機詞綴。已成功合成 ${S.crafts||0} 次</small>`;
+    document.querySelectorAll("[data-craft]").forEach(b=>b.onclick=()=>{
+      const [rar,slot]=b.dataset.craft.split(":"); craftItem(rar,slot); });
+    $("appearance").innerHTML=
+      `稱號：${titleNameOf()?"【"+titleNameOf()+"】":"（未佩戴）"}<br>`+
+      TITLES.map(t=>t.test()
+        ?`<button data-title="${t.id}">${S.title===t.id?"✅":""}【${t.name}】</button>`
+        :`<button disabled title="${t.desc}">🔒${t.name}</button>`).join(" ")+
+      ` <button data-title="">卸下稱號</button><br>`+
+      `<small>${TITLES.filter(t=>!t.test()).map(t=>`${t.name}：${t.desc}`).join("｜")||"稱號全解鎖！"}</small><br>`+
+      `色票（披風/盔甲主色）：`+
+      PALETTES.map(pa=>`<button data-palette="${pa.id}">${S.palette===pa.id?"✅":""}${pa.color?`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${pa.color}"></i>`:""}${pa.name}${S.palettes.includes(pa.id)?"":`（${pa.cost}金）`}</button>`).join(" ")+
+      `<br><small>武器光效：強化 +7 微光、+9 明亮光暈、+11 強光＋粒子</small>`;
+    document.querySelectorAll("[data-title]").forEach(b=>b.onclick=()=>{
+      S.title=b.dataset.title; SFX.equip();
+      log(S.title?`🏷️ 稱號佩戴：【${titleNameOf()}】`:"🏷️ 已卸下稱號"); save(); renderPanels(); });
+    document.querySelectorAll("[data-palette]").forEach(b=>b.onclick=()=>{
+      const pa=PALETTES.find(x=>x.id===b.dataset.palette);
+      if(!S.palettes.includes(pa.id)){
+        if(S.gold<pa.cost) return log(`金幣不足，解鎖【${pa.name}】需 ${pa.cost} 金`);
+        S.gold-=pa.cost; S.palettes.push(pa.id); log(`🎨 解鎖色票【${pa.name}】，-${pa.cost} 金`); }
+      S.palette=pa.id; SFX.equip(); save(); renderPanels(); });
+  }
   $("shop").innerHTML=`藥水 ${S.potions} 瓶｜瞬移卷 ${S.scrolls} 張｜印章 ${S.seal}（5 印章換刻印裝備箱，保底綠裝）`;
   const entries=Object.entries(S.codex);
   $("codex").innerHTML=entries.length?entries.map(([n,k])=>`${n}：${k} 隻${k>=3?" ✅ 血條顯示":"（3 隻解鎖血條）"}`).join("<br>")
@@ -1012,9 +1109,12 @@ $("btn-sellone").onclick=()=>{
   log(`💰 賣出【${it.rarName}】${it.name}，+${it.price} 金`); save(); renderPanels(); };
 $("btn-disone").onclick=()=>{
   const it=S.inv[selectedInv]; if(!it){ log("先點選背包物品"); return; }
-  const mats=it.rar==="white"?1:it.rar==="green"?3:it.rar==="blue"?8:20;
-  S.inv.splice(selectedInv,1); S.gold+=mats*15; selectedInv=-1;
-  log(`♻️ 分解【${it.rarName}】${it.name}，得 ${mats} 材料（折算 +${mats*15} 金）`); save(); renderPanels(); };
+  const y=DISMANTLE_YIELD[it.rar]||DISMANTLE_YIELD.white;
+  let total=0; const parts=[];
+  for(const [k,n] of Object.entries(y)){ S.mats[k]=(S.mats[k]||0)+n; total+=n;
+    parts.push(`${MATERIALS[k].icon}${MATERIALS[k].name}x${n}`); }
+  S.inv.splice(selectedInv,1); S.gold+=total*5; selectedInv=-1;
+  log(`♻️ 分解【${it.rarName}】${it.name}，得 ${parts.join("、")}（+${total*5} 金）`); save(); renderPanels(); };
 $("btn-enhance").onclick=()=>{
   if(!S.equipped.weapon){ log("🔨 先穿上武器再強化（白裝不建議，綠武再小幅強化）"); return; }
   const cost=100+S.weaponPlus*80;
@@ -1168,8 +1268,8 @@ $("btn-pass-claim").onclick=()=>{
   SFX.levelup(); save(); renderPanels(); };
 // ===== v0.7 手機分頁導覽＋浮動快捷鍵 =====
 (function setupMobile(){
-  const groups=[["char",["角色","裝備欄","收藏冊","怪物圖鑑"]],
-    ["bag",["背包","村莊商人","交易所"]],
+  const groups=[["char",["角色","裝備欄","外觀","收藏冊","怪物圖鑑"]],
+    ["bag",["背包","裝備製作","村莊商人","交易所"]],
     ["quest",["主線","委託","每日","每週","通行證","副本","世界 BOSS"]],
     ["social",["組隊","血盟","攻城"]],
     ["more",["紀錄"]]];
@@ -1188,5 +1288,5 @@ $("btn-pass-claim").onclick=()=>{
   fwd("fab-auto","btn-auto"); fwd("fab-potion","btn-potion"); fwd("fab-teleport","btn-teleport");
 })();
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v1.3。組隊、加血盟，然後挑戰攻城！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v1.4。組隊、加血盟，然後挑戰攻城！");
 requestAnimationFrame(loop);
