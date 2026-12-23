@@ -836,3 +836,10 @@ body.immersive #weather-chip{top:calc(34px + env(safe-area-inset-top));font-size
 @keyframes toast-in{from{opacity:0;transform:translate(-50%,-12px)}}
 #btn-potion.low{outline:2px solid #f87171;color:#fca5a5}
 #skillbar .cd{border-radius:inherit}
+
+/* v4.8 稀有掉落全屏微光 */
+#rare-glow{position:fixed;inset:0;z-index:150;pointer-events:none;
+  animation:rareGlow .9s ease-out forwards}
+#rare-glow.purple{background:radial-gradient(ellipse at center,transparent 55%,rgba(192,132,252,.45))}
+#rare-glow.red{background:radial-gradient(ellipse at center,transparent 50%,rgba(248,113,113,.55))}
+@keyframes rareGlow{from{opacity:0}25%{opacity:1}to{opacity:0}}

@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v4.7 GM 數據面板</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v4.8 戰鬥打擊感</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.7 GM 數據面板（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.8 戰鬥打擊感（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -22,6 +22,7 @@
   </div>
   <button id="quest-tracker" hidden title="點擊開啟任務面板"></button>
   <div id="announce-toast" hidden></div>
+  <div id="rare-glow" hidden></div>
   <div id="tutorial-card" hidden>
     <div id="tutorial-title">🎓 新手任務</div>
     <div id="tutorial-hint"></div>
@@ -169,7 +170,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v4.7（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v4.8（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -310,7 +311,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="4.7";
+const CLIENT_VERSION="4.8";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -435,7 +436,10 @@ function connectWs(){
 }
 function onEvent(m){
   if(m.kind==="damage"&&m.x!=null){
-    floater(m.x,m.y-34,(m.crit?"💥":"")+m.dmg,m.crit?"#facc15":"#fff",m.crit?24:16,{crit:m.crit});
+    const dmgTier=m.dmg>=5000?3:m.dmg>=1000?2:m.dmg>=300?1:0; // v4.8 傷害分級
+    floater(m.x,m.y-34,(m.crit?"💥":"")+m.dmg,
+      m.crit?"#facc15":dmgTier>=2?"#fb923c":dmgTier===1?"#fde68a":"#fff",
+      (m.crit?26:16)+dmgTier*4,{crit:m.crit});
     if(m.attacker){const a=playerAnim.get(m.attacker)||{};a.atkAt=Date.now();playerAnim.set(m.attacker,a);}
     if(me&&m.attacker===me.name)registerComboHit();
     slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#fde68a"});
@@ -449,12 +453,22 @@ function onEvent(m){
       Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
     if(near)Feel.hurtFrom(Math.atan2(near.y-m.y,near.x-m.x));}
   if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);AU.SFX.monsterDeath();slowMoIfEnabled(220);
+    { // v4.8 擊殺連段（kill 事件只送擊殺者）
+      const now=Date.now();
+      window.__killStreak=(now-(window.__killAt||0)<=8000)?(window.__killStreak||0)+1:1;
+      window.__killAt=now;
+      if([5,10,20,30,50].includes(window.__killStreak))
+        floater(m.x,m.y-84,`🔥 ${window.__killStreak} 連殺！`,"#fb923c",26);
+    }
     deathFx.push({x:m.x,y:m.y,t:Date.now(),name:"monster"}); 
     if(deathFx.length>24)deathFx.splice(0,deathFx.length-24);
     if(m.lootRar==="purple"||m.lootRar==="red"){burst(m.x,m.y,m.lootRar==="red"?"#f87171":"#c084fc",36);
       lootFx.push({x:m.x,y:m.y,rar:m.lootRar,t:Date.now()});
       if(lootFx.length>12)lootFx.splice(0,lootFx.length-12);
-      AU.SFX.loot(m.lootRar);floater(m.x,m.y-60,"🌟 稀有掉落！","#facc15",22);}
+      AU.SFX.loot(m.lootRar);floater(m.x,m.y-60,"🌟 稀有掉落！","#facc15",22);
+      const glow=$("rare-glow"); // v4.8 稀有掉落全屏微光
+      if(glow){ glow.className=m.lootRar; glow.hidden=false;
+        clearTimeout(glow._t); glow._t=setTimeout(()=>glow.hidden=true,900); }}
     else if(m.lootRar)AU.SFX.loot(m.lootRar);
     refreshMe();}
   if(m.kind==="levelup"){SFX.levelup();const p=myPlayer();
