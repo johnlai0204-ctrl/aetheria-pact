@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v2.5.1（家園＋寵物；生活系統釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v2.6（大世界＋鏡頭捲動；家園＋寵物；生活系統釣魚/採集/烹飪；GM 後台、吉卜力風水彩、雲端花園/星空溫泉鄉） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -12,7 +12,7 @@ import { createStorage } from "./storage.mjs";
 const PORT = +(process.env.PORT || 8080);
 const DATA_FILE = process.env.DATA_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "data.json");
 const CORS = process.env.CORS_ORIGIN || "*";
-export const VERSION = "2.5.1";
+export const VERSION = "2.6";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -31,6 +31,35 @@ export const ZONES = [
   {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f",mons:[["熔岩怪",33,1800,54,1050,"🌋"],["火蜥蜴",38,2400,64,1500,"🦖"],["礦坑魔像",44,3600,78,2200,"🤖"]]},
   {id:"cloud",name:"雲端花園",lv:"Lv45-60",rec:45,bg:"#f7e8f4",mons:[["雲朵綿羊",46,2200,92,2100,"🐑"],["花精靈",50,2900,104,2700,"🧚"],["彩虹鳥",54,3900,118,3500,"🦜"],["風車守衛",58,4900,132,4500,"🎡"]]},
 ];
+// ---------- 大世界（v2.6）：野外 2140x1340（約舊 960x600 的 5 倍面積）----------
+// 分區：南村莊安全區 / 中西部練功區 / 東部菁英區 / 北部 BOSS 區；副本/攻城維持 960x600。
+export const WORLD = { W:2140, H:1340, SW:960, SH:600,
+  SAFE:{x:1070,y:1120,r:200}, BOSS:{x:1070,y:240}, ACTIVATE_R:640 };
+export const isSafeZone = (x,y) => Math.hypot(x-WORLD.SAFE.x,y-WORLD.SAFE.y) <= WORLD.SAFE.r;
+export function regionAt(x,y){
+  if (isSafeZone(x,y)) return { id:"safe", name:"村莊安全區", icon:"🏠" };
+  if (y<=430 && x>=650 && x<=1490) return { id:"boss", name:"BOSS 區", icon:"👑" };
+  if (x>=1450) return { id:"elite", name:"菁英區", icon:"⚔️" };
+  return { id:"training", name:"練功區", icon:"🌿" };
+}
+// 怪物出生分佈（為第二批生態 AI 預留 home 領地中心）：練功區弱怪、菁英/BOSS 區強怪
+export const SPAWN_AREAS = {
+  training:{ n:14, x:[140,1380], y:[480,1240] },
+  elite:{ n:7, x:[1500,2020], y:[180,1240] },
+  boss:{ n:3, x:[760,1380], y:[120,400] },
+};
+export function spawnPoint(region){
+  const a = SPAWN_AREAS[region] || SPAWN_AREAS.training;
+  for (let i=0;i<20;i++){
+    const x = a.x[0]+Math.random()*(a.x[1]-a.x[0]);
+    const y = a.y[0]+Math.random()*(a.y[1]-a.y[0]);
+    if (!isSafeZone(x,y)) return { x, y };
+  }
+  return { x:600, y:700 };
+}
+// 區域啟用：附近無玩家（640 內）的野怪不運算 AI，保伺服器效能
+export const monsterActive = (m, positions) =>
+  positions.some(q => Math.hypot(q.x-m.x,q.y-m.y) <= WORLD.ACTIVATE_R);
 export const RARITIES = [["white","白",.55,1,2],["green","綠",.30,2.2,5],["blue","藍",.11,5,11],["purple","紫",.033,14,22],["red","紅",.007,40,42]];
 const GEAR = [["長劍","weapon","🗡️"],["雙手劍","weapon","⚔️"],["匕首","weapon","🔪"],["長弓","weapon","🏹"],["法杖","weapon","🪄"],
   ["盾牌","armor","🛡️"],["鎧甲","armor","🥋"],["頭盔","armor","⛑️"],["長靴","armor","🥾"],["戒指","accessory","💍"]];
@@ -146,15 +175,15 @@ export const GATHER_ITEMS = {
   wood:{name:"原木",icon:"🪵",prices:[5,12,24,45,78]},
 };
 const GATHER_ZONE_NAME = ["平原","沼澤","古鎮","熔火","雲端"];
-// 採集/釣魚點（每地圖 2 釣點＋花草/礦石/木材各 1，世界座標 960x600）
+// 採集/釣魚點（每地圖 2 釣點＋花草/礦石/木材各 1，大世界座標，散佈各區）
 export const LIFE_NODES = ZONES.map((z,zi)=>{
-  const o = zi*37 % 60;
+  const o = zi*53 % 120;
   return [
-    {id:`z${zi}-fish1`,kind:"fish",x:150+o,y:150},
-    {id:`z${zi}-fish2`,kind:"fish",x:820-o,y:190},
-    {id:`z${zi}-herb`,kind:"herb",x:250,y:420-o},
-    {id:`z${zi}-ore`,kind:"ore",x:700-o,y:430},
-    {id:`z${zi}-wood`,kind:"wood",x:120+o,y:320},
+    {id:`z${zi}-fish1`,kind:"fish",x:360+o,y:560},
+    {id:`z${zi}-fish2`,kind:"fish",x:1780-o,y:600},
+    {id:`z${zi}-herb`,kind:"herb",x:560,y:950-o},
+    {id:`z${zi}-ore`,kind:"ore",x:1660-o,y:940},
+    {id:`z${zi}-wood`,kind:"wood",x:300+o,y:1010},
   ];
 });
 export const NODE_ICON = { fish:"🎣", herb:"🌿", ore:"⛏️", wood:"🪵" };
@@ -328,10 +357,11 @@ function migrateItem(it, level=1){
 }
 function migrateChar(ch){
   if (!ch) return ch;
+  const legacyWorld = ch.worldVer !== 2; // 須在 defs 補預設前判定（v2.6 大世界 migration）
   const c = CLASSES[ch.cls] || CLASSES.knight;
   ch.cls = CLASSES[ch.cls] ? ch.cls : "knight";
   const defs = { level:1, exp:0, hp:c.hp, mp:c.mp, gold:500, diamond:0, seal:0, potions:10, scrolls:3,
-    x:480, y:480, zone:0, weaponPlus:0, inv:[], equipped:{weapon:null,armor:null,accessory:null},
+    x:WORLD.SAFE.x, y:WORLD.SAFE.y, zone:0, weaponPlus:0, inv:[], equipped:{weapon:null,armor:null,accessory:null},
     codex:{}, kills:0, guildId:null, questKills:0, questNeed:10, questTier:1, commissionsDone:0, mainIdx:0,
     cards:{}, guardians:{}, guardianEquipped:null, achievements:[], dungeonDate:"", dungeonCount:0,
     worldBossKills:0, dailyDate:"", dailyKills:0, dailyCommissions:0, dailyClaimed:[],
@@ -345,7 +375,7 @@ function migrateChar(ch){
     life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
     home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
     seeds:{}, homeBuff:null, pets:[], petActive:null, petEggs:0,
-    homeLikesGiven:{date:"",names:[]}, homeMsgsGiven:{date:"",count:0} }; // passPremium 預留付費軌欄位（未開放付費）
+    homeLikesGiven:{date:"",names:[]}, homeMsgsGiven:{date:"",count:0}, worldVer:2 }; // passPremium 預留付費軌欄位（未開放付費）
   for (const [k,v] of Object.entries(defs)) if (ch[k] === undefined) ch[k] = v;
   ch.zone = Math.max(0, Math.min(ZONES.length-1, ch.zone|0));
   ch.inv = (Array.isArray(ch.inv) ? ch.inv : []).map(i => migrateItem(i, ch.level)).filter(Boolean);
@@ -411,6 +441,11 @@ function migrateChar(ch){
   if (!Array.isArray(ch.homeLikesGiven.names)) ch.homeLikesGiven.names = [];
   if (!ch.homeMsgsGiven || typeof ch.homeMsgsGiven !== "object")
     ch.homeMsgsGiven = { date:"", count:0 };
+  // 大世界 migration（v2.6）：舊座標（960x600）角色移到該圖村莊安全區，進度不遺失；
+  // 已是新版座標者只做邊界夾制。worldVer 缺失＝舊存檔。
+  if (legacyWorld){ ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y; ch.worldVer = 2; }
+  else { ch.x = Math.max(24,Math.min(WORLD.W-24,+ch.x||WORLD.SAFE.x));
+         ch.y = Math.max(24,Math.min(WORLD.H-24,+ch.y||WORLD.SAFE.y)); }
   ch.skillCd = Array.isArray(ch.skillCd) && ch.skillCd.length === 4 ? ch.skillCd : [0,0,0,0];
   ch.buffUntil ??= 0; ch.buffKind ??= "";
   delete ch.s1Cd; delete ch.s2Cd;
@@ -433,7 +468,7 @@ function hashPw(pw, salt = crypto.randomBytes(16).toString("hex")){
 function makeCharacter(username, name, cls){
   const c = CLASSES[cls];
   const ch = migrateChar({ id:uid(), username, name, cls, level:1, exp:0, hp:c.hp, mp:c.mp,
-    gold:500, diamond:0, seal:0, potions:10, scrolls:3, x:480, y:480, zone:0, weaponPlus:0,
+    gold:500, diamond:0, seal:0, potions:10, scrolls:3, x:WORLD.SAFE.x, y:WORLD.SAFE.y, zone:0, weaponPlus:0,
     inv:[], codex:{}, kills:0, guildId:null });
   state.characters[username] = ch; save(); return ch;
 }
@@ -587,20 +622,27 @@ const parties = new Map();                       // partyId -> {leader, members:
 const partyOf = new Map();                       // username -> partyId
 const partyInvites = new Map();                  // target username -> {from, fromName, partyId}
 
-function newMonster(t, zone, boss=false){
+function newMonster(t, zone, boss=false, region="training"){
+  const pos = boss ? { ...WORLD.BOSS } : spawnPoint(region);
   return { id:"m"+(++monSeq), name:boss?"★"+t[0]+"王":t[0], level:t[1]+(boss?3:0),
     hp:boss?t[2]*6:t[2], max:boss?t[2]*6:t[2], atk:boss?Math.floor(t[3]*1.6):t[3],
-    exp:boss?t[4]*8:t[4], icon:boss?"👑":t[5], zone, boss,
-    x:boss?480:60+Math.random()*840, y:boss?110:60+Math.random()*400,
+    exp:boss?t[4]*8:t[4], icon:boss?"👑":t[5], zone, boss, region:boss?"boss":region,
+    x:pos.x, y:pos.y, homeX:pos.x, homeY:pos.y,
     cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() };
 }
 function spawnZone(zi){
   const z = ZONES[zi], list = fieldMonsters[zi];
-  while (list.filter(m=>!m.boss).length < 9)
-    list.push(newMonster(z.mons[Math.floor(Math.random()*z.mons.length)], zi));
+  // 分區補怪：練功區 14（弱/中怪）、菁英區 7（最強怪）、BOSS 區守衛 3（最強怪）
+  for (const [region,area] of Object.entries(SPAWN_AREAS)){
+    while (list.filter(m=>!m.boss && !m.worldBoss && m.region===region).length < area.n){
+      const pool = region==="training" ? z.mons.slice(0,Math.max(1,z.mons.length-1))
+                                       : [z.mons[z.mons.length-1]];
+      list.push(newMonster(pool[Math.floor(Math.random()*pool.length)], zi, false, region));
+    }
+  }
   if (!list.some(m=>m.boss && !m.worldBoss) && Math.random() < 0.25){
     list.push(newMonster(z.mons[z.mons.length-1], zi, true));
-    broadcast({ type:"event", kind:"boss", text:`⚠️ ${z.name} 稀有 BOSS 出現了！` });
+    broadcast({ type:"event", kind:"boss", text:`⚠️ ${z.name} BOSS 區稀有 BOSS 出現了！` });
   }
 }
 for (let i=0;i<ZONES.length;i++) spawnZone(i);
@@ -676,7 +718,7 @@ function exitDungeon(client, reason){
   const d = dungeonOf(client);
   if (client.scope === "dungeon") client.scope = null;
   client.dungeonId = null;
-  client.char.x = 480; client.char.y = 520;
+  client.char.x = WORLD.SAFE.x; client.char.y = WORLD.SAFE.y;
   if (d && dungeonPresent(d).length === 0) dungeons.delete(d.id);
   if (reason) eventTo(client,"dungeon",((d&&DUNGEONS[d.kind]?.icon)||"🛕")+" "+reason);
   save();
@@ -708,7 +750,7 @@ function endSiege(win, reason){
   } else {
     for (const c of parts) eventTo(c,"siege",`🏰 攻城結束：${reason}`);
   }
-  for (const c of parts){ c.scope = null; c.char.x = 480; c.char.y = 520; }
+  for (const c of parts){ c.scope = null; c.char.x = WORLD.SAFE.x; c.char.y = WORLD.SAFE.y; }
   siege = null; save();
 }
 function spawnWorldBoss(){
@@ -717,7 +759,7 @@ function spawnWorldBoss(){
   const hp = 3500+lv*320;
   worldBoss = { id:"m"+(++monSeq), name:"蒼穹古龍", level:lv+8, hp, max:hp,
     atk:22+lv*2.4, exp:1500+lv*120, icon:"🐲", zone:0, boss:true, worldBoss:true,
-    x:480, y:140, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() };
+    x:WORLD.BOSS.x, y:WORLD.BOSS.y, cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() };
   fieldMonsters[0].push(worldBoss);
   broadcast({ type:"event", kind:"boss", text:"📢【全服公告】世界 BOSS「蒼穹古龍」降臨試煉平原！討伐成功有拍賣分紅！" });
   return worldBoss;
@@ -888,8 +930,9 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
     if (n > 0){
       const weight = ch.inv.reduce((a,i)=>a+(i.weight||2),0), cap = 60+ch.level*4;
       const speed = c.speed * (weight>cap?0.45:1) * (ch.buffKind==="speed"&&now<ch.buffUntil?1.4:1);
-      ch.x = Math.max(24, Math.min(936, ch.x + dx/n * speed * dt));
-      ch.y = Math.max(24, Math.min(576, ch.y + dy/n * speed * dt));
+      const small = scopeOf(client)==="dungeon" || scopeOf(client)==="siege";
+      ch.x = Math.max(24, Math.min((small?WORLD.SW:WORLD.W)-24, ch.x + dx/n * speed * dt));
+      ch.y = Math.max(24, Math.min((small?WORLD.SH:WORLD.H)-24, ch.y + dy/n * speed * dt));
     }
     const fb = foodBuffOf(ch);
     ch.hp = Math.min(maxHp(ch), ch.hp + dt*1.2 + (fb && fb.kind === "regen" ? maxHp(ch)*fb.pct/100*dt : 0));
@@ -930,18 +973,24 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
     if (!groups.has(key)) groups.set(key, { monsters:monstersOf(client), clients:[] });
     groups.get(key).clients.push(client);
   }
-  for (const { monsters, clients:here } of groups.values()){
+  for (const [gkey, { monsters, clients:here }] of groups.entries()){
     if (!here.length) continue;
+    const field = gkey.startsWith("zone:");
+    const positions = here.map(c=>c.char);
     for (const m of [...monsters]){
       m.cd -= dt;
       if (m.tower || now < m.stunUntil) continue;
+      if (field && !monsterActive(m, positions)) continue; // 區域啟用：附近無人不運算
       let nearest = null, nd = 1e9;
       for (const client of here){
         const d = Math.hypot(client.char.x-m.x, client.char.y-m.y);
         if (d < nd){ nd = d; nearest = client; }
       }
       if (!nearest) continue;
-      if (nd < 230 && nd > 38){ m.x += (nearest.char.x-m.x)/nd*55*dt; m.y += (nearest.char.y-m.y)/nd*55*dt; }
+      if (field && isSafeZone(nearest.char.x, nearest.char.y)) continue; // 安全區內不追不打
+      if (nd < 230 && nd > 38){ const nx=m.x+(nearest.char.x-m.x)/nd*55*dt,
+          ny=m.y+(nearest.char.y-m.y)/nd*55*dt;
+        if (!field || !isSafeZone(nx,ny)){ m.x=nx; m.y=ny; } } // 怪物不進安全區
       else if (nd <= 44 && m.cd <= 0){
         m.cd = 1.1; m.atkAt = now;
         const ch = nearest.char;
@@ -952,10 +1001,10 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
         if (ch.hp <= 0){
           if (scopeOf(nearest) === "dungeon"){ ch.hp = maxHp(ch); exitDungeon(nearest, "你在副本中倒下，已傳送回村莊"); }
           else if (scopeOf(nearest) === "siege"){ ch.hp = maxHp(ch); nearest.scope = null;
-            ch.x = 480; ch.y = 520; eventTo(nearest,"death","💀 你在攻城中倒下，已退出攻城"); }
+            ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y; eventTo(nearest,"death","💀 你在攻城中倒下，已退出攻城"); }
           else {
             if (ch.level >= 30) ch.exp = Math.max(0, ch.exp - Math.floor(expNeed(ch.level)*0.01));
-            ch.hp = maxHp(ch); ch.x = 480; ch.y = 520;
+            ch.hp = maxHp(ch); ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y;
             eventTo(nearest,"death","💀 你倒下了，已在村莊復活");
           }
           save();
@@ -972,7 +1021,7 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
         : s==="siege" ? "城邦攻城戰" : ZONES[client.char.zone].name,
       players: here.map(c => pubChar(c.char)),
       monsters: monstersOf(client).map(m => ({ id:m.id, name:m.name, level:m.level, icon:m.icon,
-        boss:!!m.boss, worldBoss:!!m.worldBoss, tower:!!m.tower,
+        boss:!!m.boss, worldBoss:!!m.worldBoss, tower:!!m.tower, region:m.region||null,
         x:Math.round(m.x), y:Math.round(m.y), hp:Math.max(0,Math.floor(m.hp)), max:m.max,
         flashUntil:m.flashUntil||0, stunUntil:m.stunUntil||0, atkAt:m.atkAt||0 })),
       siege: siege ? { phase:siege.phase, crown:siege.crown,
@@ -985,6 +1034,8 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
         members:dungeonOf(client) ? dungeonPresent(dungeonOf(client)).map(c=>c.char.name) : [] } : null,
       worldBoss: { active:!!worldBoss, nextAt:state.worldBossNextAt },
       lifeNodes: s.startsWith("zone:") ? lifeNodesPayload(client.char.zone) : [],
+      region: s.startsWith("zone:") ? regionAt(client.char.x, client.char.y) : null,
+      world: { w:WORLD.W, h:WORLD.H },
       party: (()=>{ const pid=partyOf.get(client.username); const p=pid&&parties.get(pid);
         return p ? { leader:p.leader, members:p.members.map(u=>state.characters[u]?.name||u) } : null; })(),
     });
@@ -1525,7 +1576,7 @@ export function createServer(){
           return json(res, 400, { error:`世界 BOSS 冷卻中，約 ${Math.ceil((state.worldBossNextAt-Date.now())/60000)} 分鐘後刷新` });
         spawnWorldBoss();
       }
-      ch.zone = 0; ch.x = 480; ch.y = 420; save();
+      ch.zone = 0; ch.x = WORLD.BOSS.x; ch.y = 470; save();
       return ok({ text:"🐲 前往試煉平原討伐蒼穹古龍！" });
     }
     if (url.pathname === "/api/siege/start" && req.method === "POST"){
@@ -1554,7 +1605,7 @@ export function createServer(){
     if (url.pathname === "/api/siege/quit" && req.method === "POST"){
       if (need()) return;
       const client = clientOf(user);
-      if (client && scopeOf(client)==="siege"){ client.scope = null; ch.x=480; ch.y=520; }
+      if (client && scopeOf(client)==="siege"){ client.scope = null; ch.x=WORLD.SAFE.x; ch.y=WORLD.SAFE.y; }
       return ok();
     }
     if (url.pathname === "/api/siege/tax" && req.method === "POST"){
@@ -2224,7 +2275,7 @@ export function createServer(){
       else if (msg.type === "zone"){
         const zi = Math.max(0, Math.min(ZONES.length-1, +msg.zone||0));
         if (scopeOf(client).startsWith("zone:")){
-          ch.zone = zi; ch.x = 480; ch.y = 520; spawnZone(zi);
+          ch.zone = zi; ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y; spawnZone(zi);
           eventTo(client,"zone",`🗺️ 前往 ${ZONES[zi].name}（${ZONES[zi].lv}）${ch.level<ZONES[zi].rec?" ⚠️ 等級低於建議":""}`);
           save();
         }
@@ -2238,7 +2289,7 @@ export function createServer(){
       }
       else if (msg.type === "teleport"){
         if (scopeOf(client).startsWith("zone:") && ch.scrolls > 0){
-          ch.scrolls--; ch.x = 480; ch.y = 520;
+          ch.scrolls--; ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y;
           ch.hp = Math.min(maxHp(ch), ch.hp+50);
           eventTo(client,"teleport","🌀 瞬間移動回村莊安全區"); save();
         } else eventTo(client,"teleport","🌀 沒有瞬移卷或目前不能瞬移");

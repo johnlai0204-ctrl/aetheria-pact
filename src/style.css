@@ -36,7 +36,7 @@ footer{text-align:center;color:#8a90a5;font-size:12px;padding:10px}
 #joy-knob{position:absolute;left:50%;top:50%;width:48px;height:48px;border-radius:50%;
   background:rgba(255,217,112,.55);transform:translate(-50%,-50%);pointer-events:none}
 @media(min-width:901px){#joy{opacity:.35}#joy:hover{opacity:1}}
-#minimap{position:absolute;z-index:3;top:10px;right:12px;width:160px;height:100px;border-radius:8px;pointer-events:none}
+#minimap{position:absolute;z-index:3;top:10px;right:12px;width:160px;height:100px;border-radius:8px;pointer-events:auto;cursor:pointer;touch-action:manipulation}
 #lowhp{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .2s;
   box-shadow:inset 0 0 70px 18px rgba(220,38,38,.55)}
 .invgrid{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}

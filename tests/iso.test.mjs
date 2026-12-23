@@ -5,78 +5,91 @@ const require = createRequire(import.meta.url);
 const Art = require("../src/art.js");
 const { Iso } = Art;
 
-test("iso projection: diamond corners and center", () => {
-  assert.deepEqual(Iso.project(0, 0), { x: 480, y: 64 });        // 北角
-  assert.deepEqual(Iso.project(960, 0), { x: 910, y: 282 });     // 東角
-  assert.deepEqual(Iso.project(960, 600), { x: 480, y: 500 });   // 南角
-  assert.deepEqual(Iso.project(0, 600), { x: 50, y: 282 });      // 西角
-  assert.deepEqual(Iso.project(480, 300), { x: 480, y: 282 });   // 中心
+test("big world size ~5x area and regions", () => {
+  assert.equal(Iso.W, 2140); assert.equal(Iso.H, 1340);
+  const ratio = (Iso.W*Iso.H)/(960*600);
+  assert.ok(ratio > 4.8 && ratio < 5.2, `area ratio ${ratio}`);
+  assert.equal(Iso.regionAt(Iso.SAFE.x, Iso.SAFE.y).id, "safe");
+  assert.equal(Iso.regionAt(600, 800).id, "training");
+  assert.equal(Iso.regionAt(1800, 900).id, "elite");
+  assert.equal(Iso.regionAt(Iso.BOSS_POS.x, Iso.BOSS_POS.y).id, "boss");
+  assert.ok(Iso.isSafe(Iso.SAFE.x+100, Iso.SAFE.y));
+  assert.ok(!Iso.isSafe(600, 800));
 });
 
-test("iso projection roundtrip world->screen->world (with camera)", () => {
-  const cams = [null, { x: 0, y: 0 }, { x: 37.5, y: -22.25 }, { x: -64, y: 40 }];
+test("camera projection roundtrip world->screen->world", () => {
+  const cams = [null, Iso.cameraFor(1070,1120,null), Iso.cameraFor(300,300,null),
+    Iso.cameraFor(2000,1200,null), {fit:true,x:0,y:0}];
   for (const cam of cams)
-    for (let x = 0; x <= 960; x += 80)
-      for (let y = 0; y <= 600; y += 75) {
+    for (let x = 0; x <= 2140; x += 214)
+      for (let y = 0; y <= 1340; y += 134) {
         const s = Iso.project(x, y, cam);
         const w = Iso.unproject(s.x, s.y, cam);
         assert.ok(Math.abs(w.x - x) < 1e-6, `x ${w.x} != ${x}`);
         assert.ok(Math.abs(w.y - y) < 1e-6, `y ${w.y} != ${y}`);
       }
+  // 鏡頭中心玩家接近畫面中心
+  const cam = Iso.cameraFor(1070, 800, null);
+  const p = Iso.project(1070, 800, cam);
+  assert.ok(Math.abs(p.x-480) < 2 && Math.abs(p.y-300) < 2);
+  // fit 模式（副本/攻城）整圖菱形
+  assert.deepEqual(Iso.project(480,300,{fit:true,x:0,y:0}), {x:480,y:282});
 });
 
-test("iso depth sorting: south/east in front, stable order by u+v", () => {
-  const items = [
-    { x: 900, y: 550, id: "front" },
-    { x: 60, y: 40, id: "back" },
-    { x: 480, y: 300, id: "mid" },
-    { x: 900, y: 40, id: "east" },
-    { x: 60, y: 550, id: "west" },
-  ];
-  const sorted = Iso.sortByDepth(items).map(i => i.id);
+test("camera follow clamps to world and eases, teleports snap", () => {
+  let cam = Iso.cameraFor(1070, 1120, null);
+  for (let i = 0; i < 200; i++) cam = Iso.cameraFor(2100, 1300, cam);
+  assert.ok(cam.cx <= Iso.W-500 && cam.cy <= Iso.H-300);
+  assert.ok(cam.cx >= 500 && cam.cy >= 300);
+  const snapped = Iso.cameraFor(200, 200, {cx:1600, cy:1000, scale:Iso.SCALE});
+  assert.equal(snapped.cx, 500); assert.equal(snapped.cy, 300);
+  assert.deepEqual(Iso.cameraFor(480,520,null,{fit:true}), {fit:true,x:0,y:0});
+});
+
+test("depth sorting monotonic with screen y", () => {
+  const items = [{x:2000,y:1200,id:"front"},{x:100,y:100,id:"back"},
+    {x:1070,y:700,id:"mid"},{x:2000,y:100,id:"east"},{x:100,y:1200,id:"west"}];
+  const sorted = Iso.sortByDepth(items).map(i=>i.id);
   assert.equal(sorted[0], "back");
-  assert.equal(sorted[sorted.length - 1], "front");
-  // east 與 west 深度相同（u+v 相等），都在 mid 附近
-  assert.ok(Math.abs(Iso.depth(900, 40) - Iso.depth(60, 550)) < 0.05);
-  // 深度與螢幕 y 單調一致
-  for (let i = 1; i < sorted.length; i++) {
-    const a = items.find(x => x.id === sorted[i - 1]);
-    const b = items.find(x => x.id === sorted[i]);
-    assert.ok(Iso.project(a.x, a.y).y <= Iso.project(b.x, b.y).y + 1e-9);
+  assert.equal(sorted[sorted.length-1], "front");
+  const cam = Iso.cameraFor(1070,700,null);
+  for (let i=1;i<sorted.length;i++){
+    const a=items.find(x=>x.id===sorted[i-1]), b=items.find(x=>x.id===sorted[i]);
+    assert.ok(Iso.project(a.x,a.y,cam).y <= Iso.project(b.x,b.y,cam).y + 1e-9);
   }
 });
 
-test("screen vector to world: joystick up = screen up", () => {
-  const up = Iso.screenVecToWorld(0, -1);
-  const p0 = Iso.project(480, 300);
-  const p1 = Iso.project(480 + up.dx * 100, 300 + up.dy * 100);
-  assert.ok(p1.y < p0.y - 20, "world move should go up on screen");
-  assert.ok(Math.abs(p1.x - p0.x) < 1, "no sideways drift");
-  const right = Iso.screenVecToWorld(1, 0);
-  const p2 = Iso.project(480 + right.dx * 100, 300 + right.dy * 100);
-  assert.ok(p2.x > p0.x + 20 && Math.abs(p2.y - p0.y) < 1);
-  assert.deepEqual(Iso.screenVecToWorld(0, 0), { dx: 0, dy: 0 });
-  // 類比量保留（半推搖桿 = 半速）
-  const half = Iso.screenVecToWorld(0, -0.5);
-  assert.ok(Math.abs(Math.hypot(half.dx, half.dy) - 0.5) < 1e-9);
+test("screen vector to world: joystick up = screen up, analog kept", () => {
+  const cam = Iso.cameraFor(1070,700,null);
+  const up = Iso.screenVecToWorld(0,-1);
+  const p0 = Iso.project(1070,700,cam), p1 = Iso.project(1070+up.dx*200,700+up.dy*200,cam);
+  assert.ok(p1.y < p0.y - 20 && Math.abs(p1.x-p0.x) < 1);
+  const right = Iso.screenVecToWorld(1,0);
+  const p2 = Iso.project(1070+right.dx*200,700+right.dy*200,cam);
+  assert.ok(p2.x > p0.x + 20 && Math.abs(p2.y-p0.y) < 1);
+  assert.deepEqual(Iso.screenVecToWorld(0,0), {dx:0,dy:0});
+  assert.ok(Math.abs(Math.hypot(...Object.values(Iso.screenVecToWorld(0,-0.5))) - 0.5) < 1e-9);
 });
 
-test("camera micro-pan clamps and eases toward player", () => {
-  const c1 = Iso.cameraFor(24, 24, { x: 0, y: 0 });
-  assert.ok(c1.x > 0 && c1.y > 0); // 玩家在西北，鏡頭往東南補
-  let cam = { x: 0, y: 0 };
-  for (let i = 0; i < 200; i++) cam = Iso.cameraFor(936, 576, cam);
-  assert.ok(Math.abs(cam.x) <= 64 && Math.abs(cam.y) <= 40);
+test("minimap mapping roundtrip and clamp", () => {
+  for (const [x,y] of [[0,0],[1070,1120],[2140,1340],[600,800]]){
+    const m = Iso.worldToMinimap(x,y,false), w = Iso.minimapToWorld(m.x,m.y,false);
+    assert.ok(Math.abs(w.x-Math.max(24,Math.min(2116,x))) < 1e-6);
+    assert.ok(Math.abs(w.y-Math.max(24,Math.min(1316,y))) < 1e-6);
+  }
+  const c = Iso.minimapToWorld(-50, 999, false);
+  assert.equal(c.x, 24); assert.equal(c.y, Iso.H-24);
 });
 
-test("scenery deterministic, avoids road and safe zone", () => {
-  const z = { id: "plain", rec: 1 };
-  const a = Art.isoScenery(z, null);
-  const b = Art.isoScenery(z, null);
+test("scenery spread over big world, avoids roads and safe zone", () => {
+  const z = { id:"plain", rec:1 };
+  const a = Art.isoScenery(z, null), b = Art.isoScenery(z, null);
   assert.deepEqual(a, b);
-  assert.ok(a.length >= 20 && a.length <= 32);
-  for (const s of a) {
-    assert.ok(s.x >= 0 && s.x <= 960 && s.y >= 0 && s.y <= 600);
-    assert.ok(typeof s.kind === "string" && s.kind.length > 0);
+  assert.ok(a.length >= 140, `scenery ${a.length}`);
+  for (const s of a){
+    assert.ok(s.x>=0 && s.x<=Iso.W && s.y>=0 && s.y<=Iso.H);
+    assert.ok(!Iso.isSafe(s.x,s.y) || ["house","tower","oak","lamp"].includes(s.kind));
   }
+  const small = Art.isoScenery({id:"plain",rec:1}, "dungeon");
+  assert.ok(small.length <= 32 && small.every(s=>s.x<=960 && s.y<=600));
 });

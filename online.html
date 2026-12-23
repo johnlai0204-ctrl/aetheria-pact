@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v2.5.1</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v2.6</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.5.1（家園＋寵物）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.6（大世界）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -129,7 +129,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v2.5.1（家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v2.6（大世界＋家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -144,7 +144,7 @@ let heroFace=1, heroAtkAt=0;
 let lifeNodes=[], fishing=null; // 生活系統：節點（伺服器同步）/ 釣魚小遊戲狀態
 let homeSelFurn=null, homeVisit=null, homeVisitName="", homeMsgText="", petRename={};
 const petPos=new Map(); // 寵物跟隨位置（每位玩家一隻，落後主人身後）
-const Iso=Art.Iso; let cam={x:0,y:0}; // 等角投影＋鏡頭微平移（世界座標不變）
+const Iso=Art.Iso; let cam=null, lastRegionId="", regionToast=null; // v2.6 大世界鏡頭跟隨
 const renderPos=new Map();
 const settings=Object.assign({sound:true,shake:true},JSON.parse(localStorage.getItem("aetheria-settings")||"{}"));
 const saveSettings=()=>localStorage.setItem("aetheria-settings",JSON.stringify(settings));
@@ -209,7 +209,9 @@ async function act(path,body){
 }
 const myPlayer=()=>players.find(p=>me&&p.name===me.name);
 const nearestMonster=()=>{const my=myPlayer(); if(!my||!monsters.length)return null;
-  return monsters.reduce((a,b)=>Math.hypot(b.x-my.x,b.y-my.y)<Math.hypot(a.x-my.x,a.y-my.y)?b:a);};
+  const near=monsters.filter(m=>Math.hypot(m.x-my.x,m.y-my.y)<=560); // 大世界只鎖附近怪
+  if(!near.length)return null;
+  return near.reduce((a,b)=>Math.hypot(b.x-my.x,b.y-my.y)<Math.hypot(a.x-my.x,a.y-my.y)?b:a);};
 const lockedMonster=()=>monsters.find(m=>m.id===lockedId)||nearestMonster();
 function send(o){ if(ws&&ws.readyState===1)ws.send(JSON.stringify(o)); }
 function attack(){ const m=lockedMonster(); if(!m)return; lockedId=m.id;
@@ -733,8 +735,14 @@ cv.addEventListener("pointerdown",e=>{
     return Math.hypot(p.x-sx,(p.y-26)-sy)<50;});
   if(m){lockedId=m.id;moveTarget={x:m.x,y:m.y};attack();}
   else{const w=Iso.unproject(sx,sy,cam);
-    moveTarget={x:Math.max(24,Math.min(936,w.x)),y:Math.max(24,Math.min(576,w.y))};}
+    moveTarget=Iso.clampWorld(w.x,w.y,scope==="dungeon"||scope==="siege");}
 });
+$("minimap").addEventListener("pointerdown",e=>{ // 點擊小地圖自動走路前往（直線移動）
+  const r=e.currentTarget.getBoundingClientRect();
+  const mx=(e.clientX-r.left)*160/r.width, my=(e.clientY-r.top)*100/r.height;
+  moveTarget=Iso.minimapToWorld(mx,my,scope==="dungeon"||scope==="siege");
+  const rg=Iso.regionAt(moveTarget.x,moveTarget.y);
+  log(`🧭 自動前往${scope.startsWith("zone:")?rg.icon+rg.name:"目標點"}（手動移動可取消）`);});
 const joy=$("joy"),knob=$("joy-knob");let joyId=null;
 joy.addEventListener("pointerdown",e=>{joyId=e.pointerId;joy.setPointerCapture(e.pointerId);moveJoy(e);});
 joy.addEventListener("pointermove",e=>{if(e.pointerId===joyId)moveJoy(e);});
@@ -773,14 +781,14 @@ setInterval(refreshMe,6000);
   try{
     const my=myPlayer();
     const myR=my?lerpEnt("p:"+my.name,my.x,my.y):null;
-    cam=Iso.cameraFor(myR?myR.x:480,myR?myR.y:300,cam);
+    const small=scope==="dungeon"||scope==="siege";
+    cam=Iso.cameraFor(myR?myR.x:Iso.SAFE.x,myR?myR.y:Iso.SAFE.y,cam,{fit:small});
     const P=(x,y)=>Iso.project(x,y,cam);
     ctx.save();
     if(settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
     const mode=scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null;
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
-    ctx.drawImage(Art.drawIsoGround(ZONES[zoneIdx],mode),
-      cam.x-Art.ISO_GROUND_OFF.x,cam.y-Art.ISO_GROUND_OFF.y);
+    Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now);
     const hr=new Date().getHours();
     ctx.fillStyle=hr<6||hr>=19?"rgba(90,110,180,.14)":hr<9?"rgba(255,200,140,.10)":hr>=17?"rgba(255,170,110,.12)":"rgba(255,248,214,.05)";
     ctx.fillRect(0,0,960,600);
@@ -788,9 +796,15 @@ setInterval(refreshMe,6000);
     ctx.fillStyle="#7a5c33";ctx.font="bold 17px sans-serif";
     ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
     const title=scope==="siege"?"🏰 城邦攻城戰":scope==="dungeon"?`${dungeonInfo&&dungeonInfo.kind==="onsen"?"♨️":"🛕"} ${dungeonInfo?dungeonInfo.name:"副本"} 第 ${dungeonInfo?dungeonInfo.floor:1} 層`
-      :`${ZONES[zoneIdx].name}（${ZONES[zoneIdx].lv}）`;
+      :`${ZONES[zoneIdx].name}（${ZONES[zoneIdx].lv}）${myR?" · "+Iso.regionAt(myR.x,myR.y).icon+Iso.regionAt(myR.x,myR.y).name:""}`;
     ctx.strokeText(title,480,28);ctx.fillText(title,480,28);ctx.lineWidth=1;
-    const sv=P(480,520);
+    if(!small&&myR){ const rg=Iso.regionAt(myR.x,myR.y);
+      if(rg.id!==lastRegionId){ if(lastRegionId)regionToast={text:`${rg.icon} ${ZONES[zoneIdx].name} · ${rg.name}`,until:now+2400};
+        lastRegionId=rg.id; } }
+    if(regionToast&&now<regionToast.until){ ctx.font="bold 26px sans-serif";
+      ctx.fillStyle="#7a5c33"; ctx.strokeStyle="rgba(255,250,238,.95)"; ctx.lineWidth=5;
+      ctx.strokeText(regionToast.text,480,86); ctx.fillText(regionToast.text,480,86); ctx.lineWidth=1; }
+    const sv=P(small?480:Iso.SAFE.x,small?520:Iso.SAFE.y);
     ctx.fillStyle="#a9744f";ctx.font="bold 14px sans-serif";
     ctx.strokeStyle="rgba(255,250,238,.92)";ctx.lineWidth=3;
     ctx.strokeText("🏠 村莊安全區",sv.x,sv.y+58);ctx.fillText("🏠 村莊安全區",sv.x,sv.y+58);ctx.lineWidth=1;
@@ -807,7 +821,7 @@ setInterval(refreshMe,6000);
     if(moveTarget){const mp=P(moveTarget.x,moveTarget.y);
       ctx.strokeStyle="#f4c95d";ctx.lineWidth=2.6;ctx.beginPath();
       ctx.ellipse(mp.x,mp.y,16,8,0,0,7);ctx.stroke();ctx.lineWidth=1;}
-    if(scope.startsWith("zone:"))for(const n of lifeNodes){const np=P(n.x,n.y);
+    if(scope.startsWith("zone:"))for(const n of lifeNodes){const np=P(n.x,n.y); if(!Iso.inView(np,80))continue;
       ctx.fillStyle=n.kind==="fish"?"rgba(140,210,240,.55)":"rgba(255,250,238,.65)";
       ctx.beginPath();ctx.ellipse(np.x,np.y,30,15,0,0,7);ctx.fill();
       ctx.strokeStyle=n.readyIn?"rgba(169,140,100,.5)":"rgba(122,92,51,.75)";ctx.lineWidth=1.6;
@@ -821,9 +835,9 @@ setInterval(refreshMe,6000);
     const seen=new Set();
     const myP=myR?P(myR.x,myR.y):null, myDepth=myR?Iso.depth(myR.x,myR.y):0;
     const ents=[];
-    for(const sc of Art.isoScenery(ZONES[zoneIdx],mode))ents.push({d:Iso.depth(sc.x,sc.y),sc});
-    for(const m of monsters)ents.push({d:Iso.depth(m.x,m.y),m});
-    for(const p of players){ents.push({d:Iso.depth(p.x,p.y),p});
+    for(const sc of Art.isoScenery(ZONES[zoneIdx],mode)){if(Iso.inView(P(sc.x,sc.y),170))ents.push({d:Iso.depth(sc.x,sc.y),sc});}
+    for(const m of monsters){if(Iso.inView(P(m.x,m.y),170))ents.push({d:Iso.depth(m.x,m.y),m});}
+    for(const p of players){if(Iso.inView(P(p.x,p.y),170))ents.push({d:Iso.depth(p.x,p.y),p});
       if(p.pet){ let pp=petPos.get(p.name);
         if(!pp){pp={x:p.x-36,y:p.y+18};petPos.set(p.name,pp);}
         const tx=p.x-38, ty=p.y+20, dd=Math.hypot(tx-pp.x,ty-pp.y);
@@ -911,13 +925,31 @@ setInterval(refreshMe,6000);
     ctx.fillStyle="#7a5c33";ctx.font="bold 14px sans-serif";
     ctx.fillText("簡易顯示模式（瀏覽器相容）",480,28);
   }
-  const mm=$("minimap").getContext("2d");
+  const mm=$("minimap").getContext("2d"); // 全圖縮圖：分區色塊/道路/安全區/BOSS/隊友/自己
+  const small2=scope==="dungeon"||scope==="siege";
   mm.fillStyle="rgba(253,246,227,.94)";mm.fillRect(0,0,160,100);
+  if(!small2){ const M=(x,y)=>Iso.worldToMinimap(x,y,false);
+    mm.fillStyle="rgba(244,160,90,.35)"; const e0=M(1450,0); mm.fillRect(e0.x,0,160-e0.x,100);
+    mm.fillStyle="rgba(232,106,94,.35)"; const b0=M(650,0),b1=M(1490,430);
+    mm.fillRect(b0.x,0,b1.x-b0.x,b1.y);
+    mm.strokeStyle="rgba(169,140,100,.8)"; mm.lineWidth=2;
+    mm.beginPath(); let q=M(1070,1300); mm.moveTo(q.x,q.y); q=M(1070,240); mm.lineTo(q.x,q.y);
+    q=M(220,760); mm.moveTo(q.x,q.y); q=M(1930,760); mm.lineTo(q.x,q.y); mm.stroke(); mm.lineWidth=1;
+    const sv2=M(Iso.SAFE.x,Iso.SAFE.y);
+    mm.fillStyle="rgba(255,233,168,.9)"; mm.beginPath();
+    mm.arc(sv2.x,sv2.y,Iso.SAFE.r/Iso.W*160,0,7); mm.fill();
+    mm.strokeStyle="#c9a86a"; mm.stroke(); }
   mm.strokeStyle="#c9a86a";mm.strokeRect(0,0,160,100);
-  for(const m of monsters){mm.fillStyle=m.boss?"#f4c95d":"#e86a5e";
-    mm.beginPath();mm.arc(m.x/6,m.y/6,m.boss?4:2.5,0,7);mm.fill();}
-  for(const p of players){mm.fillStyle=me&&p.name===me.name?"#ffd970":"#60a5fa";
-    mm.beginPath();mm.arc(p.x/6,p.y/6,3.5,0,7);mm.fill();}
+  for(const m of monsters){const q=Iso.worldToMinimap(m.x,m.y,small2);
+    mm.fillStyle=m.boss?"#f4c95d":"#e86a5e";
+    mm.beginPath();mm.arc(q.x,q.y,m.boss?4:2,0,7);mm.fill();
+    if(m.boss){mm.strokeStyle="#a9744f";mm.stroke();}}
+  for(const p of players){const q=Iso.worldToMinimap(p.x,p.y,small2);
+    mm.fillStyle=me&&p.name===me.name?"#ffd970":"#60a5fa";
+    mm.beginPath();mm.arc(q.x,q.y,3.5,0,7);mm.fill();
+    mm.strokeStyle="#7a5c33";mm.stroke();}
+  if(moveTarget){const q=Iso.worldToMinimap(moveTarget.x,moveTarget.y,small2);
+    mm.strokeStyle="#d99a2b";mm.beginPath();mm.arc(q.x,q.y,4,0,7);mm.stroke();}
   requestAnimationFrame(draw);
 })();
 renderSkillbar();
