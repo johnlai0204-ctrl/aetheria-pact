@@ -669,8 +669,8 @@ body[data-drawer="settings"] aside .card[data-cat="settings"]{display:block!impo
 #drawer-grip{flex:0 0 34px;height:6px;border-radius:999px;background:#d9bd8f}
 #drawer-title{flex:1;font-size:17px;color:var(--wood-d,#7a5c33);letter-spacing:1px}
 #drawer-close{min-width:44px;min-height:44px;font-size:17px}
-#drawer-backdrop{position:fixed;inset:0;z-index:65;background:rgba(91,70,54,.34);
-  backdrop-filter:blur(2px)}
+#drawer-backdrop{position:fixed;inset:0;z-index:65;background:rgba(91,70,54,.16)}
+/* v4.0.1：移除遮罩模糊，選單開啟時遊戲畫面保持清晰 */
 #drawer-backdrop[hidden]{display:none}
 /* 手機：底部抽屜（拇指區，向上滑出、向下滑關） */
 @media(max-width:900px){
