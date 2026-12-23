@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v4.5 BGM 升級</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v4.6 省電效能</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.5 BGM 升級（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v4.6 省電效能（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -75,6 +75,7 @@
     <select id="zone" aria-label="地圖"></select>
     <button id="btn-bgm">🎵 音樂</button><button id="btn-sound">🔊 音效</button>
     <button id="btn-wakelock" title="開啟後手機螢幕不會自動休眠">☀️ 防休眠</button>
+    <button id="btn-powersave" title="降低畫面更新率與特效，掛機更省電">🔋 省電</button>
     <button id="btn-logout" hidden>🚪 登出</button>
   </div>
   <div class="controls chatbar"><input id="chat" placeholder="聊天（Enter 送出，Esc 回遊戲）" size="36"></div>
@@ -168,7 +169,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v4.5（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v4.6（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -309,7 +310,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="4.5";
+const CLIENT_VERSION="4.6";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -1228,11 +1229,65 @@ $("btn-wakelock").onclick=async()=>{
   } else if(wakeLock){ try{await wakeLock.release();}catch{} wakeLock=null;
     log("🌙 防休眠已關閉"); }
   renderWakeBtn();
+/* v4.6 省電模式：20 FPS 上限＋閒置調暗＋低電量自動建議 */
+let powerSave=localStorage.getItem("aetheria-powersave")==="1";
+let lastInputAt=Date.now(), dimmed=false;
+function renderPowerBtn(){$("btn-powersave").textContent=powerSave?"🔋 省電開":"🔋 省電關";}
+function setPowerSave(on,quiet){
+  powerSave=!!on; localStorage.setItem("aetheria-powersave",on?"1":"0");
+  renderPowerBtn();
+  if(!quiet)log(on?"🔋 省電模式開啟：畫面 20 FPS、閒置 3 分鐘自動調暗，掛機更省電"
+                   :"🔋 省電模式關閉，恢復完整畫面");
+}
+$("btn-powersave").onclick=()=>setPowerSave(!powerSave);
+renderPowerBtn();
+["pointerdown","keydown","touchstart"].forEach(ev=>
+  addEventListener(ev,()=>{ lastInputAt=Date.now();
+    if(dimmed){ dimmed=false; document.body.style.filter=""; } },{passive:true}));
+setInterval(()=>{ // 閒置調暗（省電模式下）
+  if(!powerSave||dimmed||!me)return;
+  if(Date.now()-lastInputAt>180000){ dimmed=true;
+    document.body.style.filter="brightness(0.35)";
+    log("🌙 閒置調暗中，點一下畫面恢復亮度（遊戲持續運行）"); }
+},5000);
+if(navigator.getBattery)navigator.getBattery().then(b=>{
+  const check=()=>{ if(!b.charging&&b.level<=0.2&&!powerSave){
+    setPowerSave(true,true);
+    log(`🪫 電量僅剩 ${Math.round(b.level*100)}%，已自動開啟省電模式`); } };
+  b.addEventListener("levelchange",check); check();
+}).catch(()=>{});
 };
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"&&me)acquireWakeLock();
 });
 renderWakeBtn();
+/* v4.6 省電模式：20 FPS 上限＋閒置調暗＋低電量自動建議 */
+let powerSave=localStorage.getItem("aetheria-powersave")==="1";
+let lastInputAt=Date.now(), dimmed=false;
+function renderPowerBtn(){$("btn-powersave").textContent=powerSave?"🔋 省電開":"🔋 省電關";}
+function setPowerSave(on,quiet){
+  powerSave=!!on; localStorage.setItem("aetheria-powersave",on?"1":"0");
+  renderPowerBtn();
+  if(!quiet)log(on?"🔋 省電模式開啟：畫面 20 FPS、閒置 3 分鐘自動調暗，掛機更省電"
+                   :"🔋 省電模式關閉，恢復完整畫面");
+}
+$("btn-powersave").onclick=()=>setPowerSave(!powerSave);
+renderPowerBtn();
+["pointerdown","keydown","touchstart"].forEach(ev=>
+  addEventListener(ev,()=>{ lastInputAt=Date.now();
+    if(dimmed){ dimmed=false; document.body.style.filter=""; } },{passive:true}));
+setInterval(()=>{ // 閒置調暗（省電模式下）
+  if(!powerSave||dimmed||!me)return;
+  if(Date.now()-lastInputAt>180000){ dimmed=true;
+    document.body.style.filter="brightness(0.35)";
+    log("🌙 閒置調暗中，點一下畫面恢復亮度（遊戲持續運行）"); }
+},5000);
+if(navigator.getBattery)navigator.getBattery().then(b=>{
+  const check=()=>{ if(!b.charging&&b.level<=0.2&&!powerSave){
+    setPowerSave(true,true);
+    log(`🪫 電量僅剩 ${Math.round(b.level*100)}%，已自動開啟省電模式`); } };
+  b.addEventListener("levelchange",check); check();
+}).catch(()=>{});
 renderAudioBtns();
 document.addEventListener("click",e=>{
   if(e.target.closest("button")&&!["btn-bgm","btn-sound"].includes(e.target.closest("button").id))
@@ -1316,6 +1371,9 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
 (function draw(){
   const now=Date.now();
   if(document.hidden){ requestAnimationFrame(draw); return; } // 背景分頁暫停繪製省電
+  if(typeof powerSave!=="undefined"&&powerSave&&now-(window.__lastDrawAt||0)<50){
+    requestAnimationFrame(draw); return; } // v4.6 省電：20 FPS 上限
+  window.__lastDrawAt=now;
   _fpsFrames++;
   if(now-_fpsAt>=2000){
     const fps=_fpsFrames*1000/(now-_fpsAt); _fpsFrames=0; _fpsAt=now;
