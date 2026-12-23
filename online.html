@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v2.4</title><link rel="stylesheet" href="src/style.css"></head>
-<body data-tab="battle">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.5（家園＋寵物）</small></h1><div class="hud" id="hud">未連線</div></header>
+<title>蒼穹盟約 — 多人版 v2.5.1</title><link rel="stylesheet" href="src/style.css"></head>
+<body data-tab="battle" class="online">
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v2.5.1（家園＋寵物）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -129,7 +129,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v2.5（家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
+<footer>多人連線版 v2.5.1（家園＋寵物＋生活系統，吉卜力風水彩等角視角）：伺服器權威，進度存在伺服器。單機版在 index.html。</footer>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
 <script src="src/immersive.js"></script>
@@ -247,13 +247,13 @@ function connectWs(){
     else if(m.type==="event"){log(m.text); onEvent(m);}
     else if(m.type==="welcome"){$("hud").textContent="已連線 · "+m.zone;
       log("👋 歡迎，"+m.you.name+"（多人版 v"+(m.version||"1.0")+"）");
-      $("loginbar").style.display="none"; refreshMe(); showMarket(); showRank();}
+      $("loginbar").style.display="none"; document.body.classList.add("logged-in"); refreshMe(); showMarket(); showRank();}
   };
   ws.onclose=()=>{
     if(wantOnline&&reconnects<8){ reconnects++;
       $("hud").textContent=`斷線，${reconnects} 秒後重連…`;
       setTimeout(connectWs,reconnects*1000);
-    }else{ $("hud").textContent="已斷線";$("loginbar").style.display="";log("🔌 連線中斷"); }
+    }else{ $("hud").textContent="已斷線";$("loginbar").style.display="";document.body.classList.remove("logged-in");log("🔌 連線中斷"); }
   };
   ws.onopen=()=>{reconnects=0;};
 }
