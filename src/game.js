@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v8.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v8.4（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -775,7 +775,7 @@ function kill(m){
   if(S.guild && !m.siege){ S.guild.contrib += 1;
     if(S.guild.contrib >= S.guild.level*100){ S.guild.contrib = 0; S.guild.level++;
       log(`🩸 血盟升級！Lv.${S.guild.level}，全盟增益提升`); } } burst(m.x,m.y,"#ffd970",16); rollLoot(m);
-  souls.push({x:m.x,y:m.y,t:Date.now()}); if(souls.length>16)souls.shift(); // v8.3 靈魂光點
+  souls.push({x:m.x,y:m.y,t:Date.now()}); if(souls.length>16)souls.shift(); // v8.4 靈魂光點
   if(m.boss){ S.diamond+=5; S.seal+=3; log(`👑 擊敗 BOSS！+${gold} 金、+5 鑽石、+3 印章`); }
   if(!m.siege && Math.random()<(m.boss?0.10:0.02)){ S.petEggs=(S.petEggs||0)+1;
     log("🥚 掉落寵物蛋！到寵物面板孵化"); SFX.rare(); }
@@ -1538,7 +1538,7 @@ function draw(){
   cam=Iso.cameraFor(S.x,S.y,cam,{fit:!!(siege||dungeonRun||arenaRun)});
   const P=(x,y)=>Iso.project(x,y,cam);
   const mode=arenaRun?"arena":siege?"siege":dungeonRun?(dungeonRun.kind==="onsen"?"onsen":"dungeon"):null;
-  // v8.3 手機效能：單機版也自適應降特效
+  // v8.4 手機效能：單機版也自適應降特效
   window.__fpsN=(window.__fpsN||0)+1;
   if(now-(window.__fpsAt||0)>=1500){ const fps=window.__fpsN*1000/(now-(window.__fpsAt||now));
     window.__fpsN=0; window.__fpsAt=now;
@@ -1754,7 +1754,7 @@ function draw(){
   else bossBanner=null;
   // 斬擊弧光（世界座標投影）
   slashes=slashes.filter(sl=>now-sl.t<300);
-  for(const sl of slashes)Art.drawSlashFx(ctx,sl,P(sl.x,sl.y+24),now); // v8.3 打擊感
+  for(const sl of slashes)Art.drawSlashFx(ctx,sl,P(sl.x,sl.y+24),now); // v8.4 打擊感
   souls=souls.filter(s=>now-s.t<780);
   for(const s of souls)Art.drawSoulFx(ctx,s,P(s.x,s.y),P(S.x,S.y),now);
   ctx.globalAlpha=1;
@@ -1819,7 +1819,7 @@ function renderSkillbar(){
     const ICON={衝鋒暈:"icon-charge",旋風斬:"icon-whirl",鐵壁:"icon-ironwall",審判之劍:"icon-judgment",
       穿透箭:"icon-pierce",箭雨:"icon-arrowrain",疾風步:"icon-windstep",狙擊:"icon-snipe",
       火球術:"icon-fireball",隕石術:"icon-meteor",魔力護盾:"icon-manashield",末日審判:"icon-doomsday",
-      王者之劍:"icon-kingsword",盟約祝福:"icon-blessing",威嚴:"icon-majesty",天命降臨:"icon-destiny"}; // v8.3 UI 圖示精緻包
+      王者之劍:"icon-kingsword",盟約祝福:"icon-blessing",威嚴:"icon-majesty",天命降臨:"icon-destiny"}; // v8.4 UI 圖示精緻包
     bar.innerHTML = CLASSES[S.cls].skills.map((sk,i)=>
       `<button data-skill="${i}"><img class="skill-icon" src="assets/${ICON[sk[0]]||"icon-sword"}.png" alt="">${sk[0]}<small>按鍵 ${i+1} · MP ${sk[3]}${sk[5]?" · "+sk[5]:""}</small><i class="cd"></i></button>`).join("");
   }
@@ -2614,5 +2614,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v8.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v8.4（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

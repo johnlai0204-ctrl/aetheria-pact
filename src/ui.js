@@ -270,6 +270,8 @@
     }
   });
   backdrop.addEventListener("pointerdown", function(e){
+    // v8.4 防呆：點在抽屜面板/按鈕列內不關閉（遮罩層級異常時也不誤關）
+    if (e.target.closest && e.target.closest("aside,#cat-rail,#tabbar")) return;
     e.preventDefault(); closeDrawer();
   });
   /* 點畫面關閉：抽屜開啟時第一次點畫布只關抽屜、不誤觸移動/攻擊 */

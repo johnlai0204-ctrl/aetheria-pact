@@ -985,3 +985,9 @@ body.immersive #immersive-toast{background:rgba(24,18,8,.85);color:#ffe9b0;
 
 /* v8.3 藍畫面閃爍修復：畫布底色改深綠，任何空白幀都不再閃藍 */
 canvas#game{background:#1d2b1f}
+
+/* v8.4 沉浸選單點擊跳開修復：抽屜遮罩 z65 蓋過沉浸面板 z60，
+   點面板內任何位置都打到遮罩而關閉。面板/分頁列/關閉鈕拉到遮罩之上。 */
+body.immersive.immersive-menu-open aside{z-index:70}
+body.immersive.immersive-menu-open #tabbar{z-index:72}
+body.immersive.immersive-menu-open #immersive-close{z-index:76}
