@@ -1644,7 +1644,9 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
       ctx.beginPath(); ctx.ellipse(x,y+5,10+p*70,4+p*30,0,0,7); ctx.stroke(); ctx.restore(); }
     drawGearAppearance(ctx,x+ox,y+oy,opts,nowA,face);
     ctx.save(); ctx.translate(x+ox,y+oy); ctx.rotate(rot); ctx.translate(-x,-y);
-    drawSprite(ctx,swinging?"hero-"+cls+"-atk":dirSpr,x,y+6,(swinging?92:86)*hMul,face<0,
+    // v8.80 轉向視覺：側向翻轉、背向壓窄前傾、前向正常
+    const dirMul=opts.dir==="back"?0.88:opts.dir==="side"?0.96:1;
+    drawSprite(ctx,swinging?"hero-"+cls+"-atk":dirSpr,x,y+6,(swinging?92:86)*hMul*dirMul,face<0,
       {now:opts.now,moving:opts.moving&&!opts.sitting,phase:x*0.01,atkAge:atkAgeMs,
        dirY:opts.dirY||0,flash,alpha});
     ctx.restore();
