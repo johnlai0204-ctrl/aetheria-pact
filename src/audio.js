@@ -92,6 +92,9 @@ const TRACKS={
   dungeon:{bpm:88,root:53, wave:"triangle", chords:[0,5,3,10], bass:[0,5],
     mel:[12,null,null,15,null,12,null,null, 10,null,null,12,null,null,8,null],
     mel2:[15,null,null,19,null,15,null,12, 10,null,12,null,null,null,null,null], perc:0.3}, // v8.9 副本專屬曲
+  skytemple:{bpm:72,root:60,wave:"triangle",chords:[0,7,9,5],bass:[0,7],
+    mel:[12,null,16,null,19,null,16,null, 21,null,19,null,16,null,12,null],
+    mel2:[24,null,null,21,null,19,null,16, 19,null,null,16,null,14,null,null],perc:0.12}, // v8.16 蒼穹神殿聖歌
   rift: {bpm:76, root:56, wave:"sine", chords:[0,8,3,10], bass:[0,8],
     mel:[12,null,null,19,null,null,15,null, 17,null,null,12,null,null,null,null],
     mel2:[20,null,null,19,null,15,null,null, 12,null,null,10,null,null,12,null], perc:0.06}, // G#小調空靈（星淵裂隙）
@@ -317,7 +320,7 @@ window.AetheriaAudio={
     if(worldBossActive)return "boss"; // v8.9 世界BOSS專屬曲
     if(scope==="dungeon")return "dungeon"; // v8.9 副本專屬曲
     if(scope==="siege")return "battle";
-    return ["plain","swamp","ruin","mine","cloud","rift"][zoneIdx]||"plain";
+    return ["plain","swamp","ruin","mine","cloud","rift","skytemple"][zoneIdx]||"plain";
   },
   setBgm(on){ settings.bgm=!!on; saveSettings(); if(on)ensureCtx(); applyBgmGain(0.6); },
   setSfx(on){ settings.sfx=!!on; saveSettings();

@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v8.15（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v8.16（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "8.15";
+export const VERSION = "8.16";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -72,11 +72,17 @@ export const ZONES = [
     ["星淵祭司",67,7400,172,7700,"🧙","passive"],["碎星甲蟲",69,8100,180,8600,"🪲","aggro"],
     ["暗物質史萊姆",70,8800,186,9400,"🟣","passive"],["裂隙騎士",72,9600,196,10500,"♞","aggro"],
     ["星核巨像",74,10600,206,11800,"🤖","aggro"],["裂隙守望者",75,11800,218,13500,"👁️","aggro"]]},
+  {id:"skytemple",name:"蒼穹神殿",lv:"Lv75-90",rec:75,bg:"#2a2418",mons:[
+    ["神殿守衛",75,12800,228,14500,"🛡️","passive"],["聖光祭司",77,13800,236,15800,"✨","passive"],
+    ["黃金獅鷲",78,14800,246,17200,"🦅","aggro",1],["神殿騎士",80,16200,258,19000,"⚔️","aggro"],
+    ["聖焰鳳凰",82,17600,268,21000,"🔥","coward"],["石像巨神",84,19500,278,23200,"🗿","passive"],
+    ["聖杯精靈",85,20500,286,24800,"🏆","coward"],["審判天使",87,22400,300,27200,"👼","aggro"],
+    ["祭壇聖獸",89,24600,314,30000,"🦁","aggro"],["蒼穹神使",90,27500,330,34000,"🌟","aggro"]]},
 ];
 // ---------- 大世界（v2.6）：野外 2140x1340（約舊 960x600 的 5 倍面積）----------
 // 分區：南村莊安全區 / 中西部練功區 / 東部菁英區 / 北部 BOSS 區；副本/攻城維持 960x600。
 export const WORLD = { W:3424, H:2144, SW:960, SH:600,
-  SAFE:{x:1712,y:1792,r:320}, BOSS:{x:1712,y:384}, ACTIVATE_R:640 }; // v8.15 地圖擴大 1.6 倍（面積 2.56 倍，AI 啟用半徑不變保效能）
+  SAFE:{x:1712,y:1792,r:320}, BOSS:{x:1712,y:384}, ACTIVATE_R:640 }; // v8.16 地圖擴大 1.6 倍（面積 2.56 倍，AI 啟用半徑不變保效能）
 export const isSafeZone = (x,y) => Math.hypot(x-WORLD.SAFE.x,y-WORLD.SAFE.y) <= WORLD.SAFE.r;
 export function regionAt(x,y){
   if (isSafeZone(x,y)) return { id:"safe", name:"村莊安全區", icon:"🏠" };
@@ -280,6 +286,9 @@ export const MAINQUESTS = [
   {name:"星淵之門",desc:"等級達到 60 級，前往星淵裂隙",need:60,type:"level",reward:{gold:30000,diamond:25}},
   {name:"裂隙巡獵",desc:"在星淵裂隙擊敗怪物 30 隻",need:30,type:"riftKills",reward:{gold:40000,diamond:30,seal:15}},
   {name:"星淵碎片",desc:"累計收集裂隙碎片 20 個",need:20,type:"riftShards",reward:{gold:50000,diamond:40,seal:20}},
+  {name:"蒼穹神殿之門",desc:"等級達到 75 級，前往蒼穹神殿",need:75,type:"level",reward:{gold:60000,diamond:50}},
+  {name:"神殿巡禮",desc:"在蒼穹神殿擊敗怪物 30 隻",need:30,type:"templeKills",reward:{gold:80000,diamond:60,seal:25}},
+  {name:"神殿徽記",desc:"累計收集神殿徽記 20 個",need:20,type:"templeSeals",reward:{gold:100000,diamond:80,seal:30}},
 ];
 const DAILY = [
   {id:"dk30",name:"狩獵 30 隻怪物",need:30,key:"dailyKills",reward:{gold:600}},
@@ -343,6 +352,8 @@ export const TITLES = [
   {id:"lv45",name:"雲端旅人",desc:"等級 45",test:c=>c.level>=45},
   {id:"riftwalker",name:"裂隙行者",desc:"在星淵裂隙擊敗怪物 30 隻",test:c=>(c.riftKills||0)>=30},
   {id:"lv75",name:"星淵征服者",desc:"等級 75",test:c=>c.level>=75},
+  {id:"templewalker",name:"神殿巡禮者",desc:"在蒼穹神殿擊敗怪物 30 隻",test:c=>(c.templeKills||0)>=30},
+  {id:"lv90",name:"蒼穹神使挑戰者",desc:"等級 90",test:c=>c.level>=90},
   {id:"castle",name:"城邦之主",desc:"所屬血盟為目前城主",test:(c,st)=>!!(c.guildId&&st&&st.castle&&st.castle.ownerGuildId===c.guildId)},
   {id:"newyear2027",name:"跨年星火使者",desc:"蒼穹跨年祭限定兌換",event:true,
     test:c=>(c.event?.exchanged||[]).includes("title")},
@@ -728,7 +739,7 @@ function migrateItem(it, level=1){
 }
 function migrateChar(ch){
   if (!ch) return ch;
-  const legacyWorld = ch.worldVer !== 3; const scaleWorld = ch.worldVer === 2; // v8.15 地圖擴大座標等比放大 // 須在 defs 補預設前判定（v2.6 大世界 migration）
+  const legacyWorld = ch.worldVer !== 3; const scaleWorld = ch.worldVer === 2; // v8.16 地圖擴大座標等比放大 // 須在 defs 補預設前判定（v2.6 大世界 migration）
   const c = CLASSES[ch.cls] || CLASSES.knight;
   ch.cls = CLASSES[ch.cls] ? ch.cls : "knight";
   const defs = { level:1, exp:0, hp:c.hp, mp:c.mp, gold:500, diamond:0, seal:0, potions:10, scrolls:3,
@@ -741,7 +752,7 @@ function migrateChar(ch){
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
     passPremium:false, passPremiumClaimed:[],
     mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
-    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, friends:[], paragon:0, paragonExp:0, abyssCoins:0, abyssBest:0, abyssWeek:"", abyssWeekBest:0, abyssCount:0, abyssDate:"", treasureDate:"", treasureMaps:0, treasureDigs:0, treasureTotal:0, treasureBest:0, treasureChestKills:0, onsenClears:0, onsenDate:"", onsenCount:0,
+    cloudKills:0, riftKills:0, templeKills:0, templeSeals:0, templeSealsTotal:0, riftShards:0, riftShardsTotal:0, friends:[], paragon:0, paragonExp:0, abyssCoins:0, abyssBest:0, abyssWeek:"", abyssWeekBest:0, abyssCount:0, abyssDate:"", treasureDate:"", treasureMaps:0, treasureDigs:0, treasureTotal:0, treasureBest:0, treasureChestKills:0, onsenClears:0, onsenDate:"", onsenCount:0,
     palettes:["default"], crafts:0, dailyLife:0, lifeInv:[], foodBuff:null,
     life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
     home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
@@ -980,9 +991,9 @@ export function gearSetInfo(ch){
 }
 const setBonus = ch => gearSetInfo(ch).atkMul;
 export const gearFxOf = ch => { const g=gearSetInfo(ch);
-  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.15 裝備外觀
+  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.16 裝備外觀
 export const paragonMul = ch => 1 + Math.min(100, ch.paragon||0) * 0.002;
-// v8.15 職業覺醒：Lv60 選路線（100,000 金＋20 裂隙碎片），攻擊/生命加成＋大招強化
+// v8.16 職業覺醒：Lv60 選路線（100,000 金＋20 裂隙碎片），攻擊/生命加成＋大招強化
 export const AWAKENINGS = {
   knight:[{id:"paladin",name:"聖騎士",icon:"🛡️",atk:1.08,hp:1.15,desc:"攻擊 +8%、生命 +15%"},
           {id:"darkknight",name:"暗黑騎士",icon:"🗡️",atk:1.18,hp:1.05,desc:"攻擊 +18%、生命 +5%"}],
@@ -1068,7 +1079,7 @@ function ensureDaily(ch){
   const t = todayStr();
   if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyLife = 0; ch.dailyClaimed = []; }
 }
-// v8.15 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
+// v8.16 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
 function ensureTreasure(ch){
   if (typeof ch.treasureMaps !== "number") ch.treasureMaps = 0;
   if (typeof ch.treasureDigs !== "number") ch.treasureDigs = 0;
@@ -1933,6 +1944,10 @@ function killMonster(client, m){
     if (m.boss || Math.random() < 0.35){ const n = m.boss ? 5 : 1;
       ch.riftShards = (ch.riftShards||0)+n; ch.riftShardsTotal = (ch.riftShardsTotal||0)+n;
       shardText = `，裂隙碎片 x${n}（持有 ${ch.riftShards}）`; } }
+  if (scope === "zone:6"){ ch.templeKills = (ch.templeKills||0)+1;
+    if (m.boss || Math.random() < 0.35){ const n = m.boss ? 5 : 1;
+      ch.templeSeals = (ch.templeSeals||0)+n; ch.templeSealsTotal = (ch.templeSealsTotal||0)+n;
+      shardText += `，神殿徽記 x${n}（持有 ${ch.templeSeals}）`; } }
   ensureDaily(ch); ensureWeekly(ch); if (!m.siege){ ch.dailyKills++; ch.weeklyKills++; grantPassExp(ch,1); addEventProgress(ch,"kill",1,client); }
   let extra = "";
   if (!m.siege && Math.random() < 0.18){
@@ -1977,10 +1992,11 @@ function killMonster(client, m){
       broadcast({ type:"event", kind:"guild", text:`🩸 血盟【${g.name}】升級！Lv.${g.level}` }); } }
   let lootText = "", lootRar = null;
   if (Math.random() < (m.boss ? 1 : lucky ? 0.9 : 0.45)){
-    const inRift = scope === "zone:5";
+    const inRift = scope === "zone:5", inTemple = scope === "zone:6";
     const item = makeItem(ch.level,
-      inRift && m.boss ? RARITIES[Math.random()<0.3?4:3] : null, null,
-      inRift ? 0.6 : scope==="zone:4" ? 0.35 : 0, inRift ? "星淵" : "");
+      (inRift||inTemple) && m.boss ? RARITIES[Math.random()<0.4?4:3] : null, null,
+      inTemple ? 0.8 : inRift ? 0.6 : scope==="zone:4" ? 0.35 : 0,
+      inTemple ? "神殿" : inRift ? "星淵" : ""); // v8.16 蒼穹神殿裝備
     ch.inv.push(item); lootRar = item.rar;
     lootText = `，掉落【${item.rarName}】${item.icon}${item.name}`;
   }
@@ -2602,6 +2618,8 @@ function mainQuestProgress(ch, q){
   if (q.type==="onsenClears") return ch.onsenClears||0;
   if (q.type==="riftKills") return ch.riftKills||0;
   if (q.type==="riftShards") return ch.riftShardsTotal||0;
+  if (q.type==="templeKills") return ch.templeKills||0;
+  if (q.type==="templeSeals") return ch.templeSealsTotal||0;
   return 0;
 }
 

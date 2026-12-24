@@ -704,6 +704,7 @@ const AMBIENCE={
   mine:["amb-ember","amb-dust","amb-ember","amb-shard"],
   cloud:["amb-petal","amb-leaf","amb-petal","amb-steam"],
   rift:["amb-shard","amb-shard","amb-bubble","amb-ember"],
+  skytemple:["amb-firefly","amb-petal","amb-steam","amb-firefly"],
   dungeon:["amb-bubble","amb-shard","amb-bubble","amb-steam"],
   onsen:["amb-steam","amb-petal","amb-steam","amb-firefly"],
   siege:["amb-ember","amb-dust","amb-ember","amb-leaf"],
@@ -793,7 +794,7 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
         minY=Math.max(0,Math.min(...corners.map(q=>q.y))-160),
         maxY=Math.min(HH,Math.max(...corners.map(q=>q.y))+160);
   const GROUND_TEX={plain:"ground-grass",swamp:"ground-swamp",ruin:"ground-stone",mine:"ground-sand",
-    cloud:"ground-grass",rift:"ground-stone",dungeon:"ground-stone",arena:"ground-sand",
+    cloud:"ground-grass",rift:"ground-stone",skytemple:"ground-stone",dungeon:"ground-stone",arena:"ground-sand",
     siege:"ground-stone",onsen:"ground-stone"};
   try{ // v6.8.1 地面貼圖防閃：快取 pattern、不用 DOMMatrix、失敗退回格子
     const texName=GROUND_TEX[key]||"ground-grass";
@@ -921,6 +922,7 @@ function isoScenery(z,mode){
     mine:["crystal","rock","crystal","lava","lamp","signpost"],
     cloud:["flowerbed","cloudpuff","tree","flowerbed","floatisland","lamp"],
     rift:["crystal","pillar","portal","rock","wall"],
+    skytemple:["pillar","chapel","lamp","banner","fountain","gate"],
     dungeon:["pillar","crystal","coral","wall","portal"],
     onsen:["hotspring","lanternpost","bamboo","rock","lanternpost","lamp"],
     siege:["chevaux","flag","chevaux","wall","tower","gate","banner"],
@@ -958,6 +960,7 @@ function isoScenery(z,mode){
     if(key==="ruin")list.push({x:1712,y:672,kind:"pillar",s:1.4});
     if(key==="mine")list.push({x:1712,y:672,kind:"crystal",s:1.5});
     if(key==="swamp")list.push({x:1712,y:688,kind:"willow",s:1.3});
+    if(key==="skytemple")list.push({x:1712,y:672,kind:"chapel",s:1.6});
     if(key==="rift")list.push({x:1712,y:672,kind:"portal",s:1.45});
   }
   const target=small?30:300; // v8.15 大地圖場景密度維持（視野內剔除保效能）
@@ -1309,7 +1312,8 @@ const SPRITE_NAMES=new Set([
     "gear-wings-white","gear-wings-gold","gear-wings-dark","gear-cape-red",
     "gear-cape-violet","gear-halo","gear-aura-rune","gear-aura-rainbow",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
-    ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0"))]);
+    ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0")),
+    "mon-treasure",...Array.from({length:10},(_,i)=>"mon-t"+String(i+1).padStart(2,"0"))]); // v8.16 神殿怪
 const GROUND_NAMES=new Set(["ground-grass","ground-stone","ground-swamp","ground-sand"]);
 // v8.2 手機效能：sprite 懶載入，第一次用到才下載（原本 216 張全載入約 11MB）
 function ensureSprite(n){
@@ -1858,7 +1862,7 @@ function monKind(m){
   if(/狼|犬|虎|豹|熊|豬|獸/.test(m.name)) return "beast";
   return "brute";
 }
-const MON_NAME_SPRITE={"圓耳野兔": "mon-u01", "野狼": "mon-u02", "花斑鹿": "mon-u03", "草原狐": "mon-u04", "苔背熊": "mon-u05", "苔角雄鹿": "mon-u06", "草原野牛": "mon-u07", "泡泡蝌蚪": "mon-u08", "毒蛙": "mon-u09", "蘆葦龜": "mon-u10", "沼澤蜥": "mon-u11", "螢火蜻蜓": "mon-u12", "泥沼蟹": "mon-u13", "水妖": "mon-u14", "毒霧蟾": "mon-u15", "垂柳樹妖": "mon-u16", "骸骨兵": "mon-u17", "廢墟野貓": "mon-u18", "石像鬼": "mon-u19", "燈籠幽魂": "mon-u20", "亡靈法師": "mon-u21", "鎧甲亡將": "mon-u22", "煤渣小鬼": "mon-u23", "熔岩怪": "mon-u24", "雲朵綿羊": "mon-u25", "露珠精靈": "mon-u26", "彩虹鳥": "mon-u27", "花園蜂衛": "mon-u28", "風車守衛": "mon-u29", "虛空獵犬": "mon-u30", "裂隙騎士": "mon-u31", "星核巨像": "mon-u32", "史萊姆": "mon-u33", "蘑菇精": "mon-u34", "野豬": "mon-u35", "夜巡蝙蝠": "mon-u36", "破牆蜘蛛": "mon-u37", "斷柱魔像": "mon-u38", "硫磺蝙蝠": "mon-u39", "熔火蜘蛛": "mon-u40", "火蜥蜴": "mon-u41", "黑曜甲蟲": "mon-u42", "爆裂火靈": "mon-u43", "礦坑魔像": "mon-u44", "熔核巨獸": "mon-u45", "雲絮兔": "mon-u46", "花精靈": "mon-u47", "星砂鳥": "mon-u48", "彩虹狐": "mon-u49", "裂隙浮游體": "mon-u50", "星塵傀儡": "mon-u51", "裂光蝶": "mon-u52", "星淵祭司": "mon-u53", "碎星甲蟲": "mon-u54", "暗物質史萊姆": "mon-u55", "裂隙守望者": "mon-u56", "寶箱怪": "mon-treasure"}; // v6.4 每種怪獨立圖，v8.13 寶箱怪
+const MON_NAME_SPRITE={"圓耳野兔": "mon-u01", "野狼": "mon-u02", "花斑鹿": "mon-u03", "草原狐": "mon-u04", "苔背熊": "mon-u05", "苔角雄鹿": "mon-u06", "草原野牛": "mon-u07", "泡泡蝌蚪": "mon-u08", "毒蛙": "mon-u09", "蘆葦龜": "mon-u10", "沼澤蜥": "mon-u11", "螢火蜻蜓": "mon-u12", "泥沼蟹": "mon-u13", "水妖": "mon-u14", "毒霧蟾": "mon-u15", "垂柳樹妖": "mon-u16", "骸骨兵": "mon-u17", "廢墟野貓": "mon-u18", "石像鬼": "mon-u19", "燈籠幽魂": "mon-u20", "亡靈法師": "mon-u21", "鎧甲亡將": "mon-u22", "煤渣小鬼": "mon-u23", "熔岩怪": "mon-u24", "雲朵綿羊": "mon-u25", "露珠精靈": "mon-u26", "彩虹鳥": "mon-u27", "花園蜂衛": "mon-u28", "風車守衛": "mon-u29", "虛空獵犬": "mon-u30", "裂隙騎士": "mon-u31", "星核巨像": "mon-u32", "史萊姆": "mon-u33", "蘑菇精": "mon-u34", "野豬": "mon-u35", "夜巡蝙蝠": "mon-u36", "破牆蜘蛛": "mon-u37", "斷柱魔像": "mon-u38", "硫磺蝙蝠": "mon-u39", "熔火蜘蛛": "mon-u40", "火蜥蜴": "mon-u41", "黑曜甲蟲": "mon-u42", "爆裂火靈": "mon-u43", "礦坑魔像": "mon-u44", "熔核巨獸": "mon-u45", "雲絮兔": "mon-u46", "花精靈": "mon-u47", "星砂鳥": "mon-u48", "彩虹狐": "mon-u49", "裂隙浮游體": "mon-u50", "星塵傀儡": "mon-u51", "裂光蝶": "mon-u52", "星淵祭司": "mon-u53", "碎星甲蟲": "mon-u54", "暗物質史萊姆": "mon-u55", "裂隙守望者": "mon-u56", "寶箱怪": "mon-treasure", "神殿守衛":"mon-t01","聖光祭司":"mon-t02","黃金獅鷲":"mon-t03","神殿騎士":"mon-t04","聖焰鳳凰":"mon-t05","石像巨神":"mon-t06","聖杯精靈":"mon-t07","審判天使":"mon-t08","祭壇聖獸":"mon-t09","蒼穹神使":"mon-t10"}; // v8.16 蒼穹神殿
 function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
   if(!m.name) m={...m,name:""}; // AOI 遠距圓點無 name，防呆不讓整幀繪製崩掉
   const MON_SPRITE={slime:"mon-slime",brute:"mon-orc",undead:"mon-skeleton",beast:"mon-wolf",shroom:"mon-mushroom",dragon:"mon-dragon",bat:"mon-bat",spider:"mon-spider",crab:"mon-crab",golem:"mon-golem",sheep:"mon-sheep",fairy:"mon-fairy",octopus:"mon-octopus",turtle:"mon-crab",bird:"mon-bat"};

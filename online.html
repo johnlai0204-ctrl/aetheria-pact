@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v8.15 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v8.16 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v8.15 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v8.16 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -188,7 +188,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v8.15（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v8.16（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -231,7 +231,8 @@ const ZONES=[{id:"plain",name:"試煉平原",lv:"Lv1-10",rec:1,bg:"#2c4423"},
   {id:"ruin",name:"古鎮廢墟",lv:"Lv18-32",rec:18,bg:"#3d3423"},
   {id:"mine",name:"熔火礦坑",lv:"Lv30-45",rec:30,bg:"#40231f"},
   {id:"cloud",name:"雲端花園",lv:"Lv45-60",rec:45,bg:"#f7e8f4"},
-  {id:"rift",name:"星淵裂隙",lv:"Lv60-75",rec:60,bg:"#1b1430"}];
+  {id:"rift",name:"星淵裂隙",lv:"Lv60-75",rec:60,bg:"#1b1430"},
+  {id:"skytemple",name:"蒼穹神殿",lv:"Lv75-90",rec:75,bg:"#2a2418"}];
 const TEMPER_LABEL={aggro:"⚠ 主動攻擊",passive:"🌿 被動",coward:"🐾 膽小"};
 const SLOTNAME={weapon:"武器",armor:"防具",accessory:"飾品"};
 const AFFIXNAME={atk:"攻擊",def:"防禦",crit:"暴擊率",hp:"生命"};
@@ -245,7 +246,10 @@ const MAINQUESTS=[["初入試煉平原","擊敗任意怪物 5 隻",5,"kills"],["
   ["星空溫泉鄉","通關副本「星空溫泉鄉」1 次",1,"onsenClears"],
   ["星淵之門","等級達到 60 級，前往星淵裂隙",60,"level"],
   ["裂隙巡獵","在星淵裂隙擊敗怪物 30 隻",30,"riftKills"],
-  ["星淵碎片","累計收集裂隙碎片 20 個",20,"riftShards"]];
+  ["星淵碎片","累計收集裂隙碎片 20 個",20,"riftShards"],
+  ["蒼穹神殿之門","等級達到 75 級，前往蒼穹神殿",75,"level"],
+  ["神殿巡禮","在蒼穹神殿擊敗怪物 30 隻",30,"templeKills"],
+  ["神殿徽記","累計收集神殿徽記 20 個",20,"templeSeals"]];
 const GUARDIANS=[["小火龍","🦎",3],["水精靈","🧚",3],["風妖精","🦋",6],["石巨人","🗿",6],["暗影貓","🐈‍⬛",12],["蒼穹龍","🐲",25]];
 const ACHIEVEMENTS=[["k100","百人斬"],["k500","千錘百鍊"],["lv20","嶄露頭角"],["siege1","攻城先鋒"],["card6","收藏家"],["wb1","屠龍者"],["cloud50","雲端漫步者"],["onsen3","溫泉達人"],["arena10","競技新星"],["arenaGold","黃金鬥士"]];
 $("server").value=localStorage.getItem("aetheria-server")||
@@ -348,7 +352,7 @@ function cast(idx){
     if(c){skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2);
       spawnSkillFx(me?me.cls:"knight",idx,my||c,c);} }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="8.15";
+const CLIENT_VERSION="8.16";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -451,13 +455,13 @@ function connectWs(){
         scope=m.scope;zoneIdx=m.zone;
         if(_prevScope!==scope||_prevZone!==zoneIdx)
           UI.showLoading(scope==="dungeon"?"dungeon":ZONES[zoneIdx].id,
-            "🗺️ "+(m.zoneName||ZONES[zoneIdx].name)); } // v8.15 傳送畫面
+            "🗺️ "+(m.zoneName||ZONES[zoneIdx].name)); } // v8.16 傳送畫面
       siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;
       if(m.lifeNodes)lifeNodes=m.lifeNodes; // proto2 慢變欄位有變才送，未送時保留上一份
       eventInfo=m.event||eventInfo;
       arenaInfo=m.arena||null;arenaQueueInfo=m.arenaQueue||null;updateLifeFab();updateArenaHud();
       { const _me=myPlayer(); if(_me)AU.setIntensity(Math.min(1,
-        monsters.filter(x=>Math.hypot(x.x-_me.x,x.y-_me.y)<420).length/6)); } // v8.15 戰鬥強度
+        monsters.filter(x=>Math.hypot(x.x-_me.x,x.y-_me.y)<420).length/6)); } // v8.16 戰鬥強度
       AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"||scope==="arena"?"siege":scope==="dungeon"?"dungeon":null,
         !!(wbInfo.active&&monsters.some(x=>x.worldBoss)),dungeonInfo?dungeonInfo.kind:null));
       {const ht="已連線 · "+m.zoneName; if($("hud").textContent!==ht)$("hud").textContent=ht;} renderBars();}
@@ -497,7 +501,7 @@ function onEvent(m){
     { const near=monsters.length?monsters.reduce((a,b)=>
         Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
       if(near&&Math.hypot(near.x-m.x,near.y-m.y)<160)
-        monAnim.set(near.id,{hurtAt:Date.now(),kbAt:Date.now(),kbDir:heroFace}); } // v6.6 受擊閃白＋v8.15 擊退
+        monAnim.set(near.id,{hurtAt:Date.now(),kbAt:Date.now(),kbDir:heroFace}); } // v6.6 受擊閃白＋v8.16 擊退
     if(m.crit)Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,
       strength:0.66,life:300,quality:UI.settings.effects});
     if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
@@ -510,7 +514,7 @@ function onEvent(m){
       monAnim.set(near.id,{...(monAnim.get(near.id)||{}),atkAt:Date.now(),
         dirY:Math.sign(m.y-near.y)});} } // v6.6 怪物攻擊前衝
   if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);
-    souls.push({x:m.x,y:m.y,t:Date.now()}); if(souls.length>16)souls.shift(); // v8.15 靈魂光點
+    souls.push({x:m.x,y:m.y,t:Date.now()}); if(souls.length>16)souls.shift(); // v8.16 靈魂光點
     { const near=monsters.length?monsters.reduce((a,b)=>
         Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
       if(near)dyingMons.push({...near,t:Date.now()}); } // v6.6 死亡消散
@@ -543,7 +547,7 @@ function onEvent(m){
     if(toast){ toast.textContent=m.text; toast.hidden=false;
       clearTimeout(toast._t); toast._t=setTimeout(()=>toast.hidden=true,4200); } }
   if(m.kind==="teleport"&&String(m.text).includes("瞬間移動")){AU.SFX.teleport();
-    UI.showLoading("village","🌀 瞬間移動回村莊"); // v8.15
+    UI.showLoading("village","🌀 瞬間移動回村莊"); // v8.16
     const p=myPlayer(); if(p)skillLight(p.x,p.y,p.cls,2,true);}
   if(m.kind==="siege"&&String(m.text).includes("勝利"))AU.SFX.victory();
   else if(m.kind==="siege"&&String(m.text).includes("發起攻城"))AU.SFX.horn();
@@ -583,7 +587,7 @@ function onEvent(m){
 let barsSig="";
 function renderBars(){
   const p0=myPlayer(); if(!p0)return;
-  const p={...p0}; // v8.15 修復：同步瘦身欄位缺失時以 /api/me 資料補齊，不顯示 undefined
+  const p={...p0}; // v8.16 修復：同步瘦身欄位缺失時以 /api/me 資料補齊，不顯示 undefined
   if(me)for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed","title"])
     if(p[k]==null&&me[k]!=null)p[k]=me[k];
   for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed"])
@@ -594,7 +598,7 @@ function renderBars(){
     $("nameplate").innerHTML=UI.portraitHtml(p.cls,p.level,(me&&me.paragon)||0)+
       `<span>${scope==="arena"
       ?`${p.rankIcon||"🏟️"} ${esc(p.name)}（${CLSNAME[p.cls]}）Lv.${p.level}　${p.rating} 分 ${p.rank||""}　🧪x${p.potionsLeft}`
-      :`${UI.titleBadge(p.title)}${p.title?"【"+esc(p.title)+"】":""}${esc(p.name)}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`}</span>`; // v8.15 頭像稱號
+      :`${UI.titleBadge(p.title)}${p.title?"【"+esc(p.title)+"】":""}${esc(p.name)}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`}</span>`; // v8.16 頭像稱號
     $("hpbar").style.width=(100*p.hp/p.maxHp)+"%"; $("hptext").textContent=`HP ${p.hp} / ${p.maxHp}`;
     $("mpbar").style.width=(100*p.mp/p.maxMp)+"%"; $("mptext").textContent=`MP ${p.mp} / ${p.maxMp}`;
     $("expbar").style.width=(100*p.exp/p.expNeed)+"%"; $("exptext").textContent=`EXP ${p.exp} / ${p.expNeed}`;
@@ -612,7 +616,7 @@ function renderSkillbar(){
     const ICON={衝鋒暈:"icon-charge",旋風斬:"icon-whirl",鐵壁:"icon-ironwall",審判之劍:"icon-judgment",
       穿透箭:"icon-pierce",箭雨:"icon-arrowrain",疾風步:"icon-windstep",狙擊:"icon-snipe",
       火球術:"icon-fireball",隕石術:"icon-meteor",魔力護盾:"icon-manashield",末日審判:"icon-doomsday",
-      王者之劍:"icon-kingsword",盟約祝福:"icon-blessing",威嚴:"icon-majesty",天命降臨:"icon-destiny"}; // v8.15 UI 圖示精緻包：16 技能專屬圖示
+      王者之劍:"icon-kingsword",盟約祝福:"icon-blessing",威嚴:"icon-majesty",天命降臨:"icon-destiny"}; // v8.16 UI 圖示精緻包：16 技能專屬圖示
     bar.innerHTML=SKILLS[cls].map((s,i)=>
       `<button data-skill="${i}"><img class="skill-icon" src="assets/${ICON[s[0]]||"icon-sword"}.webp" alt="">${s[0]}<small>按鍵 ${i+1}｜CD ${s[1]}s</small><i class="cd"></i></button>`).join("");
   }
@@ -688,6 +692,8 @@ function mainProgress(q){
   if(q[3]==="onsenClears")return me.onsenClears||0;
   if(q[3]==="riftKills")return me.riftKills||0;
   if(q[3]==="riftShards")return me.riftShardsTotal||0;
+  if(q[3]==="templeKills")return me.templeKills||0;
+  if(q[3]==="templeSeals")return me.templeSealsTotal||0;
   return 0;
 }
 function renderQuestTracker(mq,ready){
@@ -708,7 +714,7 @@ function renderPanels(){
     const badge=$("quest-badge");
     if(badge){badge.hidden=!(questClaim+eventClaim);
       badge.textContent=questClaim+eventClaim||"";}
-    const mq=MAINQUESTS[me.mainIdx||0]; // v8.15 修復：追蹤器誤讀 mainQuest 導致永遠卡第一個主線
+    const mq=MAINQUESTS[me.mainIdx||0]; // v8.16 修復：追蹤器誤讀 mainQuest 導致永遠卡第一個主線
     const mainReady=mq&&mainProgress(mq)>=mq[2]?1:0;
     const today=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
     const signinReady=me.signinDate!==today?1:0;
@@ -1496,7 +1502,7 @@ setInterval(()=>{
 },100);
 setInterval(refreshMe,6000);
 let _fpsFrames=0,_fpsAt=Date.now(),_upStreak=0,_hudAt=0;
-// v8.15 手機效能：觸控裝置先以低特效起步，FPS 穩定後才升級；降級快、升級慢避免跳動
+// v8.16 手機效能：觸控裝置先以低特效起步，FPS 穩定後才升級；降級快、升級慢避免跳動
 let _autoCap=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)?"low":"high";
 (function draw(){
   const now=Date.now();
@@ -1523,16 +1529,16 @@ let _autoCap=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)?"low":"
     const myR=my?lerpEnt("p:"+my.name,my.x,my.y):null;
     const small=scope==="dungeon"||scope==="siege"||scope==="arena";
     cam=Iso.cameraFor(myR?myR.x:Iso.SAFE.x,myR?myR.y:Iso.SAFE.y,cam,{fit:small});
-    if(myR&&now-_hudAt>150){ _hudAt=now; // v8.15 小地圖節流
+    if(myR&&now-_hudAt>150){ _hudAt=now; // v8.16 小地圖節流
       UI.setSelf(myR.x,myR.y,small,ZONES[zoneIdx].name,zoneIdx); }
     const P=(x,y)=>Iso.project(x,y,cam);
     const fxQ=(UI.settings.effects==="off"||_autoCap==="off")?"off":(UI.settings.effects==="low"||_autoCap==="low")?"low":"high"; // v3.5 使用者設定與自動降級取較低者
-    Art.beginLightingFrame(fxQ); // v8.15 修復：此行原本被行尾註解吞掉，特效統計從未重置
+    Art.beginLightingFrame(fxQ); // v8.16 修復：此行原本被行尾註解吞掉，特效統計從未重置
     const env=AetheriaWeather.envAt(now,ZONES[zoneIdx].id,
       scope==="arena"?"arena":scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null,
       {clockMode:UI.settings.clockMode}); // v3.2 天氣＋晝夜（種子一致全服同步）
     if(now-(window.__wxAt||0)>500){ window.__wxAt=now;
-      UI.setWeather(AetheriaWeather.hudText(env)); } // v8.15 天氣文字節流
+      UI.setWeather(AetheriaWeather.hudText(env)); } // v8.16 天氣文字節流
     AU.setWeather(env.outdoor?env.weather.id:"clear",env.intensity,env.thunderId);
     ctx.save();
     if(UI.settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
@@ -1719,7 +1725,7 @@ let _autoCap=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)?"low":"
       ? {...arenaOpponent(),max:arenaOpponent().maxHp,temper:"aggro",state:"chase",alert:true}
       : monsters.find(m=>m.id===lockedId)||null); // v2.8 DOM 目標資訊窗
     slashes=slashes.filter(sl=>now-sl.t<300);
-    for(const sl of slashes)Art.drawSlashFx(ctx,sl,P(sl.x,sl.y+24),now); // v8.15 打擊感
+    for(const sl of slashes)Art.drawSlashFx(ctx,sl,P(sl.x,sl.y+24),now); // v8.16 打擊感
     souls=souls.filter(s=>now-s.t<780);
     { const mp=myR?P(myR.x,myR.y):{x:480,y:300};
       for(const s of souls)Art.drawSoulFx(ctx,s,P(s.x,s.y),mp,now); }
@@ -1775,11 +1781,11 @@ let _autoCap=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)?"low":"
     mm.fillStyle="rgba(255,233,168,.9)"; mm.beginPath();
     mm.arc(sv2.x,sv2.y,Iso.SAFE.r/Iso.W*160,0,7); mm.fill();
     mm.strokeStyle="#c9a86a"; mm.stroke();
-    UI.drawMapMarkers(mm,M); } // v8.15 小地圖標記
+    UI.drawMapMarkers(mm,M); } // v8.16 小地圖標記
   mm.strokeStyle="#c9a86a";mm.strokeRect(0,0,160,100);
   for(const m of monsters){const q=Iso.worldToMinimap(m.x,m.y,small2);
     mm.fillStyle=m.boss?"#f4c95d":"#e86a5e";
-    if(m.boss&&UI.drawMapIcon(mm,"map-boss",q.x,q.y,14))continue; // v8.15 BOSS 標記
+    if(m.boss&&UI.drawMapIcon(mm,"map-boss",q.x,q.y,14))continue; // v8.16 BOSS 標記
     mm.beginPath();mm.arc(q.x,q.y,m.boss?4:2,0,7);mm.fill();
     if(m.boss){mm.strokeStyle="#a9744f";mm.stroke();}}
   for(const p of players){const q=Iso.worldToMinimap(p.x,p.y,small2);

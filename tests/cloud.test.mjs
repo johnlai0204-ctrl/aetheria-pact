@@ -38,8 +38,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const lastState = msgs => msgs.filter(m => m.type === "state").pop();
 
 test("v2.2 config: fifth zone cloud garden + onsen dungeon, separate daily counts", () => {
-  assert.equal(VERSION, "8.15");
-  assert.equal(ZONES.length, 6); // v3.9 星淵裂隙
+  assert.equal(VERSION, "8.16");
+  assert.equal(ZONES.length, 7); // v8.16 蒼穹神殿
   const cloud = ZONES[4];
   assert.equal(cloud.id, "cloud"); assert.equal(cloud.name, "雲端花園");
   assert.equal(cloud.rec, 45); assert.ok(cloud.mons.length >= 8); // v2.7 生態擴充
@@ -50,7 +50,7 @@ test("v2.2 config: fifth zone cloud garden + onsen dungeon, separate daily count
   assert.equal(DUNGEONS.onsen.name, "星空溫泉鄉");
   assert.equal(DUNGEONS.onsen.boss[0], "月見溫泉女王");
   assert.notEqual(DUNGEONS.onsen.countKey, DUNGEONS.temple.countKey); // 分開計算
-  assert.equal(MAINQUESTS.length, 14); // v3.9 星淵主線延伸 // 8 + 延伸 3 段
+  assert.equal(MAINQUESTS.length, 17); // v3.9 星淵主線延伸 // 8 + 延伸 3 段
 });
 
 test("zone switch to cloud garden via ws, under-level warning, new monsters", async () => {
@@ -144,7 +144,7 @@ test("old save migration fills v2.2 fields, progress preserved; commission tier 
   assert.equal(c.level, 47); assert.equal(c.gold, 54321); assert.equal(c.zone, 4);
   assert.equal(c.cloudKills, 0); assert.equal(c.onsenClears, 0);
   assert.equal(c.onsenCount, 0);
-  assert.equal(me.data.version, "8.15");
+  assert.equal(me.data.version, "8.16");
   // 高階委託：6 階完成後升 7 階（need 70）
   ch.questTier = 6; ch.questNeed = 60; ch.questKills = 60;
   assert.equal((await api("/api/quest/commission/claim", {}, token)).status, 200);
