@@ -20,11 +20,11 @@ async function api(p, body, token){
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 test("v2.7 world config: 5x area, regions, safe zone, life nodes in bounds", () => {
-  assert.equal(VERSION, "8.14");
+  assert.equal(VERSION, "8.15");
   assert.ok((WORLD.W*WORLD.H)/(960*600) > 4.8);
   assert.equal(regionAt(WORLD.SAFE.x, WORLD.SAFE.y).id, "safe");
   assert.equal(regionAt(600, 800).id, "training");
-  assert.equal(regionAt(1800, 900).id, "elite");
+  assert.equal(regionAt(2600, 900).id, "elite");
   assert.equal(regionAt(WORLD.BOSS.x, WORLD.BOSS.y).id, "boss");
   for (const nodes of LIFE_NODES) for (const n of nodes){
     assert.ok(n.x > 0 && n.x < WORLD.W && n.y > 0 && n.y < WORLD.H);
@@ -33,8 +33,8 @@ test("v2.7 world config: 5x area, regions, safe zone, life nodes in bounds", () 
   for (const region of ["training","elite","boss"])
     for (let i=0;i<30;i++){ const p = spawnPoint(region);
       assert.ok(!isSafeZone(p.x,p.y));
-      if (region==="elite") assert.ok(p.x >= 1450);
-      if (region==="boss") assert.ok(p.y <= 430);
+      if (region==="elite") assert.ok(p.x >= 2320);
+      if (region==="boss") assert.ok(p.y <= 688);
     }
 });
 
@@ -56,7 +56,7 @@ test("old save migration: legacy coords -> village safe zone, progress kept", as
   assert.equal(me.data.character.y, WORLD.SAFE.y);
   assert.equal(me.data.character.level, 23);
   assert.equal(me.data.character.gold, 7777);
-  assert.equal(ch.worldVer, 2);
+  assert.equal(ch.worldVer, 3);
   // 新版座標不被重置、只夾邊界
   ch.x = 99999; ch.y = -50;
   await api("/api/me", null, data.token);

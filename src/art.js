@@ -298,16 +298,16 @@ function drawCombo(ctx,count,ageMs,opts={}){
    副本/攻城小場景 960x600 用 fit 模式整圖呈現（舊投影公式）。
    分區：南村莊安全區 / 中西部練功區 / 東部菁英區 / 北部 BOSS 區。 */
 const Iso = (() => {
-  const W=2140,H=1340,SW=960,SH=600,SCALE=1.24; // v5.7 地圖放大一倍（0.62→1.24）
-  const SAFE={x:1070,y:1120,r:200}, BOSS_POS={x:1070,y:240};
+  const W=3424,H=2144,SW=960,SH=600,SCALE=1.24; // v8.15 地圖擴大 // v5.7 地圖放大一倍（0.62→1.24）
+  const SAFE={x:1712,y:1792,r:320}, BOSS_POS={x:1712,y:384};
   const REGIONS={safe:{id:"safe",name:"村莊安全區",icon:"🏠"},
     training:{id:"training",name:"練功區",icon:"🌿"},
     elite:{id:"elite",name:"菁英區",icon:"⚔️"},
     boss:{id:"boss",name:"BOSS 區",icon:"👑"}};
   const isSafe=(x,y)=>Math.hypot(x-SAFE.x,y-SAFE.y)<=SAFE.r;
   const regionAt=(x,y)=> isSafe(x,y)?REGIONS.safe
-    : (y<=430&&x>=650&&x<=1490)?REGIONS.boss
-    : x>=1450?REGIONS.elite:REGIONS.training;
+    : (y<=688&&x>=1040&&x<=2384)?REGIONS.boss
+    : x>=2320?REGIONS.elite:REGIONS.training;
   const clampWorld=(x,y,small)=>({x:Math.max(24,Math.min((small?SW:W)-24,x)),
     y:Math.max(24,Math.min((small?SH:H)-24,y))});
   const project=(x,y,cam)=>{
@@ -887,7 +887,7 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
   }
   // 道路（連接村莊↔練功/菁英/BOSS；小場景單條主路）
   const roads=key==="arena"?[]:small?[[[480,600],[480,90]]]
-    :[[[1070,1300],[1070,240]],[[220,760],[1930,760]],[[1070,760],[560,1010]],[[1070,760],[1620,1010]]];
+    :[[[1712,2080],[1712,384]],[[352,1216],[3088,1216]],[[1712,1216],[896,1616]],[[1712,1216],[2592,1616]]];
   c.lineCap="round"; c.lineJoin="round";
   for(const road of roads){
     c.strokeStyle=pal.path; c.globalAlpha=0.85; c.lineWidth=small?30:40;
@@ -944,29 +944,29 @@ function isoScenery(z,mode){
   }else{
     // 村莊建築群（安全區周邊）＋各區地標
     // v7.9 村莊與 NPC 包：八棟專屬建築圍繞廣場
-    list.push({x:1070,y:925,kind:"guildhall",s:1.12},
-      {x:845,y:1025,kind:"shop",s:1.05},{x:1295,y:1025,kind:"smithy",s:1.05},
-      {x:825,y:1205,kind:"chapel",s:1},{x:1315,y:1205,kind:"alchemy",s:1.05},
-      {x:895,y:1275,kind:"inn",s:1.05},{x:1245,y:1275,kind:"stable",s:1},
-      {x:1070,y:1305,kind:"warehouse",s:1},
-      {x:1070,y:1245,kind:"fountain",s:1.05},{x:1070,y:1035,kind:"lamp",s:1.1},
-      {x:1320,y:1120,kind:"gate",s:1.05},
-      {x:950,y:1320,kind:"fence",s:1},{x:1190,y:1320,kind:"signpost",s:0.95});
-    if(key==="cloud")list.push({x:700,y:330,kind:"windmill",s:1.3},
-      {x:1450,y:280,kind:"rainbow",s:1.2},{x:1330,y:1030,kind:"house",s:1});
-    if(key==="plain")list.push({x:1070,y:430,kind:"tower",s:1.2});
-    if(key==="ruin")list.push({x:1070,y:420,kind:"pillar",s:1.4});
-    if(key==="mine")list.push({x:1070,y:420,kind:"crystal",s:1.5});
-    if(key==="swamp")list.push({x:1070,y:430,kind:"willow",s:1.3});
-    if(key==="rift")list.push({x:1070,y:420,kind:"portal",s:1.45});
+    list.push({x:1712,y:1480,kind:"guildhall",s:1.12},
+      {x:1352,y:1640,kind:"shop",s:1.05},{x:2072,y:1640,kind:"smithy",s:1.05},
+      {x:1320,y:1928,kind:"chapel",s:1},{x:2104,y:1928,kind:"alchemy",s:1.05},
+      {x:1432,y:2040,kind:"inn",s:1.05},{x:1992,y:2040,kind:"stable",s:1},
+      {x:1712,y:2088,kind:"warehouse",s:1},
+      {x:1712,y:1992,kind:"fountain",s:1.05},{x:1712,y:1656,kind:"lamp",s:1.1},
+      {x:2112,y:1792,kind:"gate",s:1.05},
+      {x:1520,y:2112,kind:"fence",s:1},{x:1904,y:2112,kind:"signpost",s:0.95});
+    if(key==="cloud")list.push({x:1120,y:528,kind:"windmill",s:1.3},
+      {x:2320,y:448,kind:"rainbow",s:1.2},{x:2128,y:1648,kind:"house",s:1});
+    if(key==="plain")list.push({x:1712,y:688,kind:"tower",s:1.2});
+    if(key==="ruin")list.push({x:1712,y:672,kind:"pillar",s:1.4});
+    if(key==="mine")list.push({x:1712,y:672,kind:"crystal",s:1.5});
+    if(key==="swamp")list.push({x:1712,y:688,kind:"willow",s:1.3});
+    if(key==="rift")list.push({x:1712,y:672,kind:"portal",s:1.45});
   }
-  const target=small?30:170;
+  const target=small?30:300; // v8.15 大地圖場景密度維持（視野內剔除保效能）
   let guard=0;
   while(list.length<target&&guard++<4000){
     const x=50+rnd()*(WW-100), y=50+rnd()*(HH-100);
     if(small){ if(Math.abs(x-480)<78)continue;
       if(y>430&&Math.abs(x-480)<170)continue; }
-    else{ if(Math.abs(x-1070)<72||Math.abs(y-760)<58)continue;   // 避開主道路
+    else{ if(Math.abs(x-1712)<72||Math.abs(y-1216)<58)continue;   // 避開主道路
       if(Iso.isSafe(x,y))continue; }                              // 安全區留空
     if(list.some(o=>Math.hypot(o.x-x,o.y-y)<(small?74:92)))continue;
     list.push({x,y,kind:kinds[(rnd()*kinds.length)|0],s:0.75+rnd()*0.65,seed:rnd()});
@@ -1446,14 +1446,14 @@ function drawSoulFx(ctx,soul,fromSp,toSp,now=Date.now()){
 }
 /* v7.9 村莊與 NPC 包：八位村民站在各自建築前，緩慢走動 */
 const VILLAGE_NPCS=[
-  {kind:"merchant",name:"商人・小梅",icon:"🪙",x:845,y:1105,range:26,phase:0.3},
-  {kind:"blacksmith",name:"鐵匠・阿鐵",icon:"🔨",x:1295,y:1105,range:14,phase:1.7},
-  {kind:"elder",name:"村長・蒼嵐",icon:"❗",x:1070,y:1005,range:18,phase:2.9},
-  {kind:"guard",name:"守衛・凱恩",icon:"🛡️",x:1285,y:1155,range:34,phase:4.1},
-  {kind:"priestess",name:"祭司・莉亞",icon:"✨",x:825,y:1285,range:16,phase:5.3},
-  {kind:"alchemist",name:"鍊金師・紫苑",icon:"🧪",x:1315,y:1285,range:20,phase:0.9},
-  {kind:"innkeeper",name:"旅店老闆・阿福",icon:"🍺",x:895,y:1345,range:22,phase:2.2},
-  {kind:"guide",name:"嚮導・小拓",icon:"❓",x:1015,y:1185,range:42,phase:3.6}];
+  {kind:"merchant",name:"商人・小梅",icon:"🪙",x:1352,y:1768,range:26,phase:0.3},
+  {kind:"blacksmith",name:"鐵匠・阿鐵",icon:"🔨",x:2072,y:1768,range:14,phase:1.7},
+  {kind:"elder",name:"村長・蒼嵐",icon:"❗",x:1712,y:1608,range:18,phase:2.9},
+  {kind:"guard",name:"守衛・凱恩",icon:"🛡️",x:2056,y:1848,range:34,phase:4.1},
+  {kind:"priestess",name:"祭司・莉亞",icon:"✨",x:1320,y:2056,range:16,phase:5.3},
+  {kind:"alchemist",name:"鍊金師・紫苑",icon:"🧪",x:2104,y:2056,range:20,phase:0.9},
+  {kind:"innkeeper",name:"旅店老闆・阿福",icon:"🍺",x:1432,y:2152,range:22,phase:2.2},
+  {kind:"guide",name:"嚮導・小拓",icon:"❓",x:1624,y:1896,range:42,phase:3.6}];
 function villageNpcPos(npc,now=Date.now()){
   const t=now/1000;
   return {x:npc.x+Math.sin(t*0.24+npc.phase)*npc.range,

@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v8.14（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v8.15（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "8.14";
+export const VERSION = "8.15";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -75,20 +75,20 @@ export const ZONES = [
 ];
 // ---------- 大世界（v2.6）：野外 2140x1340（約舊 960x600 的 5 倍面積）----------
 // 分區：南村莊安全區 / 中西部練功區 / 東部菁英區 / 北部 BOSS 區；副本/攻城維持 960x600。
-export const WORLD = { W:2140, H:1340, SW:960, SH:600,
-  SAFE:{x:1070,y:1120,r:200}, BOSS:{x:1070,y:240}, ACTIVATE_R:640 };
+export const WORLD = { W:3424, H:2144, SW:960, SH:600,
+  SAFE:{x:1712,y:1792,r:320}, BOSS:{x:1712,y:384}, ACTIVATE_R:640 }; // v8.15 地圖擴大 1.6 倍（面積 2.56 倍，AI 啟用半徑不變保效能）
 export const isSafeZone = (x,y) => Math.hypot(x-WORLD.SAFE.x,y-WORLD.SAFE.y) <= WORLD.SAFE.r;
 export function regionAt(x,y){
   if (isSafeZone(x,y)) return { id:"safe", name:"村莊安全區", icon:"🏠" };
-  if (y<=430 && x>=650 && x<=1490) return { id:"boss", name:"BOSS 區", icon:"👑" };
-  if (x>=1450) return { id:"elite", name:"菁英區", icon:"⚔️" };
+  if (y<=688 && x>=1040 && x<=2384) return { id:"boss", name:"BOSS 區", icon:"👑" };
+  if (x>=2320) return { id:"elite", name:"菁英區", icon:"⚔️" };
   return { id:"training", name:"練功區", icon:"🌿" };
 }
 // 怪物出生分佈（為第二批生態 AI 預留 home 領地中心）：練功區弱怪、菁英/BOSS 區強怪
 export const SPAWN_AREAS = {
-  training:{ n:14, x:[140,1380], y:[480,1240] },
-  elite:{ n:7, x:[1500,2020], y:[180,1240] },
-  boss:{ n:3, x:[760,1380], y:[120,400] },
+  training:{ n:24, x:[224,2208], y:[768,1984] },
+  elite:{ n:12, x:[2400,3232], y:[288,1984] },
+  boss:{ n:5, x:[1216,2208], y:[192,640] },
 };
 export function spawnPoint(region){
   const a = SPAWN_AREAS[region] || SPAWN_AREAS.training;
@@ -97,7 +97,7 @@ export function spawnPoint(region){
     const y = a.y[0]+Math.random()*(a.y[1]-a.y[0]);
     if (!isSafeZone(x,y)) return { x, y };
   }
-  return { x:600, y:700 };
+  return { x:960, y:1120 };
 }
 // 區域啟用：附近無玩家（640 內）的野怪不運算 AI，保伺服器效能
 export const monsterActive = (m, positions) =>
@@ -405,11 +405,11 @@ const GATHER_ZONE_NAME = ["平原","沼澤","古鎮","熔火","雲端"];
 export const LIFE_NODES = ZONES.map((z,zi)=>{
   const o = zi*53 % 120;
   return [
-    {id:`z${zi}-fish1`,kind:"fish",x:360+o,y:560},
-    {id:`z${zi}-fish2`,kind:"fish",x:1780-o,y:600},
-    {id:`z${zi}-herb`,kind:"herb",x:560,y:950-o},
-    {id:`z${zi}-ore`,kind:"ore",x:1660-o,y:940},
-    {id:`z${zi}-wood`,kind:"wood",x:300+o,y:1010},
+    {id:`z${zi}-fish1`,kind:"fish",x:576+o,y:896},
+    {id:`z${zi}-fish2`,kind:"fish",x:2848-o,y:960},
+    {id:`z${zi}-herb`,kind:"herb",x:896,y:1520-o},
+    {id:`z${zi}-ore`,kind:"ore",x:2656-o,y:1504},
+    {id:`z${zi}-wood`,kind:"wood",x:480+o,y:1616},
   ];
 });
 export const NODE_ICON = { fish:"🎣", herb:"🌿", ore:"⛏️", wood:"🪵" };
@@ -728,7 +728,7 @@ function migrateItem(it, level=1){
 }
 function migrateChar(ch){
   if (!ch) return ch;
-  const legacyWorld = ch.worldVer !== 2; // 須在 defs 補預設前判定（v2.6 大世界 migration）
+  const legacyWorld = ch.worldVer !== 3; const scaleWorld = ch.worldVer === 2; // v8.15 地圖擴大座標等比放大 // 須在 defs 補預設前判定（v2.6 大世界 migration）
   const c = CLASSES[ch.cls] || CLASSES.knight;
   ch.cls = CLASSES[ch.cls] ? ch.cls : "knight";
   const defs = { level:1, exp:0, hp:c.hp, mp:c.mp, gold:500, diamond:0, seal:0, potions:10, scrolls:3,
@@ -746,7 +746,7 @@ function migrateChar(ch){
     life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
     home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
     seeds:{}, homeBuff:null, pets:[], petActive:null, petEggs:0,
-    homeLikesGiven:{date:"",names:[]}, homeMsgsGiven:{date:"",count:0}, worldVer:2,
+    homeLikesGiven:{date:"",names:[]}, homeMsgsGiven:{date:"",count:0}, worldVer:3, awakening:"",
     event:{coins:0,totalEarned:0,progress:{},claimed:[],dailyDate:"",dailyProgress:{},
       dailyClaimed:[],loginDate:"",exchanged:[],fireworks:0,fireworkCdAt:0},
     pvp:{rating:1000,wins:0,losses:0,draws:0,streak:0,bestStreak:0,season:"",
@@ -822,7 +822,8 @@ function migrateChar(ch){
     ch.homeMsgsGiven = { date:"", count:0 };
   // 大世界 migration（v2.6）：舊座標（960x600）角色移到該圖村莊安全區，進度不遺失；
   // 已是新版座標者只做邊界夾制。worldVer 缺失＝舊存檔。
-  if (legacyWorld){ ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y; ch.worldVer = 2; }
+  if (scaleWorld){ ch.x = Math.round((+ch.x||WORLD.SAFE.x) * 1.6); ch.y = Math.round((+ch.y||WORLD.SAFE.y) * 1.6); ch.worldVer = 3; }
+  else if (legacyWorld){ ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y; ch.worldVer = 3; }
   else { ch.x = Math.max(24,Math.min(WORLD.W-24,+ch.x||WORLD.SAFE.x));
          ch.y = Math.max(24,Math.min(WORLD.H-24,+ch.y||WORLD.SAFE.y)); }
 
@@ -979,9 +980,23 @@ export function gearSetInfo(ch){
 }
 const setBonus = ch => gearSetInfo(ch).atkMul;
 export const gearFxOf = ch => { const g=gearSetInfo(ch);
-  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.14 裝備外觀
+  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.15 裝備外觀
 export const paragonMul = ch => 1 + Math.min(100, ch.paragon||0) * 0.002;
-const maxHp = ch => Math.floor((CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp")) * petMul(ch,"hp") * paragonMul(ch) * gearSetInfo(ch).hpMul);
+// v8.15 職業覺醒：Lv60 選路線（100,000 金＋20 裂隙碎片），攻擊/生命加成＋大招強化
+export const AWAKENINGS = {
+  knight:[{id:"paladin",name:"聖騎士",icon:"🛡️",atk:1.08,hp:1.15,desc:"攻擊 +8%、生命 +15%"},
+          {id:"darkknight",name:"暗黑騎士",icon:"🗡️",atk:1.18,hp:1.05,desc:"攻擊 +18%、生命 +5%"}],
+  ranger:[{id:"sharpshooter",name:"神射手",icon:"🏹",atk:1.18,hp:1.05,desc:"攻擊 +18%、生命 +5%"},
+          {id:"shadowdancer",name:"影舞者",icon:"🌑",atk:1.12,hp:1.10,desc:"攻擊 +12%、生命 +10%"}],
+  warlock:[{id:"archmage",name:"大法師",icon:"🔮",atk:1.20,hp:1.03,desc:"攻擊 +20%、生命 +3%"},
+           {id:"necromancer",name:"死靈法師",icon:"💀",atk:1.12,hp:1.12,desc:"攻擊 +12%、生命 +12%"}],
+  monarch:[{id:"emperor",name:"皇帝",icon:"👑",atk:1.15,hp:1.10,desc:"攻擊 +15%、生命 +10%"},
+           {id:"overlord",name:"霸主",icon:"⚔️",atk:1.22,hp:1.03,desc:"攻擊 +22%、生命 +3%"}],
+};
+export const awakeningOf = ch => (AWAKENINGS[ch.cls]||[]).find(a => a.id === ch.awakening) || null;
+export const awakenAtkMul = ch => awakeningOf(ch)?.atk || 1;
+export const awakenHpMul = ch => awakeningOf(ch)?.hp || 1;
+const maxHp = ch => Math.floor((CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp")) * petMul(ch,"hp") * paragonMul(ch) * gearSetInfo(ch).hpMul * awakenHpMul(ch));
 const maxMp = ch => CLASSES[ch.cls].mp + (ch.level-1)*9;
 const foodBuffOf = ch => (ch.foodBuff && Date.now() < ch.foodBuff.until) ? ch.foodBuff : null;
 const homeBuffOf = ch => (ch.homeBuff && Date.now() < ch.homeBuff.until) ? ch.homeBuff : null;
@@ -996,7 +1011,7 @@ const comfortOf = ch => (ch.home?.furniture||[]).filter(f=>f.x!=null)
 const atkOf = ch => { const fb = foodBuffOf(ch);
   return Math.floor((CLASSES[ch.cls].atk + ch.level*2.6 + gearBonus(ch,"weapon")
   + Math.floor(gearBonus(ch,"accessory")/2)) * guildBuff(ch) * collectionBuff(ch) * setBonus(ch)
-  * (fb && fb.kind === "atk" ? 1 + fb.pct/100 : 1) * petMul(ch,"atk") * paragonMul(ch)) + affixSum(ch,"atk"); };
+  * (fb && fb.kind === "atk" ? 1 + fb.pct/100 : 1) * petMul(ch,"atk") * paragonMul(ch) * awakenAtkMul(ch)) + affixSum(ch,"atk"); };
 const defOf = ch => Math.floor((CLASSES[ch.cls].def + Math.floor(ch.level*0.8) + gearBonus(ch,"armor")
   + affixSum(ch,"def")) * (ch.buffKind==="def" && Date.now()<ch.buffUntil ? 1.5 : 1) * petMul(ch,"def"));
 export const titleUnlocked = (ch,id) => { const t=TITLES.find(x=>x.id===id);
@@ -1053,7 +1068,7 @@ function ensureDaily(ch){
   const t = todayStr();
   if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyLife = 0; ch.dailyClaimed = []; }
 }
-// v8.14 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
+// v8.15 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
 function ensureTreasure(ch){
   if (typeof ch.treasureMaps !== "number") ch.treasureMaps = 0;
   if (typeof ch.treasureDigs !== "number") ch.treasureDigs = 0;
@@ -2552,6 +2567,8 @@ function mePayload(ch){
     abyss: (()=>{ ensureAbyssWeek(ch); return { coins:ch.abyssCoins||0,
       shards:ch.riftShards||0, best:ch.abyssBest||0, weekBest:ch.abyssWeekBest||0,
       shop:ABYSS_SHOP, leaderboard:abyssLeaderboard() }; })(),
+    awakening: { current: ch.awakening || "", options: AWAKENINGS[ch.cls] || [],
+      needLevel:60, costGold:100000, costShards:20 },
     treasure: (()=>{ ensureTreasure(ch); return { maps:ch.treasureMaps,
       claimedToday: ch.treasureDate === todayStr(), digs:ch.treasureDigs,
       total:ch.treasureTotal, best:ch.treasureBest, chestKills:ch.treasureChestKills,
@@ -2743,6 +2760,20 @@ export function createServer(){
       ch.tutorialStep = step + 1; save();
       return ok({ text:`🎓 新手任務「${cur.title}」完成！獎勵已發放`,
         tutorial:tutorialPayload(ch) });
+    }
+    if (url.pathname === "/api/awaken" && req.method === "POST"){
+      if (need()) return;
+      const opt = (AWAKENINGS[ch.cls]||[]).find(a => a.id === body.id);
+      if (!opt) return json(res, 400, { error:"覺醒路線不存在" });
+      if (ch.awakening) return json(res, 400, { error:"已完成覺醒，無法更改路線" });
+      if (ch.level < 60) return json(res, 400, { error:`需要 Lv60 才能覺醒（目前 Lv${ch.level}）` });
+      if (ch.gold < 100000 || (ch.riftShards||0) < 20)
+        return json(res, 400, { error:"需要 100,000 金＋20 裂隙碎片" });
+      ch.gold -= 100000; ch.riftShards -= 20; ch.awakening = opt.id;
+      ch.hp = maxHp(ch); save();
+      broadcast({ type:"event", kind:"announce",
+        text:`🌟【全服公告】${ch.name} 覺醒為【${opt.name}】！${opt.desc}` });
+      return ok({ text:`🌟 覺醒成功！成為【${opt.name}】，${opt.desc}，生命全回復` });
     }
     if (url.pathname === "/api/treasure/claim" && req.method === "POST"){
       if (need()) return;
@@ -3123,7 +3154,7 @@ export function createServer(){
           return json(res, 400, { error:`世界 BOSS 冷卻中，約 ${Math.ceil((state.worldBossNextAt-Date.now())/60000)} 分鐘後刷新` });
         spawnWorldBoss();
       }
-      ch.zone = 0; ch.x = WORLD.BOSS.x; ch.y = 470; save();
+      ch.zone = 0; ch.x = WORLD.BOSS.x; ch.y = 752; save();
       return ok({ text:"🐲 前往試煉平原討伐蒼穹古龍！" });
     }
     if (url.pathname === "/api/siege/start" && req.method === "POST"){

@@ -25,7 +25,7 @@ async function api(p, body, token, admin){
 }
 
 test("v3.4 signed session: verify, tamper, expiry", async () => {
-  assert.equal(VERSION, "8.14");
+  assert.equal(VERSION, "8.15");
   await api("/api/register", { username:"sessalice", password:"secret1" });
   const { data } = await api("/api/login", { username:"sessalice", password:"secret1" });
   assert.match(data.token, /^v1\./, "login returns signed token");
@@ -43,7 +43,7 @@ test("v3.4 signed session: verify, tamper, expiry", async () => {
   await api("/api/character", { name:"sessalice", cls:"knight" }, data.token);
   const me = await api("/api/me", null, data.token);
   assert.equal(me.status, 200);
-  assert.equal(me.data.version, "8.14");
+  assert.equal(me.data.version, "8.15");
 });
 
 test("GM kick and ban revoke sessions (epoch)", async () => {
@@ -92,7 +92,7 @@ test("manifest relative paths + Pages workflow test gate, frontend only", () => 
   assert.match(index, /location\.replace\("online\.html"/);
   assert.match(index, /href="single\.html"/);
   const single = fs.readFileSync(new URL("../single.html", import.meta.url), "utf8");
-  assert.match(single, /單機測試版 v8\.14/);
+  assert.match(single, /單機測試版 v8\.15/);
   assert.match(wf, /npm run build/); // dist 含 single.html
   const render = fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8");
   assert.match(render, /SESSION_SECRET/);
@@ -104,10 +104,10 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
   assert.equal(anon.status, 401, "anonymous reports rejected");
   const login = await api("/api/login", { username:"sessalice", password:"secret1" });
   const r1 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"8.14", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"8.15", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r1.status, 200); assert.equal(r1.data.deduped, false);
   const r2 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"8.14", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"8.15", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r2.data.deduped, true, "same message within 60s deduped");
   const ov = await api("/api/admin/overview", null, null, true);
   assert.ok(ov.data.clientErrors24h >= 1);
@@ -121,7 +121,7 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
 test("v3.5 frontend: version banner, reconnect overlay, adaptive quality", () => {
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
-  assert.match(online, /const CLIENT_VERSION="8\.14"/);
+  assert.match(online, /const CLIENT_VERSION="8\.15"/);
   assert.match(online, /function checkVersion\(serverVersion\)/);
   assert.match(online, /id="version-banner"/);
   assert.match(online, /reportClientError\("draw"/);
@@ -854,4 +854,24 @@ test("v8.14 sprite integrity and gear fit", () => {
   assert.match(art,/v8\.14 翼根貼肩/);
   for (const n of ["mon-u03","mon-u06","mon-u07","hero-monarch-atk","gear-cape-violet"])
     assert.ok(fs.existsSync(new URL("../assets/"+n+".webp", import.meta.url)), n);
+});
+
+test("v8.15 awakening routes and bigger world", async () => {
+  const srv=fs.readFileSync(new URL("../server/server.mjs", import.meta.url),"utf8");
+  assert.match(srv,/AWAKENINGS/);
+  assert.match(srv,/W:3424, H:2144/);
+  for (const n of ["icon-awaken-paladin","icon-awaken-emperor"])
+    assert.ok(fs.existsSync(new URL("../assets/"+n+".webp", import.meta.url)), n);
+  await api("/api/register", { username:"awaken1", password:"secret1" });
+  const login = await api("/api/login", { username:"awaken1", password:"secret1" });
+  await api("/api/character", { name:"覺醒者", cls:"monarch" }, login.data.token);
+  const low = await api("/api/awaken", { id:"emperor" }, login.data.token);
+  assert.equal(low.status, 400);
+  const ch = __state.characters["awaken1"];
+  ch.level = 60; ch.gold = 200000; ch.riftShards = 30;
+  const okRes = await api("/api/awaken", { id:"emperor" }, login.data.token);
+  assert.equal(okRes.status, 200);
+  assert.equal(okRes.data.me.awakening.current, "emperor");
+  const again = await api("/api/awaken", { id:"overlord" }, login.data.token);
+  assert.equal(again.status, 400);
 });

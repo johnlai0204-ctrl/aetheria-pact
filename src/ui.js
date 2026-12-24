@@ -460,7 +460,7 @@
   function drawBigMap(){
     var cv = $("bigmap"), c = cv.getContext("2d");
     var small = selfPos && selfPos.small;
-    var W = small ? 960 : 2140, H = small ? 600 : 1340;
+    var W = small ? 960 : 3424, H = small ? 600 : 2144;
     var X = function(x){ return x / W * 800; }, Y = function(y){ return y / H * 500; };
     c.fillStyle = "#eef6df"; c.fillRect(0, 0, 800, 500);
     if (!small){
@@ -468,21 +468,21 @@
       c.fillStyle = "rgba(232,106,94,.35)"; c.fillRect(X(650), 0, X(1490) - X(650), Y(430)); // BOSS 區
       c.fillStyle = "rgba(127,200,110,.28)"; c.fillRect(0, Y(430), X(1450), 500 - Y(430)); // 練功區
       c.strokeStyle = "rgba(169,140,100,.9)"; c.lineWidth = 5; c.beginPath();
-      c.moveTo(X(1070), Y(1300)); c.lineTo(X(1070), Y(240));
+      c.moveTo(X(1712), Y(2080)); c.lineTo(X(1712), Y(384));
       c.moveTo(X(220), Y(760)); c.lineTo(X(1930), Y(760)); c.stroke(); c.lineWidth = 1;
       c.font = "bold 20px sans-serif"; c.textAlign = "center"; c.fillStyle = "#7a5c33";
       c.fillText("🌿 練功區", X(560), Y(760));
       c.fillText("⚔️ 菁英區", X(1760), Y(760));
-      c.fillText("👑 BOSS 區", X(1070), Y(210));
-      c.font = "30px serif"; c.fillText("👑", X(1070), Y(240) + 34);
+      c.fillText("👑 BOSS 區", X(1712), Y(336));
+      c.font = "30px serif"; c.fillText("👑", X(1712), Y(384) + 34);
       // 安全區＋商人/傳送標記
       c.fillStyle = "rgba(255,233,168,.95)"; c.beginPath();
-      c.arc(X(1070), Y(1120), 200 / W * 800, 0, 7); c.fill();
+      c.arc(X(1712), Y(1792), 320 / W * 800, 0, 7); c.fill();
       c.strokeStyle = "#c9a86a"; c.lineWidth = 2; c.stroke(); c.lineWidth = 1;
       c.font = "bold 18px sans-serif"; c.fillStyle = "#7a5c33";
-      c.fillText("🏠 村莊安全區", X(1070), Y(1120) - 6);
+      c.fillText("🏠 村莊安全區", X(1712), Y(1792) - 6);
       c.font = "15px sans-serif";
-      c.fillText("🏪 商人・🌀 傳送點", X(1070), Y(1120) + 18);
+      c.fillText("🏪 商人・🌀 傳送點", X(1712), Y(1792) + 18);
       // 釣魚/採集點
       c.font = "22px serif";
       lifeNodePos(selfPos && selfPos.zoneIdx).forEach(function(n){ c.fillText(n.icon, X(n.x), Y(n.y)); });
@@ -508,8 +508,8 @@
   $("bigmap").addEventListener("pointerdown", function(e){
     var r = e.currentTarget.getBoundingClientRect();
     var small = selfPos && selfPos.small;
-    var x = (e.clientX - r.left) / r.width * (small ? 960 : 2140);
-    var y = (e.clientY - r.top) / r.height * (small ? 600 : 1340);
+    var x = (e.clientX - r.left) / r.width * (small ? 960 : 3424);
+    var y = (e.clientY - r.top) / r.height * (small ? 600 : 2144);
     document.dispatchEvent(new CustomEvent("aetheria:mapgo", { detail:{ x:x, y:y } }));
     closeBigMap();
   });
@@ -708,10 +708,10 @@
   }
   function drawMapMarkers(mm, M){
     // 村莊/商店/鐵匠/任務村長（世界座標與 v7.9 村莊建築一致）
-    drawMapIcon(mm, "map-village", M(1070,1245).x, M(1070,1245).y, 15);
+    drawMapIcon(mm, "map-village", M(1712,1992).x, M(1712,1992).y, 15);
     drawMapIcon(mm, "map-shop", M(845,1025).x, M(845,1025).y, 12);
     drawMapIcon(mm, "map-smithy", M(1295,1025).x, M(1295,1025).y, 12);
-    drawMapIcon(mm, "map-quest", M(1070,1005).x, M(1070,1005).y, 12);
+    drawMapIcon(mm, "map-quest", M(1712,1608).x, M(1712,1608).y, 12);
   }
 
   /* v8.8 角色頭像與稱號徽章 */

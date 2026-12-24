@@ -6,23 +6,23 @@ const Art = require("../src/art.js");
 const { Iso } = Art;
 
 test("big world size ~5x area and regions", () => {
-  assert.equal(Iso.W, 2140); assert.equal(Iso.H, 1340);
+  assert.equal(Iso.W, 3424); assert.equal(Iso.H, 2144);
   const ratio = (Iso.W*Iso.H)/(960*600);
-  assert.ok(ratio > 4.8 && ratio < 5.2, `area ratio ${ratio}`);
+  assert.ok(ratio > 12.5 && ratio < 13, `area ratio ${ratio}`);
   assert.equal(Iso.regionAt(Iso.SAFE.x, Iso.SAFE.y).id, "safe");
   assert.equal(Iso.regionAt(600, 800).id, "training");
-  assert.equal(Iso.regionAt(1800, 900).id, "elite");
+  assert.equal(Iso.regionAt(2600, 900).id, "elite");
   assert.equal(Iso.regionAt(Iso.BOSS_POS.x, Iso.BOSS_POS.y).id, "boss");
   assert.ok(Iso.isSafe(Iso.SAFE.x+100, Iso.SAFE.y));
   assert.ok(!Iso.isSafe(600, 800));
 });
 
 test("camera projection roundtrip world->screen->world", () => {
-  const cams = [null, Iso.cameraFor(1070,1120,null), Iso.cameraFor(300,300,null),
+  const cams = [null, Iso.cameraFor(1712,1792,null), Iso.cameraFor(300,300,null),
     Iso.cameraFor(2000,1200,null), {fit:true,x:0,y:0}];
   for (const cam of cams)
-    for (let x = 0; x <= 2140; x += 214)
-      for (let y = 0; y <= 1340; y += 134) {
+    for (let x = 0; x <= 3424; x += 342)
+      for (let y = 0; y <= 2144; y += 214) {
         const s = Iso.project(x, y, cam);
         const w = Iso.unproject(s.x, s.y, cam);
         assert.ok(Math.abs(w.x - x) < 1e-6, `x ${w.x} != ${x}`);
@@ -72,10 +72,10 @@ test("screen vector to world: joystick up = screen up, analog kept", () => {
 });
 
 test("minimap mapping roundtrip and clamp", () => {
-  for (const [x,y] of [[0,0],[1070,1120],[2140,1340],[600,800]]){
+  for (const [x,y] of [[0,0],[1712,1792],[3424,2144],[960,1280]]){
     const m = Iso.worldToMinimap(x,y,false), w = Iso.minimapToWorld(m.x,m.y,false);
-    assert.ok(Math.abs(w.x-Math.max(24,Math.min(2116,x))) < 1e-6);
-    assert.ok(Math.abs(w.y-Math.max(24,Math.min(1316,y))) < 1e-6);
+    assert.ok(Math.abs(w.x-Math.max(24,Math.min(3400,x))) < 1e-6);
+    assert.ok(Math.abs(w.y-Math.max(24,Math.min(2120,y))) < 1e-6);
   }
   const c = Iso.minimapToWorld(-50, 999, false);
   assert.equal(c.x, 24); assert.equal(c.y, Iso.H-24);
