@@ -934,3 +934,11 @@ body.immersive .fab-atk{width:68px;height:68px}
 body.immersive .fab{width:46px;height:46px;font-size:20px}
 body.immersive .fab-col{bottom:calc(142px + env(safe-area-inset-bottom))}
 .skillbar button{overflow:hidden}
+
+/* v6.2 目標資訊窗不擋戰鬥：沉浸模式移到右上小地圖下方、縮小半透明 */
+body.immersive #target-frame{top:calc(138px + env(safe-area-inset-top));left:auto;
+  right:calc(10px + env(safe-area-inset-right));transform:none;width:168px;
+  opacity:.88;pointer-events:none;padding:5px 8px}
+body.immersive #target-frame .tf-name{font-size:12px}
+body.immersive #target-frame .tf-meta{display:none}
+body.immersive #target-frame .tf-bar{height:11px}
