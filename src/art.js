@@ -1177,6 +1177,8 @@ const SPRITES={};
 if(typeof Image!=="undefined"&&typeof location!=="undefined"){
   for(const n of ["hero-knight","hero-ranger","hero-warlock","hero-monarch",
     "hero-knight-atk","hero-ranger-atk","hero-warlock-atk","hero-monarch-atk",
+    "hero-knight-back","hero-ranger-back","hero-warlock-back","hero-monarch-back",
+    "hero-knight-side","hero-ranger-side","hero-warlock-side","hero-monarch-side",
     "mon-slime","mon-orc","mon-skeleton","mon-wolf","mon-mushroom","mon-dragon",
     "bg-house","bg-tree","bg-fountain","bg-stall",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
@@ -1208,7 +1210,9 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const atkAgeMs=opts.atkAt?(opts.now||Date.now())-opts.atkAt:null;
   const swinging=atkAgeMs!=null&&atkAgeMs<320&&spriteReady("hero-"+cls+"-atk");
   if(spriteReady("hero-"+cls)){ if(!opts.skipShadow)shadow(ctx,x,y+4,22,{quality:opts.quality,alpha:0.36});
-    drawSprite(ctx,swinging?"hero-"+cls+"-atk":"hero-"+cls,x,y+6,swinging?92:86,face<0,
+    const dirSpr=opts.dir&&opts.dir!=="front"&&spriteReady("hero-"+cls+"-"+opts.dir)
+      ?"hero-"+cls+"-"+opts.dir:"hero-"+cls;
+    drawSprite(ctx,swinging?"hero-"+cls+"-atk":dirSpr,x,y+6,swinging?92:86,face<0,
       {now:opts.now,moving:opts.moving,phase:x*0.01,atkAge:atkAgeMs,dirY:opts.dirY||0}); return; } // v6.5 揮刀動作＋方向
   const col=opts.color||(ART_CLASSES[cls]||ART_CLASSES.knight).color;
   const nowMs=opts.now||Date.now(), t=nowMs/1000;
