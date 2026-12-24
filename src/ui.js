@@ -181,7 +181,10 @@
     if (sig === lastBuffSig) return; // 內容未變不重繪 DOM
     lastBuffSig = sig;
     buffRow.innerHTML = buffs.map(function(b){
-      return '<span class="buff-chip" data-tip="' + esc(b.label || "") + '">' + esc(b.icon || "✨") +
+      var iconHtml = /^icon-/.test(b.icon || "")
+        ? '<img class="buff-icon" src="assets/' + b.icon + '.webp" alt="">'
+        : esc(b.icon || "✨"); // v8.7 狀態圖示
+      return '<span class="buff-chip" data-tip="' + esc(b.label || "") + '">' + iconHtml +
         "<b>" + esc(b.text || "") + "</b>" +
         (b.until ? "<small>" + fmtLeft(b.until) + "</small>" : "") + "</span>";
     }).join("");
@@ -688,8 +691,29 @@
     }, 950);
   }
 
+  /* v8.7 小地圖標記圖示 */
+  var mapIcons = {};
+  function drawMapIcon(mm, name, x, y, size){
+    var img = mapIcons[name];
+    if (!img){ img = new Image(); img.src = "assets/icon-" + name + ".webp";
+      mapIcons[name] = img; }
+    if (img.complete && img.naturalWidth > 0){
+      mm.drawImage(img, x - size/2, y - size/2, size, size); return true;
+    }
+    return false;
+  }
+  function drawMapMarkers(mm, M){
+    // 村莊/商店/鐵匠/任務村長（世界座標與 v7.9 村莊建築一致）
+    drawMapIcon(mm, "map-village", M(1070,1245).x, M(1070,1245).y, 15);
+    drawMapIcon(mm, "map-shop", M(845,1025).x, M(845,1025).y, 12);
+    drawMapIcon(mm, "map-smithy", M(1295,1025).x, M(1295,1025).y, 12);
+    drawMapIcon(mm, "map-quest", M(1070,1005).x, M(1070,1005).y, 12);
+  }
+
   window.AetheriaUI = {
     showLoading: showLoading,
+    drawMapIcon: drawMapIcon,
+    drawMapMarkers: drawMapMarkers,
     settings: settings,
     saveSettings: save,
     goTab: goTab,

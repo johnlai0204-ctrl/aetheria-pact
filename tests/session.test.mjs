@@ -25,7 +25,7 @@ async function api(p, body, token, admin){
 }
 
 test("v3.4 signed session: verify, tamper, expiry", async () => {
-  assert.equal(VERSION, "8.6");
+  assert.equal(VERSION, "8.7");
   await api("/api/register", { username:"sessalice", password:"secret1" });
   const { data } = await api("/api/login", { username:"sessalice", password:"secret1" });
   assert.match(data.token, /^v1\./, "login returns signed token");
@@ -43,7 +43,7 @@ test("v3.4 signed session: verify, tamper, expiry", async () => {
   await api("/api/character", { name:"sessalice", cls:"knight" }, data.token);
   const me = await api("/api/me", null, data.token);
   assert.equal(me.status, 200);
-  assert.equal(me.data.version, "8.6");
+  assert.equal(me.data.version, "8.7");
 });
 
 test("GM kick and ban revoke sessions (epoch)", async () => {
@@ -92,7 +92,7 @@ test("manifest relative paths + Pages workflow test gate, frontend only", () => 
   assert.match(index, /location\.replace\("online\.html"/);
   assert.match(index, /href="single\.html"/);
   const single = fs.readFileSync(new URL("../single.html", import.meta.url), "utf8");
-  assert.match(single, /單機測試版 v8\.6/);
+  assert.match(single, /單機測試版 v8\.7/);
   assert.match(wf, /npm run build/); // dist 含 single.html
   const render = fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8");
   assert.match(render, /SESSION_SECRET/);
@@ -104,10 +104,10 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
   assert.equal(anon.status, 401, "anonymous reports rejected");
   const login = await api("/api/login", { username:"sessalice", password:"secret1" });
   const r1 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"8.6", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"8.7", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r1.status, 200); assert.equal(r1.data.deduped, false);
   const r2 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"8.6", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"8.7", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r2.data.deduped, true, "same message within 60s deduped");
   const ov = await api("/api/admin/overview", null, null, true);
   assert.ok(ov.data.clientErrors24h >= 1);
@@ -121,7 +121,7 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
 test("v3.5 frontend: version banner, reconnect overlay, adaptive quality", () => {
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
-  assert.match(online, /const CLIENT_VERSION="8\.6"/);
+  assert.match(online, /const CLIENT_VERSION="8\.7"/);
   assert.match(online, /function checkVersion\(serverVersion\)/);
   assert.match(online, /id="version-banner"/);
   assert.match(online, /reportClientError\("draw"/);
@@ -770,4 +770,14 @@ test("v8.6 loading screen art and swipe-close guard", () => {
   const ui=fs.readFileSync(new URL("../src/ui.js", import.meta.url),"utf8");
   assert.match(ui,/showLoading/);
   assert.match(ui,/dx > 90 && dx > Math\.abs\(dy\) \* 1\.8/);
+});
+
+test("v8.7 minimap and buff icons exist and are wired", () => {
+  for(const n of ["map-village","map-shop","map-smithy","map-boss","map-portal",
+    "map-quest","map-home","map-pet","buff-food","buff-home","buff-pet",
+    "buff-lucky","buff-exp","buff-gold","buff-shield","buff-speed"])
+    assert.ok(fs.existsSync(new URL(`../assets/icon-${n}.webp`, import.meta.url)), n);
+  const ui=fs.readFileSync(new URL("../src/ui.js", import.meta.url),"utf8");
+  assert.match(ui,/drawMapMarkers/);
+  assert.match(ui,/buff-icon/);
 });

@@ -33,7 +33,7 @@ function teleportToNode(u, nodeId){
 }
 
 test("v2.5 config: fish tables, recipes, nodes per zone", () => {
-  assert.equal(VERSION, "8.6");
+  assert.equal(VERSION, "8.7");
   assert.equal(FISH.length, 5);
   assert.ok(FISH.every(t => t.length === 3)); // 普通/稀有/傳說
   assert.ok(FISH[4][0][2] > FISH[0][0][2]);   // 高階地圖魚價更高
@@ -206,7 +206,7 @@ test("daily life quest + old save migration", async () => {
   // 模擬 v2.3 舊存檔：刪掉生活欄位
   delete ch.life; delete ch.lifeInv; delete ch.foodBuff; delete ch.dailyLife;
   const me = (await api("/api/me", null, token)).data;
-  assert.equal(me.version, "8.6");
+  assert.equal(me.version, "8.7");
   assert.equal(ch.life.fish.lv, 1);
   assert.deepEqual(ch.lifeInv, []);
   assert.equal(ch.foodBuff, null);

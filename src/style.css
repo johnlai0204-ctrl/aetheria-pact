@@ -1011,3 +1011,7 @@ body.immersive.immersive-menu-open #immersive-close{z-index:76}
 #loading-screen .load-tip{margin-top:12px;font-size:14px;color:#e8e2d0}
 /* v8.6 選單面板只允許縱向捲動手勢 */
 body aside{touch-action:pan-y}
+
+/* v8.7 狀態圖示 */
+.buff-icon{width:20px;height:20px;object-fit:contain;vertical-align:-5px;
+  border-radius:5px;margin-right:3px}
