@@ -28,7 +28,9 @@ self.addEventListener("fetch", e => {
         .then(r => r || caches.match("online.html"))));
     return;
   }
+  const isAsset = /\.(webp|png|jpg)$/.test(url.pathname); // v8.18 圖片快取優先不回源，省流量加速
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(hit => {
+    if (hit && isAsset) return hit;
     const update = fetch(e.request).then(r => {
       if (r.ok){ const copy = r.clone();
         caches.open(CACHE).then(c => c.put(e.request, copy)); }

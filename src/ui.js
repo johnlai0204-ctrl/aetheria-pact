@@ -142,6 +142,31 @@
   weatherChip.id = "weather-chip"; weatherChip.setAttribute("aria-label", "目前時段與天氣");
   weatherChip.hidden = true;
   if (wrap){ wrap.appendChild(targetFrame); wrap.appendChild(buffRow); wrap.appendChild(weatherChip); }
+  /* v8.18 PWA 安裝提示：可安裝時顯示按鈕，已安裝/已關閉不再打擾 */
+  (function(){
+    var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches)
+      || navigator.standalone === true;
+    if (standalone || localStorage.getItem("aetheria-pwa-dismissed")) return;
+    var deferred = null;
+    var btn = document.createElement("button");
+    btn.id = "pwa-install"; btn.type = "button"; btn.hidden = true;
+    btn.textContent = "📲 安裝蒼穹盟約到桌面";
+    btn.onclick = function(){
+      if (deferred){ deferred.prompt();
+        deferred.userChoice.then(function(){ btn.hidden = true; deferred = null; }); }
+      else { btn.textContent = "iPhone：分享 → 加入主畫面"; }
+    };
+    var close = document.createElement("span");
+    close.textContent = " ✕"; close.setAttribute("aria-label","關閉安裝提示");
+    close.onclick = function(e){ e.stopPropagation(); btn.hidden = true;
+      try { localStorage.setItem("aetheria-pwa-dismissed","1"); } catch(err){} };
+    btn.appendChild(close);
+    document.body.appendChild(btn);
+    window.addEventListener("beforeinstallprompt", function(e){
+      e.preventDefault(); deferred = e; btn.hidden = false; });
+    if (/iPhone|iPad/.test(navigator.userAgent))
+      setTimeout(function(){ if (!deferred) btn.hidden = false; }, 4000);
+  })();
   var lastWeatherSig = "";
   function setWeather(text){
     if (!text){ if (!weatherChip.hidden){ weatherChip.hidden = true; lastWeatherSig = ""; } return; }

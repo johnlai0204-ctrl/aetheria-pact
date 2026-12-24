@@ -755,7 +755,7 @@ function drawAmbientMotes(ctx,z,mode,now=Date.now(),opts={}){
 const ISO_GROUND_OFF={x:0,y:0}; // 相容舊呼叫
 function cellRand(seed){ let x=(seed%2147483646)+1;
   return ()=>{ x=(x*1103515245+12345)%2147483648; return x/2147483648; }; }
-function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
+function drawGroundRaw(c,z,mode,cam,now=Date.now(),opts={}){
   const fxQ=normalizeQuality(opts.quality);
   const key=mode==="arena"?"arena":mode==="siege"?"siege":mode==="onsen"?"onsen":mode==="dungeon"?"dungeon":z.id;
   const pal=ISO_PALETTES[key]||ISO_PALETTES.plain;
@@ -849,8 +849,8 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
   }
   if(!small){
     // 分區色塊提示（菁英區暖橘、BOSS 區淡紅、安全區奶油柔光）
-    isoPoly(c,[P(1450,0),P(WW,0),P(WW,HH),P(1450,HH)],"rgba(244,160,90,.10)");
-    isoPoly(c,[P(650,0),P(1490,0),P(1490,430),P(650,430)],"rgba(232,106,94,.10)");
+    isoPoly(c,[P(2320,0),P(WW,0),P(WW,HH),P(2320,HH)],"rgba(244,160,90,.10)");
+    isoPoly(c,[P(1040,0),P(2384,0),P(2384,688),P(1040,688)],"rgba(232,106,94,.10)");
     const sv=P(Iso.SAFE.x,Iso.SAFE.y);
     const vg=c.createRadialGradient(sv.x,sv.y,8,sv.x,sv.y,190);
     vg.addColorStop(0,"rgba(255,244,200,.5)"); vg.addColorStop(1,"rgba(255,244,200,0)");
@@ -907,6 +907,29 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
   const vn=c.createRadialGradient(480,300,330,480,300,680);
   vn.addColorStop(0,"rgba(255,248,220,0)"); vn.addColorStop(1,"rgba(160,120,60,.18)");
   c.fillStyle=vn; c.fillRect(0,0,960,600);
+}
+// v8.18 效能：地面離屏快取（鏡頭量化 64 世界單位＋天氣/時段分桶，2 秒刷新雲層）
+let groundCache={key:"",cv:null,cx:0,cy:0};
+function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
+  if(!cam||cam.fit||typeof document==="undefined")return drawGroundRaw(c,z,mode,cam,now,opts);
+  const env=opts.env||null;
+  const key=[mode,z&&z.id,opts.quality||"",env?env.weather.id:"",env?Math.round(env.darkness*10):0,
+    env?Math.round(env.warm*10):0,Math.floor(now/2000),
+    Math.round(cam.cx/64),Math.round(cam.cy/64)].join("|");
+  if(groundCache.key!==key){
+    if(!groundCache.cv){ groundCache.cv=document.createElement("canvas");
+      groundCache.cv.width=1120; groundCache.cv.height=760; }
+    const g=groundCache.cv.getContext("2d");
+    const cx0=Math.round(cam.cx/64)*64, cy0=Math.round(cam.cy/64)*64;
+    g.save(); g.translate(80,80);
+    drawGroundRaw(g,z,mode,{cx:cx0,cy:cy0,scale:cam.scale},now,opts);
+    g.restore();
+    groundCache={key,cv:groundCache.cv,cx:cx0,cy:cy0};
+  }
+  const s=cam.scale||Iso.SCALE;
+  const dx=-((cam.cx-cam.cy)-(groundCache.cx-groundCache.cy))*s;
+  const dy=-((cam.cx+cam.cy)-(groundCache.cx+groundCache.cy))*s/2;
+  c.drawImage(groundCache.cv,dx-80,dy-80);
 }
 const drawIsoGround=drawGround; // 相容舊名（新簽名 drawGround(ctx,z,mode,cam)）
 let isoSceneryCache={key:"",list:[]};
