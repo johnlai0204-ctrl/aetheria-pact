@@ -1199,7 +1199,10 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
   ctx.save(); ctx.translate(x+(flip?-lunge:lunge),y+bobY+(anim.dirY||0)*lunge*0.55);
   ctx.rotate((flip?-tilt:tilt)+dirTilt);
   ctx.scale((flip?-1:1)*stretch*breathe*dirScale,squash/breathe*dirScale);
-  ctx.drawImage(img,-w/2,-h,w,h); ctx.restore(); } // v6.4 細膩動畫
+  if(anim.alpha!=null)ctx.globalAlpha=anim.alpha;
+  if(anim.flash)ctx.filter=`brightness(${1+anim.flash*2.2}) saturate(${1-anim.flash*0.7})`;
+  ctx.drawImage(img,-w/2,-h,w,h);
+  ctx.restore(); } // v6.4 細膩動畫 v6.6 受擊閃白
 
 function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const atkAgeMs=opts.atkAt?(opts.now||Date.now())-opts.atkAt:null;
@@ -1528,7 +1531,8 @@ function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
   if(spr&&spriteReady(spr)){ const sx0=at?at.x:m.x, sy0=at?at.y:m.y;
     if(!opts.skipShadow)shadow(ctx,sx0,sy0+4,m.boss?38:24,{quality:opts.quality,alpha:0.34});
     drawSprite(ctx,spr,sx0,sy0+6,m.boss?118:76,playerX<m.x,
-      {now,moving:m.moving||m.state==="chase",phase:m.x*0.013}); return; }
+      {now,moving:m.moving||m.state==="chase",phase:m.x*0.013,
+      atkAge:opts.monAtkAge,flash:opts.monFlash,dirY:opts.monDirY||0}); return; }
   const sx=at?at.x:m.x, sy=at?at.y:m.y;
   const kind=monKind(m), q=normalizeQuality(opts.quality), t=now/1000;
   const seed=hashSeed(m.name+"|"+(m.id||"")+"|"+Math.round(m.x||0));

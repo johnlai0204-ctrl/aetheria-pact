@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v6.5 揮刀動作</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v6.6 怪物動作</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v6.5 揮刀動作（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v6.6 怪物動作（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -184,7 +184,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v6.5（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v6.6（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -197,7 +197,7 @@ let ws=null, token=null, me=null, meData=null, players=[], monsters=[], keys={},
 let moveTarget=null, auto=false, joyVec={dx:0,dy:0}, lockedId=null, selectedInv=-1;
 let floaters=[], particles=[], slashes=[], shakeUntil=0, reconnects=0, wantOnline=false;
 let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:false,nextAt:0};
-let heroFace=1, heroDirY=0, heroAtkAt=0;
+let heroFace=1, heroDirY=0, heroAtkAt=0; const monAnim=new Map(), dyingMons=[]; // v6.6 怪物動作
 /* v3.3 精緻化演出狀態（純前端，不改伺服器邏輯/存檔） */
 let heroSkillIdx=-1, heroSkillAt=0, heroHurtAt=0;
 let comboState={count:0,lastAt:0,shownAt:0};
@@ -338,7 +338,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="6.5";
+const CLIENT_VERSION="6.6";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -473,6 +473,10 @@ function onEvent(m){
     if(m.attacker){const a=playerAnim.get(m.attacker)||{};a.atkAt=Date.now();playerAnim.set(m.attacker,a);}
     if(me&&m.attacker===me.name)registerComboHit();
     slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#fde68a"});
+    { const near=monsters.length?monsters.reduce((a,b)=>
+        Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
+      if(near&&Math.hypot(near.x-m.x,near.y-m.y)<160)
+        monAnim.set(near.id,{hurtAt:Date.now()}); } // v6.6 受擊閃白
     if(m.crit)Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,
       strength:0.66,life:300,quality:UI.settings.effects});
     if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
@@ -481,8 +485,13 @@ function onEvent(m){
   if(m.kind==="hurt"&&m.x!=null){heroHurtAt=Date.now();floater(m.x,m.y-44,"-"+m.dmg,"#f87171",15);AU.SFX.hurt();
     const near=monsters.length?monsters.reduce((a,b)=>
       Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
-    if(near)Feel.hurtFrom(Math.atan2(near.y-m.y,near.x-m.x));}
-  if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);AU.SFX.monsterDeath();slowMoIfEnabled(220);
+    if(near){Feel.hurtFrom(Math.atan2(near.y-m.y,near.x-m.x));
+      monAnim.set(near.id,{...(monAnim.get(near.id)||{}),atkAt:Date.now(),
+        dirY:Math.sign(m.y-near.y)});} } // v6.6 怪物攻擊前衝
+  if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);
+    { const near=monsters.length?monsters.reduce((a,b)=>
+        Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
+      if(near)dyingMons.push({...near,t:Date.now()}); } // v6.6 死亡消散AU.SFX.monsterDeath();slowMoIfEnabled(220);
     { // v4.8 擊殺連段（kill 事件只送擊殺者）
       const now=Date.now();
       window.__killStreak=(now-(window.__killAt||0)<=8000)?(window.__killStreak||0)+1:1;
@@ -1546,7 +1555,10 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
           Art.addLight({x:m.x,y:m.y,color:"rgba(255,217,112,1)",radius:240,
             strength:0.72,life:1100,pillar:true,quality:fxQ});}
         ctx.save();ctx.translate(sp.x,sp.y);ctx.scale(1.45,1.45);ctx.translate(-sp.x,-sp.y);
+        const ma=monAnim.get(m.id)||{};
         Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480,sp,{quality:fxQ,
+          monAtkAge:ma.atkAt?now-ma.atkAt:null,monDirY:ma.dirY||0,
+          monFlash:ma.hurtAt&&now-ma.hurtAt<160?0.75*(1-(now-ma.hurtAt)/160):0,
           night:env.darkness>0.55,entranceAge:m.boss?now-(bossSeenAt.get(m.id)||now):9999});
         ctx.restore(); // v5.7 人物怪物放大、戰鬥清楚
         ctx.font="bold 12px sans-serif";
@@ -1605,6 +1617,12 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
     deathFx=deathFx.filter(f=>now-f.t<900);
     for(const f of deathFx){const sp=P(f.x,f.y);
       if(Iso.inView(sp,180))Art.drawDeathDissolve(ctx,sp.x,sp.y,now-f.t,{quality:fxQ,name:f.name});}
+    for(let i=dyingMons.length-1;i>=0;i--){const d=dyingMons[i],age=now-d.t;
+      if(age>650){dyingMons.splice(i,1);continue;}
+      const sp=P(d.x,d.y); ctx.save();ctx.globalAlpha=1-age/650;
+      ctx.translate(sp.x,sp.y+age*0.02);ctx.scale(1.45,1.45*(1-age/900));
+      ctx.translate(-sp.x,-sp.y);
+      Art.drawMonster(ctx,d,now,my?my.x:480,sp,{quality:fxQ});ctx.restore();}
     lootFx=lootFx.filter(f=>now-f.t<2600);
     for(const f of lootFx){const sp=P(f.x,f.y);
       if(Iso.inView(sp,180))Art.drawLootPillar(ctx,sp.x,sp.y,f.rar,now-f.t,fxQ);}
