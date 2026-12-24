@@ -993,7 +993,10 @@ function isoScenery(z,mode){
         {x:1712,y:1792,kind:"city-fountain",s:1.3},
         {x:2112,y:1792,kind:"city-portal",s:1.4},
         {x:1352,y:1640,kind:"shop",s:1.05},{x:2072,y:1640,kind:"smithy",s:1.05},
-        {x:1712,y:1480,kind:"guildhall",s:1.12}); }
+        {x:1712,y:1480,kind:"guildhall",s:1.12},
+        {x:1712,y:760,kind:"royal-throne",s:1.2},{x:1712,y:820,kind:"royal-king",s:1.15},
+        {x:1500,y:800,kind:"royal-banner",s:1.1},{x:1924,y:800,kind:"royal-banner",s:1.1},
+        {x:1560,y:880,kind:"royal-guard",s:1},{x:1864,y:880,kind:"royal-guard",s:1}); } // v8.36 王座
   }
   const target=small?30:300; // v8.15 大地圖場景密度維持（視野內剔除保效能）
   let guard=0;
@@ -1025,6 +1028,7 @@ function drawIsoScenery(ctx,item,cam,alpha=1,opts={}){
     shop:"bg-shop",smithy:"bg-smithy",guildhall:"bg-guildhall",inn:"bg-inn",
     "city-castle":"city-castle","city-mall":"city-mall","city-trade":"city-trade","city-race":"city-race",
     "city-house":"city-house","city-portal":"city-portal","city-fountain":"city-fountain","city-stable":"city-stable",
+    "royal-king":"royal-king","royal-throne":"royal-throne","royal-banner":"royal-banner","royal-guard":"royal-guard",
     chapel:"bg-chapel",warehouse:"bg-warehouse",alchemy:"bg-alchemy",stable:"bg-stable"}; // v7.2 場景物件包＋v7.9 村莊建築
   const BG_HEIGHT={house:120,tree:112,oak:132,tower:148,gate:124,wall:88,pillar:108,
     fence:76,signpost:78,portal:126,lamp:86,lanternpost:86,willow:126,rock:66,
@@ -1349,7 +1353,8 @@ const SPRITE_NAMES=new Set([
     ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0")),
     "mon-treasure",...Array.from({length:10},(_,i)=>"mon-t"+String(i+1).padStart(2,"0")),
     "mount-horse","mount-dragon","mount-unicorn","mount-bird","mount-wolf","mount-lion","mount-phoenix","mount-slime",
-    "city-castle","city-mall","city-trade","city-race","city-house","city-portal","city-fountain","city-stable"]); // v8.33 主城建築
+    "city-castle","city-mall","city-trade","city-race","city-house","city-portal","city-fountain","city-stable",
+    "royal-king","royal-throne","royal-banner","royal-guard"]); // v8.36 王座包
 const GROUND_NAMES=new Set(["ground-grass","ground-stone","ground-swamp","ground-sand"]);
 // v8.2 手機效能：sprite 懶載入，第一次用到才下載（原本 216 張全載入約 11MB）
 function ensureSprite(n){
