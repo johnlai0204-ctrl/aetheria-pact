@@ -49,11 +49,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const taipei = (y,mo,d,h=12,mi=0,sec=0) => Date.UTC(y,mo-1,d,h-8,mi,sec);
 
 test("v2.9 default schedule: 2026-12-30 ~ 2027-01-03 Taipei, phases + grace", () => {
-  assert.equal(VERSION, "8.19");
+  assert.equal(VERSION, "8.20");
   assert.equal(EVENT_DEF.startAt, taipei(2026,12,30,0,0));
   assert.equal(EVENT_DEF.endAt, taipei(2027,1,3,23,59,59));
   assert.equal(EVENT_DEF.newYearAt, taipei(2027,1,1,0,0));
-  assert.equal(__event.phase(taipei(2026,12,23)), "scheduled");
+  assert.equal(__event.phase(taipei(2026,12,23)), "warmup"); // v8.20 暖身期
   assert.equal(__event.phase(taipei(2026,12,30,0,0)), "active");
   assert.equal(__event.phase(taipei(2027,1,3,23,59)), "active");
   assert.equal(__event.phase(taipei(2027,1,5)), "grace");   // 寬限期兌換
@@ -220,7 +220,7 @@ test("old save migration: event fields filled, progress kept", async () => {
   assert.equal(me.data.event.coins, 0);
   assert.equal(me.data.event.tasks.length, 10);
   assert.equal(me.data.event.shop.length, 10);
-  assert.equal(me.data.version, "8.19");
+  assert.equal(me.data.version, "8.20");
   // 壞資料清理
   ch.event = { coins:-5, exchanged:["title","bogus"], claimed:["bogus"] };
   const me2 = await api("/api/me", null, token);

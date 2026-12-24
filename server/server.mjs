@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v8.19（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v8.20（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "8.19";
+export const VERSION = "8.20";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -82,7 +82,7 @@ export const ZONES = [
 // ---------- 大世界（v2.6）：野外 2140x1340（約舊 960x600 的 5 倍面積）----------
 // 分區：南村莊安全區 / 中西部練功區 / 東部菁英區 / 北部 BOSS 區；副本/攻城維持 960x600。
 export const WORLD = { W:3424, H:2144, SW:960, SH:600,
-  SAFE:{x:1712,y:1792,r:320}, BOSS:{x:1712,y:384}, ACTIVATE_R:640 }; // v8.19 地圖擴大 1.6 倍（面積 2.56 倍，AI 啟用半徑不變保效能）
+  SAFE:{x:1712,y:1792,r:320}, BOSS:{x:1712,y:384}, ACTIVATE_R:640 }; // v8.20 地圖擴大 1.6 倍（面積 2.56 倍，AI 啟用半徑不變保效能）
 export const isSafeZone = (x,y) => Math.hypot(x-WORLD.SAFE.x,y-WORLD.SAFE.y) <= WORLD.SAFE.r;
 export function regionAt(x,y){
   if (isSafeZone(x,y)) return { id:"safe", name:"村莊安全區", icon:"🏠" };
@@ -527,7 +527,7 @@ export function petBonusPct(speciesId, lv, stage=0){
 export const EVENT_DEF = {
   id:"newyear2027", name:"蒼穹跨年祭", icon:"🎆", currency:"星火幣", currencyIcon:"✨",
   startAt:Date.UTC(2026,11,29,16,0,0), endAt:Date.UTC(2027,0,3,15,59,59),
-  graceDays:7, newYearAt:Date.UTC(2026,11,31,16,0,0),
+  graceDays:7, warmupDays:7, newYearAt:Date.UTC(2026,11,31,16,0,0), // v8.20 暖身期
   loginReward:{coins:20,gold:1000}, newYearGift:{coins:50,diamond:10},
 };
 export const EVENT_TASKS = [
@@ -541,6 +541,11 @@ export const EVENT_TASKS = [
   {id:"t-visit5",scope:"total",kind:"visit",name:"活動期間拜訪家園 5 次",need:5,coins:60},
   {id:"t-kill1000",scope:"total",kind:"kill",name:"活動期間累計狩獵 1000 隻（跨年衝刺）",need:1000,coins:200},
   {id:"t-dungeon10",scope:"total",kind:"dungeon",name:"活動期間副本通關 10 次（跨年衝刺）",need:10,coins:150},
+];
+export const WARMUP_TASKS = [ // v8.20 跨年祭暖身每日任務（活動前 7 天）
+  {id:"w-kill20",scope:"daily",kind:"kill",name:"暖身狩獵 20 隻怪物",need:20,coins:15},
+  {id:"w-life3",scope:"daily",kind:"life",name:"暖身生活操作 3 次",need:3,coins:10},
+  {id:"w-dungeon1",scope:"daily",kind:"dungeon",name:"暖身副本通關 1 次",need:1,coins:15},
 ];
 export const EVENT_SHOP = [
   {id:"title",name:"限定稱號【跨年星火使者】",icon:"🏷️",cost:300,unique:true,desc:"永久稱號"},
@@ -739,7 +744,7 @@ function migrateItem(it, level=1){
 }
 function migrateChar(ch){
   if (!ch) return ch;
-  const legacyWorld = ch.worldVer !== 3; const scaleWorld = ch.worldVer === 2; // v8.19 地圖擴大座標等比放大 // 須在 defs 補預設前判定（v2.6 大世界 migration）
+  const legacyWorld = ch.worldVer !== 3; const scaleWorld = ch.worldVer === 2; // v8.20 地圖擴大座標等比放大 // 須在 defs 補預設前判定（v2.6 大世界 migration）
   const c = CLASSES[ch.cls] || CLASSES.knight;
   ch.cls = CLASSES[ch.cls] ? ch.cls : "knight";
   const defs = { level:1, exp:0, hp:c.hp, mp:c.mp, gold:500, diamond:0, seal:0, potions:10, scrolls:3,
@@ -896,10 +901,10 @@ function migrateChar(ch){
 }
 function migrateGuild(g){
   g.level ??= 1; g.contrib ??= 0; g.members ??= []; g.taxClaimedAt ??= 0;
-  g.questDate ??= ""; g.questKills ??= 0; // v8.19 公會每日任務
+  g.questDate ??= ""; g.questKills ??= 0; // v8.20 公會每日任務
   return g;
 }
-// v8.19 公會每日任務：全盟共同擊殺目標，達成後成員各領獎＋個人貢獻點
+// v8.20 公會每日任務：全盟共同擊殺目標，達成後成員各領獎＋個人貢獻點
 export const guildQuestTarget = g => 100 + g.level * 50;
 export function ensureGuildQuest(g){
   migrateGuild(g);
@@ -1006,9 +1011,9 @@ export function gearSetInfo(ch){
 }
 const setBonus = ch => gearSetInfo(ch).atkMul;
 export const gearFxOf = ch => { const g=gearSetInfo(ch);
-  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.19 裝備外觀
+  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.20 裝備外觀
 export const paragonMul = ch => 1 + Math.min(100, ch.paragon||0) * 0.002;
-// v8.19 職業覺醒：Lv60 選路線（100,000 金＋20 裂隙碎片），攻擊/生命加成＋大招強化
+// v8.20 職業覺醒：Lv60 選路線（100,000 金＋20 裂隙碎片），攻擊/生命加成＋大招強化
 export const AWAKENINGS = {
   knight:[{id:"paladin",name:"聖騎士",icon:"🛡️",atk:1.08,hp:1.15,desc:"攻擊 +8%、生命 +15%"},
           {id:"darkknight",name:"暗黑騎士",icon:"🗡️",atk:1.18,hp:1.05,desc:"攻擊 +18%、生命 +5%"}],
@@ -1094,7 +1099,7 @@ function ensureDaily(ch){
   const t = todayStr();
   if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyLife = 0; ch.dailyClaimed = []; }
 }
-// v8.19 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
+// v8.20 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
 function ensureTreasure(ch){
   if (typeof ch.treasureMaps !== "number") ch.treasureMaps = 0;
   if (typeof ch.treasureDigs !== "number") ch.treasureDigs = 0;
@@ -1134,17 +1139,18 @@ export const eventNow = () => eventClockOverride ?? Date.now();
 export function eventPhase(now = eventNow()){
   const ev = state.event;
   if (!ev.enabled) return "disabled";
-  if (now < ev.startAt) return "scheduled";
+  if (now < ev.startAt) return now >= ev.startAt - EVENT_DEF.warmupDays*86400000 ? "warmup" : "scheduled";
   if (now <= ev.endAt) return "active";
   if (now <= ev.endAt + EVENT_DEF.graceDays*86400000) return "grace";
   return "ended";
 }
 export const eventActive = (now = eventNow()) => eventPhase(now) === "active";
+export const eventWarmup = (now = eventNow()) => eventPhase(now) === "warmup";
 function ensureEventDaily(ch, now = eventNow()){
   const d = taipeiDateStr(now);
   if (ch.event.dailyDate !== d){
     ch.event.dailyDate = d; ch.event.dailyProgress = {}; ch.event.dailyClaimed = [];
-    for (const t of EVENT_TASKS) if (t.scope === "daily") ch.event.dailyProgress[t.id] = 0;
+    for (const t of [...EVENT_TASKS, ...WARMUP_TASKS]) if (t.scope === "daily") ch.event.dailyProgress[t.id] = 0;
   }
 }
 function grantEventCoins(ch, n, reason){
@@ -1153,9 +1159,9 @@ function grantEventCoins(ch, n, reason){
   ledger(ch.id, "spark", n, "event:"+reason);
 }
 function addEventProgress(ch, kind, n = 1, client = null){
-  if (!ch || !eventActive()) return;
+  if (!ch || !(eventActive() || eventWarmup())) return;
   migrateChar(ch); ensureEventDaily(ch);
-  for (const t of EVENT_TASKS){
+  for (const t of eventWarmup() ? WARMUP_TASKS : EVENT_TASKS){
     if (t.kind !== kind) continue;
     const bag = t.scope === "daily" ? ch.event.dailyProgress : ch.event.progress;
     const claimed = t.scope === "daily" ? ch.event.dailyClaimed : ch.event.claimed;
@@ -1167,16 +1173,18 @@ function addEventProgress(ch, kind, n = 1, client = null){
 }
 function eventTaskRows(ch, now = eventNow()){
   ensureEventDaily(ch, now);
-  return EVENT_TASKS.map(t => {
+  const list = eventPhase(now) === "warmup" ? WARMUP_TASKS : EVENT_TASKS;
+  return list.map(t => {
     const progress = (t.scope === "daily" ? ch.event.dailyProgress : ch.event.progress)[t.id] || 0;
     const claimed = (t.scope === "daily" ? ch.event.dailyClaimed : ch.event.claimed).includes(t.id);
-    return { ...t, progress, claimed, ready:eventActive(now) && progress >= t.need && !claimed };
+    return { ...t, progress, claimed,
+      ready:(eventActive(now)||eventWarmup(now)) && progress >= t.need && !claimed };
   });
 }
 function eventPayload(ch, now = eventNow()){
   migrateChar(ch);
   const phase = eventPhase(now), tasks = eventTaskRows(ch, now);
-  const loginReady = phase === "active" && ch.event.loginDate !== taipeiDateStr(now);
+  const loginReady = (phase === "active" || phase === "warmup") && ch.event.loginDate !== taipeiDateStr(now);
   return { id:EVENT_DEF.id, name:EVENT_DEF.name, icon:EVENT_DEF.icon,
     currency:EVENT_DEF.currency, currencyIcon:EVENT_DEF.currencyIcon,
     enabled:state.event.enabled, phase, active:phase === "active",
@@ -1186,6 +1194,8 @@ function eventPayload(ch, now = eventNow()){
     coins:ch.event.coins, totalEarned:ch.event.totalEarned, fireworks:ch.event.fireworks,
     loginReady, loginReward:EVENT_DEF.loginReward,
     readyCount:tasks.filter(t=>t.ready).length + (loginReady ? 1 : 0), tasks,
+    leaderboard:Object.values(state.characters).map(c=>({name:c.name,total:c.event?.totalEarned||0}))
+      .sort((a,b)=>b.total-a.total).slice(0,10), // v8.20 活動排行榜
     shop:EVENT_SHOP.map(item => ({ ...item,
       owned:!!item.unique && ch.event.exchanged.includes(item.id),
       affordable:ch.event.coins >= item.cost })) };
@@ -1994,7 +2004,7 @@ function killMonster(client, m){
   }
   const mates = partyMembersOnline(client.username).filter(c => c !== client && scopeKey(c) === scopeKey(client));
   const lucky = Date.now() < (ch.luckyUntil||0); // v5.5 幸運時刻：60 秒金幣/經驗/掉落翻倍
-  const partyGoldMul = 1 + Math.min(0.3, mates.length * 0.1); // v8.19 組隊金幣加成
+  const partyGoldMul = 1 + Math.min(0.3, mates.length * 0.1); // v8.20 組隊金幣加成
   const gold = Math.floor(m.exp*(0.9+Math.random()*0.9) * petMul(ch,"gold") * (lucky?2:1) * partyGoldMul);
   ch.gold += gold; ledger(ch.id,"gold",gold,"kill:"+m.name);
   // 組隊經驗：擊殺者 +10%/同場隊員，其他同場隊員分享 30%
@@ -2012,7 +2022,7 @@ function killMonster(client, m){
     const item = makeItem(ch.level,
       (inRift||inTemple) && m.boss ? RARITIES[Math.random()<0.4?4:3] : null, null,
       inTemple ? 0.8 : inRift ? 0.6 : scope==="zone:4" ? 0.35 : 0,
-      inTemple ? "神殿" : inRift ? "星淵" : ""); // v8.19 蒼穹神殿裝備
+      inTemple ? "神殿" : inRift ? "星淵" : ""); // v8.20 蒼穹神殿裝備
     ch.inv.push(item); lootRar = item.rar;
     lootText = `，掉落【${item.rarName}】${item.icon}${item.name}`;
   }
@@ -3769,7 +3779,7 @@ export function createServer(){
     // ----- 節慶活動（v2.9）：任務領幣/登入禮包/兌換/煙火，伺服器權威 -----
     if (url.pathname === "/api/event/claim" && req.method === "POST"){
       if (need()) return;
-      if (!eventActive()) return json(res, 400, { error:"活動尚未開始或已結束（寬限期只能兌換）" });
+      if (!eventActive() && !eventWarmup()) return json(res, 400, { error:"活動尚未開始或已結束（寬限期只能兌換）" });
       const rows = eventTaskRows(ch).filter(t=>t.ready && (!body.taskId || t.id === body.taskId));
       if (!rows.length) return json(res, 400, { error:"目前沒有可領取的活動任務獎勵" });
       let coins = 0;
@@ -3783,7 +3793,7 @@ export function createServer(){
     }
     if (url.pathname === "/api/event/login-gift" && req.method === "POST"){
       if (need()) return;
-      if (!eventActive()) return json(res, 400, { error:"活動尚未開始或已結束" });
+      if (!eventActive() && !eventWarmup()) return json(res, 400, { error:"活動尚未開始或已結束" });
       const today = taipeiDateStr(eventNow());
       if (ch.event.loginDate === today)
         return json(res, 400, { error:"今日登入禮包已領取，明天再來" });
@@ -3797,7 +3807,7 @@ export function createServer(){
     if (url.pathname === "/api/event/exchange" && req.method === "POST"){
       if (need()) return;
       const phase = eventPhase();
-      if (phase !== "active" && phase !== "grace")
+      if (phase !== "active" && phase !== "grace" && phase !== "warmup")
         return json(res, 400, { error:phase==="scheduled" ? "活動尚未開始" : "活動兌換已結束" });
       const item = EVENT_SHOP.find(x=>x.id===body.itemId);
       if (!item) return json(res, 400, { error:"未知兌換品" });
