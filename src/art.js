@@ -1360,7 +1360,9 @@ const SPRITE_NAMES=new Set([
     "mount-horse","mount-dragon","mount-unicorn","mount-bird","mount-wolf","mount-lion","mount-phoenix","mount-slime",
     "city-castle","city-mall","city-trade","city-race","city-house","city-portal","city-fountain","city-stable",
     "royal-king","royal-throne","royal-banner","royal-guard",
-    "night-food","night-lantern","night-toy","night-fortune"]); // v8.37 夜市
+    "night-food","night-lantern","night-toy","night-fortune",
+    "hero-assassin","hero-assassin-atk","hero-assassin-back","hero-assassin-side","portrait-assassin",
+    ...Array.from({length:10},(_,i)=>"mon-sea"+String(i+1).padStart(2,"0"))]); // v8.50 刺客深海
 const GROUND_NAMES=new Set(["ground-grass","ground-stone","ground-swamp","ground-sand"]);
 // v8.2 手機效能：sprite 懶載入，第一次用到才下載（原本 216 張全載入約 11MB）
 function ensureSprite(n){
@@ -1932,11 +1934,14 @@ function monKind(m){
   if(/狼|犬|虎|豹|熊|豬|獸/.test(m.name)) return "beast";
   return "brute";
 }
-const MON_NAME_SPRITE={"圓耳野兔": "mon-u01", "野狼": "mon-u02", "花斑鹿": "mon-u03", "草原狐": "mon-u04", "苔背熊": "mon-u05", "苔角雄鹿": "mon-u06", "草原野牛": "mon-u07", "泡泡蝌蚪": "mon-u08", "毒蛙": "mon-u09", "蘆葦龜": "mon-u10", "沼澤蜥": "mon-u11", "螢火蜻蜓": "mon-u12", "泥沼蟹": "mon-u13", "水妖": "mon-u14", "毒霧蟾": "mon-u15", "垂柳樹妖": "mon-u16", "骸骨兵": "mon-u17", "廢墟野貓": "mon-u18", "石像鬼": "mon-u19", "燈籠幽魂": "mon-u20", "亡靈法師": "mon-u21", "鎧甲亡將": "mon-u22", "煤渣小鬼": "mon-u23", "熔岩怪": "mon-u24", "雲朵綿羊": "mon-u25", "露珠精靈": "mon-u26", "彩虹鳥": "mon-u27", "花園蜂衛": "mon-u28", "風車守衛": "mon-u29", "虛空獵犬": "mon-u30", "裂隙騎士": "mon-u31", "星核巨像": "mon-u32", "史萊姆": "mon-u33", "蘑菇精": "mon-u34", "野豬": "mon-u35", "夜巡蝙蝠": "mon-u36", "破牆蜘蛛": "mon-u37", "斷柱魔像": "mon-u38", "硫磺蝙蝠": "mon-u39", "熔火蜘蛛": "mon-u40", "火蜥蜴": "mon-u41", "黑曜甲蟲": "mon-u42", "爆裂火靈": "mon-u43", "礦坑魔像": "mon-u44", "熔核巨獸": "mon-u45", "雲絮兔": "mon-u46", "花精靈": "mon-u47", "星砂鳥": "mon-u48", "彩虹狐": "mon-u49", "裂隙浮游體": "mon-u50", "星塵傀儡": "mon-u51", "裂光蝶": "mon-u52", "星淵祭司": "mon-u53", "碎星甲蟲": "mon-u54", "暗物質史萊姆": "mon-u55", "裂隙守望者": "mon-u56", "寶箱怪": "mon-treasure", "神殿守衛":"mon-t01","聖光祭司":"mon-t02","黃金獅鷲":"mon-t03","神殿騎士":"mon-t04","聖焰鳳凰":"mon-t05","石像巨神":"mon-t06","聖杯精靈":"mon-t07","審判天使":"mon-t08","祭壇聖獸":"mon-t09","蒼穹神使":"mon-t10"}; // v8.16 蒼穹神殿
+const MON_NAME_SPRITE={"圓耳野兔": "mon-u01", "野狼": "mon-u02", "花斑鹿": "mon-u03", "草原狐": "mon-u04", "苔背熊": "mon-u05", "苔角雄鹿": "mon-u06", "草原野牛": "mon-u07", "泡泡蝌蚪": "mon-u08", "毒蛙": "mon-u09", "蘆葦龜": "mon-u10", "沼澤蜥": "mon-u11", "螢火蜻蜓": "mon-u12", "泥沼蟹": "mon-u13", "水妖": "mon-u14", "毒霧蟾": "mon-u15", "垂柳樹妖": "mon-u16", "骸骨兵": "mon-u17", "廢墟野貓": "mon-u18", "石像鬼": "mon-u19", "燈籠幽魂": "mon-u20", "亡靈法師": "mon-u21", "鎧甲亡將": "mon-u22", "煤渣小鬼": "mon-u23", "熔岩怪": "mon-u24", "雲朵綿羊": "mon-u25", "露珠精靈": "mon-u26", "彩虹鳥": "mon-u27", "花園蜂衛": "mon-u28", "風車守衛": "mon-u29", "虛空獵犬": "mon-u30", "裂隙騎士": "mon-u31", "星核巨像": "mon-u32", "史萊姆": "mon-u33", "蘑菇精": "mon-u34", "野豬": "mon-u35", "夜巡蝙蝠": "mon-u36", "破牆蜘蛛": "mon-u37", "斷柱魔像": "mon-u38", "硫磺蝙蝠": "mon-u39", "熔火蜘蛛": "mon-u40", "火蜥蜴": "mon-u41", "黑曜甲蟲": "mon-u42", "爆裂火靈": "mon-u43", "礦坑魔像": "mon-u44", "熔核巨獸": "mon-u45", "雲絮兔": "mon-u46", "花精靈": "mon-u47", "星砂鳥": "mon-u48", "彩虹狐": "mon-u49", "裂隙浮游體": "mon-u50", "星塵傀儡": "mon-u51", "裂光蝶": "mon-u52", "星淵祭司": "mon-u53", "碎星甲蟲": "mon-u54", "暗物質史萊姆": "mon-u55", "裂隙守望者": "mon-u56", "寶箱怪": "mon-treasure", "神殿守衛":"mon-t01","聖光祭司":"mon-t02","黃金獅鷲":"mon-t03","神殿騎士":"mon-t04","聖焰鳳凰":"mon-t05","石像巨神":"mon-t06","聖杯精靈":"mon-t07","審判天使":"mon-t08","祭壇聖獸":"mon-t09","蒼穹神使":"mon-t10",
+"深海水母":"mon-sea01","珊瑚守衛":"mon-sea02","巨鉗蟹將":"mon-sea03","海蛇妖":"mon-sea04",
+"沉船幽靈":"mon-sea05","深海巨鯊":"mon-sea06","珍珠蚌精":"mon-sea07","海龍侍衛":"mon-sea08",
+"深淵章魚":"mon-sea09","海神化身":"mon-sea10"}; // v8.50 深海怪
 function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
   if(!m.name) m={...m,name:""}; // AOI 遠距圓點無 name，防呆不讓整幀繪製崩掉
   const MON_SPRITE={slime:"mon-slime",brute:"mon-orc",undead:"mon-skeleton",beast:"mon-wolf",shroom:"mon-mushroom",dragon:"mon-dragon",bat:"mon-bat",spider:"mon-spider",crab:"mon-crab",golem:"mon-golem",sheep:"mon-sheep",fairy:"mon-fairy",octopus:"mon-octopus",turtle:"mon-crab",bird:"mon-bat"};
-  const spr=MON_NAME_SPRITE[m.name]||MON_SPRITE[monKind(m)];
+  const spr=MON_NAME_SPRITE[m.name.replace(/[✨🌈★]/g,"").replace(/王$/,"")]||MON_SPRITE[monKind(m)]; // v8.50 菁英稀有圖
   if(spr&&spriteReady(spr)){ const sx0=at?at.x:m.x, sy0=at?at.y:m.y;
     const hpR=m.max?clamp01((m.hp==null?m.max:m.hp)/m.max):1;
     const enraged=!!m.boss&&hpR<=0.3&&hpR>0;
