@@ -6,7 +6,7 @@
    v2.6 大世界：野外地圖 2140x1340（約舊 960x600 的 5 倍面積）＋鏡頭跟隨捲動；
    副本/攻城維持 960x600 全圖呈現。水彩暈染 blob＋柔和描邊＋粉彩色＋紙紋暖色（原創設計）。 */
 const Art = (() => {
-const ART_CLASSES = { knight:{color:"#e86a5e"}, ranger:{color:"#7fc86e"},
+const ART_CLASSES = { knight:{color:"#e63b2e"}, ranger:{color:"#3fae2a"},
   warlock:{color:"#b79ce0"}, monarch:{color:"#f4c95d"} };
 function seededRand(seed){ let x=seed||1; return ()=>{ x=(x*1103515245+12345)%2147483648; return x/2147483648; }; }
 /* ===== v3.1 光影核心：離屏柔光/陰影精靈快取＋特效密度 =====
@@ -107,7 +107,7 @@ function shade(hex,f){ const n=parseInt(hex.slice(1),16);
 function rr(c,x,y,w,h,r){ c.beginPath();
   if(c.roundRect) c.roundRect(x,y,w,h,r); else c.rect(x,y,w,h); } // 舊版 Safari 相容
 /* ===== 水彩小工具（柔和描邊、暈染色塊）===== */
-const INK="rgba(101,72,46,.55)";           // 暖棕柔描邊（取代黑色硬邊）
+const INK="rgba(38,26,18,.88)";           // v5.8 美式卡通粗描邊
 function ell(c,cx,cy,rx,ry,col,a){ c.save(); if(a!=null)c.globalAlpha=a;
   c.fillStyle=col; c.beginPath(); c.ellipse(cx,cy,rx,ry,0,0,7); c.fill(); c.restore(); }
 function circ(c,cx,cy,r,col,a){ ell(c,cx,cy,r,r,col,a); }
@@ -121,7 +121,7 @@ function blob(c,cx,cy,r,col,a,seed){ c.save(); if(a!=null)c.globalAlpha=a;
 function wline(c,x1,y1,x2,y2,col,w,a){ c.save(); if(a!=null)c.globalAlpha=a;
   c.strokeStyle=col; c.lineWidth=w; c.lineCap="round";
   c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); c.restore(); }
-function softStroke(c,w){ c.strokeStyle=INK; c.lineWidth=w||1.6; c.stroke(); }
+function softStroke(c,w){ c.strokeStyle=INK; c.lineWidth=(w||1.6)*1.7; c.stroke(); } // v5.8 粗描邊
 /* v3.3 動畫小工具：全部以時間函數求值，不建立逐幀陣列/粒子物件。 */
 const clamp01=v=>Math.max(0,Math.min(1,v));
 const smooth01=v=>{ v=clamp01(v); return v*v*(3-2*v); };
@@ -315,41 +315,41 @@ const Iso = (() => {
 /* ===== v2.1 水彩場景配色（4 地圖＋副本＋攻城）===== */
 const ISO_PALETTES={
   // 試煉平原＝夏日草原：藍天積雨雲、水彩綠意、紅瓦小屋
-  plain:{sky:["#677d91","#86919d","#989494"],sun:"#959182",hills:["#6b7a70","#576a5c","#485d50"],
-    tile:"#5b7055",tile2:"#50694b",wash:["#687b62","#7e8977","#4c6447"],path:"#8a8685",
-    edge:"#554a41",edge2:"#453c34",accent:"#684940",detail:"grass"},
+  plain:{sky:["#7ca9d1","#adc3dc","#cfc7c7"],sun:"#cec6a8",hills:["#8caa96","#70967a","#5b856b"],
+    tile:"#77a26b",tile2:"#679a5d",wash:["#89b07d","#a9bf9b","#629358"],path:"#bcb4b2",
+    edge:"#7a6351",edge2:"#635140",accent:"#9c5d4b",detail:"grass"},
   // 蛙沼澤＝晨霧濕地：柔和藍綠、水窪反光、蘆葦螢火蟲
-  swamp:{sky:["#798691","#8d939a","#999697"],sun:"#999794",hills:["#687676","#566866","#445856"],
-    tile:"#556960",tile2:"#4a5e55",wash:["#6d7d77","#7d8986","#60736f"],path:"#83807c",
-    edge:"#4c5047",edge2:"#3c4038",accent:"#3d5756",detail:"reed"},
+  swamp:{sky:["#9bb5cb","#bac6d4","#cfc9cb"],sun:"#d0ccc6",hills:["#86a2a2","#6c918d","#537c78"],
+    tile:"#6c9482",tile2:"#5d8573",wash:["#8daea2","#a4bcb6","#7aa098"],path:"#b3ada5",
+    edge:"#676f5d",edge2:"#515948",accent:"#467b79",detail:"reed"},
   // 古鎮廢墟＝黃昏石鎮：暖橘石牆、藤蔓、燈火
-  ruin:{sky:["#8a7b6e","#90857b","#989395"],sun:"#918478",hills:["#78685d","#6b584c","#5b4b40"],
-    tile:"#756c64",tile2:"#6b6259",wash:["#817971","#677161","#7c7167"],path:"#87817c",
-    edge:"#554a41",edge2:"#453c34",accent:"#684940",detail:"vine"},
+  ruin:{sky:["#c4a68b","#c9b39f","#cfc5c9"],sun:"#ccb299",hills:["#ac8b75","#9b755d","#84644e"],
+    tile:"#a49181",tile2:"#968472",wash:["#b3a393","#8a9e7e","#ae9884"],path:"#baaea4",
+    edge:"#7a6351",edge2:"#635140",accent:"#9c5d4b",detail:"vine"},
   // 熔火礦坑＝晚霞礦山：暖紅岩壁、熔岩柔光、水晶
-  mine:{sky:["#856c68","#8d7d79","#968f90"],sun:"#908076",hills:["#6e5956","#5d4541","#4b3633"],
-    tile:"#675752",tile2:"#5d4d48",wash:["#74645e","#6e5956","#7f7069"],path:"#837874",
-    edge:"#4d3e39",edge2:"#3f322e",accent:"#754a45",detail:"crystal"},
+  mine:{sky:["#bf8d84","#c6a69d","#cdbfc1"],sun:"#cbab97",hills:["#9e746e","#895951","#6f443e"],
+    tile:"#937369",tile2:"#86655b",wash:["#a58478","#9e746e","#b49587"],path:"#b6a098",
+    edge:"#705147",edge2:"#5b4139",accent:"#b25b51",detail:"crystal"},
   // 副本＝海底神殿水彩藍
-  dungeon:{sky:["#5d7586","#738594","#8f959e"],sun:"#939aa5",hills:["#4f6475","#3e5465","#314556"],
-    tile:"#5a6d7b",tile2:"#506371",wash:["#72828f","#818e9a","#647785"],path:"#878d91",
-    edge:"#424e5b",edge2:"#35404b",accent:"#886c7b",detail:"coral"},
+  dungeon:{sky:["#6f9fc2","#8fb4d2","#bcc8da"],sun:"#c1cfe5",hills:["#5d88aa","#467295","#355d80"],
+    tile:"#6e94b0",tile2:"#6087a3",wash:["#8fb0ca","#a6c0d8","#7ba2be"],path:"#b2bfc7",
+    edge:"#516983",edge2:"#40566c",accent:"#c188a6",detail:"coral"},
   // 雲端花園＝雲海花田：粉彩天空、彩虹、花田、浮島
-  cloud:{sky:["#748598","#9095a3","#9a95a1"],sun:"#98958e",hills:["#7e8785","#6b7a70","#5a6d5d"],
-    tile:"#697a65",tile2:"#5f715a",wash:["#7e8977","#988b99","#94907d"],path:"#989394",
-    edge:"#8b8789",edge2:"#807a78",accent:"#886c7b",detail:"flower"},
+  cloud:{sky:["#91b3da","#bdc7e3","#cfc5de"],sun:"#d0cabc",hills:["#a6b8b4","#8caa96","#749b7a"],
+    tile:"#8bad82",tile2:"#7da273",wash:["#a9bf9b","#cfb5d1","#cdc59f"],path:"#cfc5c7",
+    edge:"#bdb4b8",edge2:"#b0a49f",accent:"#c188a6",detail:"flower"},
   // 星空溫泉鄉＝夜空溫泉：深藍夜空、蒸氣、燈籠暖光
-  onsen:{sky:["#23293e","#343b56","#4e4864"],sun:"#989494",hills:["#2b3045","#222739","#1b1f2c"],
-    tile:"#3e4357",tile2:"#363c4d",wash:["#484f64","#58526e","#415b6c"],path:"#77706d",
-    edge:"#282c3c",edge2:"#202330",accent:"#896f5c",detail:"steam"},
+  onsen:{sky:["#27335e","#3d4b82","#655992"],sun:"#cfc7c7",hills:["#333d67","#273156","#1f2742"],
+    tile:"#4c577f",tile2:"#424e71",wash:["#596792","#73679f","#487c9f"],path:"#a49690",
+    edge:"#303859",edge2:"#272d47",accent:"#c9946e",detail:"steam"},
   // 攻城＝夕陽城堡
-  siege:{sky:["#867169","#8f817b","#989395"],sun:"#918478",hills:["#70605b","#604d48","#4d3e39"],
-    tile:"#6c715f",tile2:"#626754",wash:["#7c8374","#677161","#848278"],path:"#8a8685",
-    edge:"#554a41",edge2:"#453c34",accent:"#6c3d41",detail:"grass"},
+  siege:{sky:["#c09585","#c9aca0","#cfc5c9"],sun:"#ccb299",hills:["#9f7f75","#8b655b","#705147"],
+    tile:"#939d79",tile2:"#869069",wash:["#a8b697","#8a9e7e","#b5b19d"],path:"#bcb4b2",
+    edge:"#7a6351",edge2:"#635140",accent:"#a6464e",detail:"grass"},
   // 競技場＝水彩圓形競技場：暖砂場地、觀眾席、彩旗（v3.0）
-  arena:{sky:["#8a7b6e","#938b84","#999697"],sun:"#938c7d",hills:["#78685d","#6b584c","#5b4b40"],
-    tile:"#82776d",tile2:"#7a6e61",wash:["#8a8078","#918a85","#83776b"],path:"#8f8a85",
-    edge:"#5b4b40",edge2:"#4a3d34",accent:"#6c3d41",detail:"grass"}};
+  arena:{sky:["#c4a68b","#cbbbad","#cfc9cb"],sun:"#cdbfa0",hills:["#ac8b75","#9b755d","#84644e"],
+    tile:"#b6a08c",tile2:"#ad957a",wash:["#c1ac9c","#c8bab0","#b8a088"],path:"#c4bab0",
+    edge:"#84644e",edge2:"#6c513f",accent:"#a6464e",detail:"grass"}};
 function isoPoly(c,pts,fill,stroke){ c.beginPath();
   pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y)); c.closePath();
   if(fill){c.fillStyle=fill;c.fill();}
@@ -1445,7 +1445,7 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
 /* ===== v2.1 怪物：水彩圓潤療癒版（8 種體型）=====
    大眼睛＋腮紅＋柔和色；BOSS 放大＋金冠/光環保持壓迫感；
    受擊擠壓變形＋閃白、眩暈星星。 */
-const MON_PALETTE=["#a5dd82","#f2c48d","#a8d8f0","#f2a0b5","#9fd8c9","#c4b0e8"];
+const MON_PALETTE=["#58c93c","#f59e2e","#2ea6e6","#f0568a","#1fc9a8","#8a5cf6"]; // v5.8 鮮豔厚塗
 function monKind(m){
   if(m.tower) return "tower";
   if(/蘑菇/.test(m.name)) return "shroom";
