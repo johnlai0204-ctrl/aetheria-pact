@@ -311,6 +311,14 @@ const AetheriaWeather = (() => {
         ctx.globalAlpha = (1 - ph) * 0.65;
         ctx.beginPath(); ctx.ellipse(x, y, 4 + ph * 15, 2 + ph * 6.5, 0, 0, 7);
         ctx.stroke(); stats.ripple++; stats.drawOps++;
+        if (ph < 0.32) { // v8.0 雨滴濺起小水花
+          ctx.globalAlpha = (0.32 - ph) * 1.8;
+          ctx.beginPath();
+          ctx.moveTo(x - 5, y); ctx.lineTo(x - 8, y - 6);
+          ctx.moveTo(x, y); ctx.lineTo(x, y - 8);
+          ctx.moveTo(x + 5, y); ctx.lineTo(x + 8, y - 6);
+          ctx.stroke(); stats.drawOps++;
+        }
       }
       ctx.globalAlpha = 1;
     }
@@ -327,15 +335,85 @@ const AetheriaWeather = (() => {
         stats.snow++; stats.drawOps++;
       }
       ctx.globalAlpha = 1;
+      // v8.0 積雪閃爍：地面小星芒
+      ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 1.3;
+      for (let i = 0; i < (q === "low" ? 8 : 18); i++) {
+        const tw = 0.5 + 0.5 * Math.sin(t * 3.2 + i * 2.7);
+        if (tw < 0.72) continue;
+        const x = rnd(i, 21) * 960, y = 300 + rnd(i, 22) * 285, r = 3 + tw * 4;
+        ctx.globalAlpha = (tw - 0.72) * 2.6;
+        ctx.beginPath();
+        ctx.moveTo(x - r, y); ctx.lineTo(x + r, y);
+        ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
+        ctx.stroke(); stats.drawOps++;
+      }
+      ctx.globalAlpha = 1;
       const g = ctx.createLinearGradient(0, 470, 0, 600);
       g.addColorStop(0, "rgba(255,255,255,0)");
       g.addColorStop(1, `rgba(255,255,255,${0.20 * env.intensity})`);
       ctx.fillStyle = g; ctx.fillRect(0, 470, 960, 130); stats.drawOps++;
     }
-    // 雷電閃光（克制：短暫白閃）
+    // 雷電閃光（克制：短暫白閃）＋ v8.0 可見閃電折線
     if (env.lightning > 0.02) {
       ctx.fillStyle = `rgba(240,246,255,${(env.lightning * 0.5).toFixed(3)})`;
       ctx.fillRect(0, 0, 960, 600); stats.drawOps++;
+      if (env.lightning > 0.35) {
+        const seed = Math.floor(now / 260);
+        let bx = 120 + rnd(seed, 31) * 720, by = 0;
+        ctx.strokeStyle = `rgba(255,252,220,${Math.min(1, env.lightning).toFixed(3)})`;
+        ctx.lineWidth = 3; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(bx, by);
+        for (let s = 0; s < 6; s++) {
+          bx += (rnd(seed * 7 + s, 32) - 0.5) * 74; by += 34 + rnd(seed * 7 + s, 33) * 30;
+          ctx.lineTo(bx, by);
+        }
+        ctx.stroke(); stats.drawOps++;
+        ctx.lineWidth = 1.4; ctx.beginPath();
+        ctx.moveTo(bx, by); ctx.lineTo(bx + 42, by + 52); ctx.stroke(); stats.drawOps++;
+      }
+    }
+    // v8.0 清晨/黃昏光束
+    if (env.warm > 0.4 && env.darkness < 0.8) {
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < (q === "low" ? 3 : 5); i++) {
+        const sway = Math.sin(t * 0.24 + i * 1.7) * 26;
+        const x0 = 640 + i * 74 + sway;
+        const g = ctx.createLinearGradient(x0, 0, x0 - 260, 600);
+        g.addColorStop(0, `rgba(255,205,130,${(env.warm * 0.13).toFixed(3)})`);
+        g.addColorStop(1, "rgba(255,205,130,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(x0, 0); ctx.lineTo(x0 + 44, 0);
+        ctx.lineTo(x0 - 190, 600); ctx.lineTo(x0 - 300, 600);
+        ctx.closePath(); ctx.fill(); stats.drawOps++;
+      }
+      ctx.restore();
+    }
+    // v8.0 晴天飛鳥（緩慢橫越）
+    if (env.weather.id === "clear" && env.darkness < 0.3) {
+      ctx.strokeStyle = "rgba(70,80,105,.75)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+      for (let i = 0; i < (q === "low" ? 3 : 6); i++) {
+        const bx = ((t * 17 + i * 190) % 1120) - 80;
+        const by = 64 + (i % 3) * 34 + Math.sin(t * 0.8 + i * 2) * 7;
+        const flap = Math.sin(t * 7 + i * 1.9) * 4.5;
+        ctx.beginPath();
+        ctx.moveTo(bx - 10, by + flap); ctx.quadraticCurveTo(bx - 4, by - 4, bx, by);
+        ctx.quadraticCurveTo(bx + 4, by - 4, bx + 10, by + flap);
+        ctx.stroke(); stats.drawOps++;
+      }
+    }
+    // v8.0 夜晚流星（約每 17 秒一顆）
+    if (env.darkness > 0.65) {
+      const cyc = (now % 17000) / 17000;
+      if (cyc < 0.045) {
+        const p = cyc / 0.045, sx = 180 + p * 460, sy = 46 + p * 150;
+        const g = ctx.createLinearGradient(sx, sy, sx - 110, sy - 36);
+        g.addColorStop(0, `rgba(255,255,240,${(0.95 * (1 - p)).toFixed(3)})`);
+        g.addColorStop(1, "rgba(255,255,240,0)");
+        ctx.strokeStyle = g; ctx.lineWidth = 2.6; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - 110, sy - 36); ctx.stroke();
+        stats.drawOps++;
+      }
     }
     ctx.restore(); ctx.globalAlpha = 1;
     return stats;

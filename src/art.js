@@ -764,7 +764,7 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
   const bg=c.createLinearGradient(0,0,0,600);
   bg.addColorStop(0,pal.sky[0]); bg.addColorStop(0.45,pal.sky[1]); bg.addColorStop(1,pal.sky[2]);
   c.fillStyle=bg; c.fillRect(0,0,960,600);
-  const par=small?0:((cam.cx*0.06)%220);
+  const par=small?0:(cam.cx*0.015); // v8.0 雲視差放慢且不跳格
   const env=opts.env||null; // v3.2 晝夜天空：星空/月亮/太陽軌跡（weather.js）
   if(env&&typeof AetheriaWeather!=="undefined")AetheriaWeather.drawSky(c,env,now,fxQ);
   else if(fxQ!=="off")drawSoftEllipse(c,812,44,96,96,pal.sun,fxQ==="low"?0.20:0.30);
@@ -778,9 +778,14 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
   const cloudCol=env&&(env.weather.id==="rain"||env.weather.id==="storm")?"#9aa7ba"
     :env&&env.darkness>0.55?"#5a6690":env&&env.warm>0.5?"#ffd9c2":"#ffffff";
   const cloudN=env&&env.weather.id==="clear"?4:env?8:6;
-  for(let i=0;i<cloudN;i++){ const cx=((i*210-par-now/4500*(env?1+env.intensity*0.4:1))%1150+1150)%1150-90, cy=22+(i*37)%70, sc=0.75+(i%3)*0.22;
-    blob(c,cx,cy,40*sc,cloudCol,0.9,i*3); blob(c,cx+34*sc,cy+8,30*sc,cloudCol,0.88,i*5);
-    blob(c,cx-36*sc,cy+10,26*sc,cloudCol,0.85,i*7); }
+  for(let i=0;i<cloudN;i++){ const cx=((i*210-par-now/60000*(env?1+env.intensity*0.15:1))%1150+1150)%1150-90, cy=30+(i*37)%64, sc=0.75+(i%3)*0.22;
+    const skyName=env&&(env.weather.id==="rain"||env.weather.id==="storm")?"sky-cloud-storm"
+      :env&&env.darkness>0.55?"sky-cloud-night"
+      :env&&env.warm>0.5?(i%2?"sky-cloud-dusk":"sky-cloud-dawn")
+      :"sky-cloud"+(1+i%4);
+    if(!(spriteReady(skyName)&&drawSprite(c,skyName,cx,cy+26*sc,58*sc,false,{static:true,alpha:0.92,now}))){
+      blob(c,cx,cy,40*sc,cloudCol,0.9,i*3); blob(c,cx+34*sc,cy+8,30*sc,cloudCol,0.88,i*5);
+      blob(c,cx-36*sc,cy+10,26*sc,cloudCol,0.85,i*7); } }
   // 視野世界範圍（四角逆投影）→ 只畫範圍內的格
   const corners=[[0,0],[960,0],[0,600],[960,600]].map(([sx,sy])=>Iso.unproject(sx,sy,cam));
   const minX=Math.max(0,Math.min(...corners.map(q=>q.x))-160),
@@ -1294,6 +1299,8 @@ if(typeof Image!=="undefined"&&typeof location!=="undefined"){
     "pet-cat","pet-cat1","pet-cat2","pet-dog","pet-dog1","pet-dog2",
     "pet-bird","pet-bird1","pet-bird2","pet-slime","pet-slime1","pet-slime2",
     "pet-fox","pet-fox1","pet-fox2","pet-cloudsheep","pet-cloudsheep1","pet-cloudsheep2",
+    "sky-cloud1","sky-cloud2","sky-cloud3","sky-cloud4","sky-cloud-storm",
+    "sky-cloud-dawn","sky-cloud-night","sky-cloud-dusk",
     "bg-shop","bg-smithy","bg-guildhall","bg-inn","bg-chapel","bg-warehouse",
     "bg-alchemy","bg-stable","npc-merchant","npc-blacksmith","npc-elder","npc-guard",
     "npc-priestess","npc-alchemist","npc-innkeeper","npc-guide",
@@ -1322,7 +1329,7 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
   if(anim.alpha!=null)ctx.globalAlpha=anim.alpha;
   if(anim.flash)ctx.filter=`brightness(${1+anim.flash*2.2}) saturate(${1-anim.flash*0.7})`;
   ctx.drawImage(img,-w/2,-h,w,h);
-  ctx.restore(); } // v6.4 細膩動畫 v6.6 受擊閃白
+  ctx.restore(); return true; } // v6.4 細膩動畫 v6.6 受擊閃白
 
 /* v7.3 技能特效包：16 技能各有專屬圖片與動態（投射/墜落/範圍/光環/命中） */
 const SKILL_FX={
