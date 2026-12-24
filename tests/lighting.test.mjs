@@ -161,7 +161,7 @@ test("static scenery shadow layer cache: small camera moves only blit", () => {
     const cam1 = Art.Iso.cameraFor(1070, 800, null);
     Art.beginLightingFrame("high");
     const n1 = Art.drawSceneryShadows(ctx, z, null, cam1, { quality: "high" });
-    assert.ok(n1 > 50);
+    assert.ok(n1 > 10); // v5.7 地圖放大一倍，視野內景物變少
     assert.equal(Art.getLightingStats().shadowCacheMisses, 1);
     const layerCalls = layer.calls;
     // 鏡頭小幅移動：命中快取，只 drawImage 平移，不重畫陰影層
