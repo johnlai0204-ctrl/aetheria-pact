@@ -1481,17 +1481,17 @@ function drawGearAppearance(ctx,x,y,opts={},now=Date.now(),face=1){
   const fx=opts.gearFx||{}, rift=fx.rift||0, paragon=fx.paragon||0;
   const t=now/1000; let ops=0;
   // 地面光環：紅裝彩虹、紫裝/星淵套符文、藍裝柔光
-  if(rar==="red"||plus>=11){ drawFxSprite(ctx,"gear-aura-rainbow",x,y+4,104+Math.sin(t*3)*5,0.72,0); ops++; }
-  else if(rar==="purple"||rift>=2){ drawFxSprite(ctx,"gear-aura-rune",x,y+4,98+Math.sin(t*2.6)*4,0.62,t*0.12); ops++; }
+  if(rar==="red"||plus>=11){ drawFxSprite(ctx,"gear-aura-rainbow",x,y+4,64+Math.sin(t*3)*3,0.72,0); ops++; } // v8.14 扁橢圓法陣貼地
+  else if(rar==="purple"||rift>=2){ drawFxSprite(ctx,"gear-aura-rune",x,y+4,60+Math.sin(t*2.6)*3,0.62,0); ops++; }
   else if(rar==="blue"){ drawSoftEllipse(ctx,x,y+4,40,19,"rgba(125,211,252,1)",0.30); ops++; }
   // 披風：星淵套/紫裝星空披風、紅裝/同稀有套紅披風
   const cape=rift>=2||rar==="purple"?"gear-cape-violet"
     :rar==="red"||fx.sameRar?"gear-cape-red":null;
-  if(cape){ drawFxSprite(ctx,cape,x-(face<0?-7:7),y-34+Math.sin(t*2.2)*2,88,0.96,Math.sin(t*1.8)*0.03); ops++; }
+  if(cape){ drawFxSprite(ctx,cape,x-(face<0?-18:18),y-32+Math.sin(t*2.2)*2,80,0.96,(face<0?-1:1)*0.06+Math.sin(t*1.8)*0.03); ops++; } // v8.14 側飄披風貼背
   // 翅膀：+11 金翼、巔峰50 暗翼、+9 白翼（拍動）
   const wings=plus>=11?"gear-wings-gold":paragon>=50?"gear-wings-dark":plus>=9?"gear-wings-white":null;
   if(wings){ const flap=1+Math.sin(t*5.2)*0.045;
-    drawFxSprite(ctx,wings,x,y-52,118*flap,0.97,Math.sin(t*5.2)*0.035); ops++; }
+    drawFxSprite(ctx,wings,x,y-56,94*flap,0.97,Math.sin(t*5.2)*0.035); ops++; } // v8.14 翼根貼肩
   // 武器火花：+7 以上
   if(plus>=7){ ctx.save(); ctx.font="13px sans-serif"; ctx.textAlign="center";
     for(let i=0;i<3;i++){ const ph=(t*0.9+i/3)%1;
@@ -1532,7 +1532,7 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
        dirY:opts.dirY||0,flash,alpha});
     ctx.restore();
     if((opts.gearFx&&opts.gearFx.paragon>=1)||(opts.weaponPlus||0)>=11)
-      drawFxSprite(ctx,"gear-halo",x+ox,y+oy-96+Math.sin(nowA/480)*3,40,0.95,0);
+      drawFxSprite(ctx,"gear-halo",x+ox,y+oy-94+Math.sin(nowA/480)*3,24,0.95,0);
     if(hurtAgeA<520){ ctx.save(); ctx.font="17px sans-serif"; ctx.textAlign="center";
       ctx.globalAlpha=1-hurtAgeA/520; ctx.fillText("💢",x+24,y-88-hurtAgeA*0.03); ctx.restore(); }
     if(opts.emote&&opts.emoteAt&&nowA-opts.emoteAt<2600){

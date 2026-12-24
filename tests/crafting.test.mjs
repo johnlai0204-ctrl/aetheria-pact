@@ -28,7 +28,7 @@ const item = (rar, rarName, slot="weapon") => ({ id:"it"+Math.random().toString(
   name:"長劍", slot, icon:"🗡️", rar, rarName, affix:null, price:100, weight:2 });
 
 test("v1.4 constants: yields, recipes, titles, palettes", () => {
-  assert.equal(VERSION, "8.13");
+  assert.equal(VERSION, "8.14");
   assert.deepEqual(DISMANTLE_YIELD.blue, { steel:4, mithril:1 });
   assert.equal(CRAFT_RECIPES.blue.rate, 0.85);
   assert.equal(CRAFT_RECIPES.purple.rate, 0.65);
