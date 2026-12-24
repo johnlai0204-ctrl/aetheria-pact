@@ -664,14 +664,14 @@ function drawForeground(ctx,z,mode,cam,now=Date.now(),opts={}){
     ruin:["#a8c686","#86cc62","#f2c48d"],mine:["#c98a72","#e8a87c","#ffd166"],
     cloud:["#86cc62","#ffd9e8","#fff3a6"],dungeon:["#f2a0b5","#7fc4de","#a8ddef"],
     onsen:["#5e9c62","#8fc7a8","#ffb36b"],siege:["#a8c686","#e8dcc0","#e86a5e"],
-    arena:["#d8b67e","#e8c48d","#d94f4f"]}[key]||["#86cc62"];
+    arena:["#d8b67e","#e8c48d","#d94f4f"],rift:["#7c6bd9","#a78bfa","#67e8f9"]}[key]||["#86cc62"];
   ctx.save(); ctx.lineCap="round";
   for(let i=0;i<count;i++){
     const side=i%2?1:-1, h=hash2(i,key.length,77);
     const edgeX=side<0?h*118:960-h*118;
     const baseY=600-h*46, sway=Math.sin(t*1.5+i*1.7)*4;
     const len=26+h*54;
-    ctx.strokeStyle=cols[i%cols.length]; ctx.globalAlpha=0.34+h*0.3;
+    ctx.strokeStyle=cols[i%cols.length]; ctx.globalAlpha=0.26+h*0.24;
     ctx.lineWidth=3+h*3.4;
     ctx.beginPath(); ctx.moveTo(edgeX,baseY+8);
     ctx.quadraticCurveTo(edgeX-side*8+sway,baseY-len*0.55,
@@ -694,21 +694,55 @@ function drawForeground(ctx,z,mode,cam,now=Date.now(),opts={}){
   ctx.restore(); ctx.globalAlpha=1;
   lightingStats.foreground+=drawn; return drawn;
 }
-/* 環境漂浮光塵（螢幕空間）：高 26／低 9／關 0，沿用粒子氛圍層。 */
+/* v7.5 地圖氛圍細節包：各地圖專屬環境粒子（背景層、低透明、不遮戰鬥）
+   平原落葉花瓣、沼澤泡泡螢火蟲、廢墟灰塵、礦坑火星、雲端花瓣、
+   星淵碎片、副本泡泡、溫泉蒸氣、攻城火星灰塵、競技場塵瓣。 */
+const AMBIENCE={
+  plain:["amb-leaf","amb-petal","amb-leaf","amb-firefly"],
+  swamp:["amb-bubble","amb-firefly","amb-bubble","amb-leaf"],
+  ruin:["amb-dust","amb-leaf","amb-dust","amb-petal"],
+  mine:["amb-ember","amb-dust","amb-ember","amb-shard"],
+  cloud:["amb-petal","amb-leaf","amb-petal","amb-steam"],
+  rift:["amb-shard","amb-shard","amb-bubble","amb-ember"],
+  dungeon:["amb-bubble","amb-shard","amb-bubble","amb-steam"],
+  onsen:["amb-steam","amb-petal","amb-steam","amb-firefly"],
+  siege:["amb-ember","amb-dust","amb-ember","amb-leaf"],
+  arena:["amb-dust","amb-petal","amb-dust","amb-leaf"]};
 function drawAmbientMotes(ctx,z,mode,now=Date.now(),opts={}){
   const q=normalizeQuality(opts.quality); if(q==="off")return 0;
   const key=sceneKey(z,mode);
-  const night=opts.env?opts.env.darkness:0; // v3.2 夜晚螢火蟲更亮更多
+  const night=opts.env?opts.env.darkness:0;
   const count=Math.round((q==="low"?9:26)*(night>0.55?1.5:1));
+  const kinds=AMBIENCE[key]||AMBIENCE.plain;
+  const t=now/1000;
   ctx.save();
-  ctx.fillStyle=night>0.55?"rgba(214,255,150,.95)"
-    :key==="dungeon"||key==="onsen"?"rgba(190,235,250,.9)"
-    :key==="mine"?"rgba(255,190,130,.92)":"rgba(255,248,214,.92)";
   for(let i=0;i<count;i++){
-    const px=(i*173+now/38*(1+i%3))%960;
-    const py=(i*97+Math.sin(now/700+i)*16+600)%600;
-    ctx.globalAlpha=0.3+0.4*Math.abs(Math.sin(now/500+i));
-    ctx.beginPath(); ctx.arc(px,py,1.8,0,7); ctx.fill(); lightingStats.drawOps++;
+    const kind=kinds[i%kinds.length];
+    const h1=hash2(i,key.length,31), h2=hash2(i,17,key.length), h3=hash2(i,53,7);
+    let x=(h1*960+t*(6+h3*10)*(kind==="amb-dust"?1.6:1))%1020-30;
+    let y=(h2*600)%600, size=14+h3*14, alpha=0.34+h2*0.26, angle=0;
+    if(kind==="amb-bubble"){ y=620-((h2*640+t*(22+h3*26))%660);
+      x+=Math.sin(t*1.6+i)*10; size=12+h3*16; alpha=0.30+h2*0.30; }
+    else if(kind==="amb-steam"){ y=620-((h2*640+t*(16+h3*18))%660);
+      x+=Math.sin(t*0.9+i*1.7)*16; size=26+h3*24; alpha=0.20+h2*0.20; angle=Math.sin(t*0.7+i)*0.25; }
+    else if(kind==="amb-ember"){ y=620-((h2*640+t*(34+h3*42))%660);
+      x+=Math.sin(t*3+i*2.1)*8; size=10+h3*12;
+      alpha=(0.38+h2*0.34)*(0.72+0.28*Math.sin(t*9+i*3)); angle=-0.5; }
+    else if(kind==="amb-firefly"){ x=(h1*960+Math.sin(t*0.55+i*1.93)*46+960)%960;
+      y=(h2*560+Math.cos(t*0.43+i*2.41)*34+600)%600;
+      size=16+h3*12; alpha=(night>0.4?0.55:0.30)*(0.45+0.55*Math.abs(Math.sin(t*1.8+i*2.7))); }
+    else if(kind==="amb-petal"||kind==="amb-leaf"){
+      y=((h2*640+t*(13+h3*16))%660)-30; x+=Math.sin(t*1.25+i*1.8)*22;
+      size=13+h3*13; alpha=0.34+h2*0.28; angle=t*(0.5+h3)+i; }
+    else if(kind==="amb-shard"){ y=(h2*560+Math.sin(t*0.8+i*2.2)*18+600)%600;
+      size=13+h3*15; alpha=0.36+h2*0.32; angle=Math.sin(t*0.9+i)*0.55; }
+    else if(kind==="amb-dust"){ y=(h2*560+Math.sin(t*0.5+i)*12+600)%600;
+      size=24+h3*26; alpha=0.16+h2*0.16; }
+    if(!drawFxSprite(ctx,kind,x,y,size,alpha,angle)){
+      ctx.globalAlpha=alpha; ctx.fillStyle="rgba(255,248,214,.92)";
+      ctx.beginPath(); ctx.arc(x,y,1.8,0,7); ctx.fill();
+    }
+    lightingStats.drawOps++;
   }
   ctx.restore(); ctx.globalAlpha=1; return count;
 }
@@ -1249,6 +1283,7 @@ if(typeof Image!=="undefined"&&typeof location!=="undefined"){
     "fx-charge","fx-whirl","fx-ironwall","fx-judgment","fx-pierce","fx-arrowrain","fx-windstep","fx-snipe",
     "fx-fireball","fx-meteor","fx-manashield","fx-doomsday","fx-kingsword","fx-blessing","fx-majesty","fx-destiny",
     "boss-warning","boss-shockwave","boss-enrage","boss-crown","boss-claw","boss-portal","boss-pillar","boss-explosion",
+    "amb-firefly","amb-bubble","amb-ember","amb-petal","amb-dust","amb-shard","amb-steam","amb-leaf",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
     ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0"))]){
     const img=new Image(); img.src="assets/"+n+".png"; SPRITES[n]=img; }
