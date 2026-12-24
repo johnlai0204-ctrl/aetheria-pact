@@ -252,6 +252,9 @@
     document.dispatchEvent(new CustomEvent("aetheria:drawer", { detail:{ cat:cat } }));
   }
   function toggleCat(cat){
+    // v8.23 沉浸模式點同分類不關閉，只有 ✕ 能關
+    if (document.body.classList.contains("immersive") && cat !== "battle"){
+      setDrawer(cat); return; }
     if (cat === "battle" || cat === openCatState) setDrawer("");
     else setDrawer(cat);
   }
@@ -304,6 +307,7 @@
     }
   });
   backdrop.addEventListener("pointerdown", function(e){
+    if (document.body.classList.contains("immersive")) return; // v8.23 沉浸模式遮罩不關選單
     // v8.4 防呆：點在抽屜面板/按鈕列內不關閉（遮罩層級異常時也不誤關）
     if (e.target.closest && e.target.closest("aside,#cat-rail,#tabbar")) return;
     e.preventDefault(); closeDrawer();
@@ -311,6 +315,7 @@
   /* 點畫面關閉：抽屜開啟時第一次點畫布只關抽屜、不誤觸移動/攻擊 */
   var gameCanvas = $("game");
   if (gameCanvas) gameCanvas.addEventListener("pointerdown", function(e){
+    if (document.body.classList.contains("immersive")) return; // v8.23 沉浸模式點畫面不關選單
     if (openCatState){ e.preventDefault(); e.stopPropagation(); closeDrawer(); }
   }, true);
   document.addEventListener("keydown", function(e){
