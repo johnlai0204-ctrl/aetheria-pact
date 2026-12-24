@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v7.2（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v7.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -86,7 +86,7 @@ const cv = $("game"), ctx = cv.getContext("2d");
 let S, monsters = [], keys = {}, last = performance.now(), saveTimer = 0;
 let floaters = [], particles = [], selectedInv = -1, joyVec = {dx:0,dy:0};
 let allies = [], siege = null, dungeonRun = null, arenaRun = null, marketListings = [];
-let slashes = [], heroFace = 1, heroAtkAt = 0, shakeUntil = 0;
+let slashes = [], skillFx = [], heroFace = 1, heroAtkAt = 0, shakeUntil = 0;
 /* v3.3 精緻化演出狀態（純前端）：技能姿勢/受擊表情/連擊/死亡消散/掉落光柱/BOSS 登場 */
 let heroSkillIdx = -1, heroSkillAt = 0, heroHurtAt = 0, heroLastMoveAt = Date.now();
 let heroPrevPos = null, heroMotion = {moving:false,speed:0};
@@ -635,6 +635,9 @@ function burst(x,y,color,n=14){ const fx=window.AetheriaUI?AetheriaUI.settings.e
   for(let i=0;i<n;i++){ const a=Math.random()*7,v=40+Math.random()*110;
   particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400}); }
   if(particles.length>420)particles.splice(0,particles.length-420); } // 粒子上限
+function spawnSkillFx(cls,idx,from,to){ if(!from)return; const target=to||from;
+  skillFx.push({cls,idx,from:{x:from.x,y:from.y},to:{x:target.x,y:target.y},t:Date.now()});
+  if(skillFx.length>24)skillFx.splice(0,skillFx.length-24); } // v7.3 技能特效包
 function skillLight(x,y,cls,idx=0,pillar=false){
   const colors={knight:"rgba(255,224,160,1)",ranger:"rgba(165,221,130,1)",
     warlock:"rgba(196,176,232,1)",monarch:"rgba(255,209,102,1)"};
@@ -810,11 +813,12 @@ function cast(idx){
   if(S.mp<cost){ log(`🔵 MP 不足，${name} 需 ${cost}`); return; }
   const markSkill=()=>{heroSkillIdx=idx;heroSkillAt=Date.now();heroAtkAt=Date.now();};
   if(kind==="buff"){ markSkill(); S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
-    skillLight(S.x,S.y,S.cls,idx);
+    skillLight(S.x,S.y,S.cls,idx); spawnSkillFx(S.cls,idx,S,S);
     if(S.cls==="ranger"){ S.buffKind="speed"; S.buffUntil=Date.now()+6000; }
     else { S.buffKind="def"; S.buffUntil=Date.now()+8000; }
     floater(S.x,S.y-50,"✨ "+name,"#93c5fd",18); log(`✨ 施放 ${name}`); return; }
   if(kind==="heal"){ markSkill(); S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
+    spawnSkillFx(S.cls,idx,S,S);
     Art.addLight({x:S.x,y:S.y,color:"rgba(165,240,180,1)",radius:150,strength:0.5,
       life:700,pillar:true,quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"});
     const heal=Math.floor(maxHp()*0.35); S.hp=Math.min(maxHp(),S.hp+heal);
@@ -822,6 +826,7 @@ function cast(idx){
   const m = S.target || nearest(); if(!m){ log("沒有目標"); return; }
   markSkill(); S.mp-=cost; S.skillCd[idx]=cd; AU.SFX.skill(S.cls,idx);
   skillLight(kind==="aoe"?S.x:m.x,kind==="aoe"?S.y:m.y,S.cls,idx);
+  spawnSkillFx(S.cls,idx,S,kind==="aoe"?S:m);
   if(kind==="aoe"){ log(`💥 ${name}！範圍攻擊`);
     Feel.telegraph(S.x,S.y,idx===3?200:150,420,S.cls==="warlock"?"#c084fc":"#f87171");
     [...monsters].filter(x=>Math.hypot(x.x-S.x,x.y-S.y)<210).forEach(x=>damage(x,mult,name)); }
@@ -1219,13 +1224,13 @@ function arenaCast(idx){
   const markSkill=()=>{heroSkillIdx=idx;heroSkillAt=Date.now();heroAtkAt=Date.now();};
   const pvpCd=Math.ceil(cd*1.25);
   if(kind==="buff"){ markSkill(); me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
-    skillLight(me.x,me.y,me.cls,idx);
+    skillLight(me.x,me.y,me.cls,idx); spawnSkillFx(me.cls,idx,me,me);
     if(me.cls==="ranger"){me.buffKind="speed";me.buffUntil=now+5000;}
     else {me.buffKind="def";me.buffUntil=now+6000;}
     S.mp=me.mp; S.skillCd=[...me.skillCd];
     floater(me.x,me.y-50,"✨ "+name,"#93c5fd",18); log(`✨ 施放 ${name}（競技場效果調整）`); return; }
   if(kind==="heal"){ markSkill(); me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
-    skillLight(me.x,me.y,me.cls,idx,true);
+    skillLight(me.x,me.y,me.cls,idx,true); spawnSkillFx(me.cls,idx,me,me);
     const heal=Math.floor(me.maxHp*0.20);
     me.hp=Math.min(me.maxHp,me.hp+heal); S.hp=me.hp; S.mp=me.mp; S.skillCd=[...me.skillCd];
     floater(me.x,me.y-50,"+"+heal,"#4ade80",20); log(`💛 ${name} 回復 ${heal} HP（競技場 20%）`); return; }
@@ -1233,6 +1238,7 @@ function arenaCast(idx){
   if(Math.hypot(opp.x-me.x,opp.y-me.y)>range)return log("目標太遠");
   markSkill(); me.mp-=cost; me.skillCd[idx]=pvpCd; AU.SFX.skill(me.cls,idx);
   skillLight(kind==="aoe"?me.x:opp.x,kind==="aoe"?me.y:opp.y,me.cls,idx);
+  spawnSkillFx(me.cls,idx,me,kind==="aoe"?me:opp);
   S.mp=me.mp; S.skillCd=[...me.skillCd]; heroFace=opp.x>=me.x?1:-1; me.face=heroFace;
   if(kind==="aoe")Feel.telegraph(me.x,me.y,150,420,me.cls==="warlock"?"#c084fc":"#f87171");
   arenaDeal(me,opp,mult,"✨"+name,kind,me.cls==="knight"&&idx===0);
@@ -1725,6 +1731,8 @@ function draw(){
     ctx.globalAlpha=1-(now-p.t)/p.life; ctx.fillStyle=p.color;
     ctx.beginPath(); ctx.arc(sp.x,sp.y-18+90*age*age,3,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
+  skillFx=skillFx.filter(f=>now-f.t<Art.skillFxDuration(f.cls,f.idx));
+  for(const f of skillFx)Art.drawSkillFx(ctx,f,P,now,fxQ); // v7.3 技能專屬特效圖
   AetheriaWeather.draw(ctx,env,now,fxQ); // v3.2 雨雪霧/彩虹/雷閃/晝夜色罩
   Art.drawColorGrade(ctx,z,mode,now,{quality:fxQ,env});
   Art.drawForeground(ctx,z,mode,cam,now,{quality:fxQ});
@@ -2570,5 +2578,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v7.2（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v7.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

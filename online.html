@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v7.2 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v7.3 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.2 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.3 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -184,7 +184,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v7.2（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v7.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -195,7 +195,7 @@ const $=id=>document.getElementById(id), cv=$("game"), ctx=cv.getContext("2d");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let ws=null, token=null, me=null, meData=null, players=[], monsters=[], keys={}, base="";
 let moveTarget=null, auto=false, joyVec={dx:0,dy:0}, lockedId=null, selectedInv=-1;
-let floaters=[], particles=[], slashes=[], shakeUntil=0, reconnects=0, wantOnline=false;
+let floaters=[], particles=[], slashes=[], skillFx=[], shakeUntil=0, reconnects=0, wantOnline=false;
 let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:false,nextAt:0};
 let heroFace=1, heroDirY=0, heroAtkAt=0, heroDir="front"; // v6.7 四方向
 const monAnim=new Map(), dyingMons=[]; // v6.6 怪物動作
@@ -268,6 +268,9 @@ function burst(x,y,color,n=14){if(n>=22)Art.addLight({x,y:y+120,groundY:y+150,co
   n=Math.round(n*UI.effectScale());for(let i=0;i<n;i++){const a=Math.random()*7,v=40+Math.random()*110;
   particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,color,t:Date.now(),life:500+Math.random()*400});}
   if(particles.length>420)particles.splice(0,particles.length-420);}
+function spawnSkillFx(cls,idx,from,to){ if(!from)return; const target=to||from;
+  skillFx.push({cls,idx,from:{x:from.x,y:from.y},to:{x:target.x,y:target.y},t:Date.now()});
+  if(skillFx.length>24)skillFx.splice(0,skillFx.length-24); } // v7.3 技能特效包
 function skillLight(x,y,cls,idx=0,pillar=false){
   const colors={knight:"rgba(255,224,160,1)",ranger:"rgba(165,221,130,1)",
     warlock:"rgba(196,176,232,1)",monarch:"rgba(255,209,102,1)"};
@@ -328,6 +331,7 @@ function cast(idx){
   if(scope==="arena"){ const opp=arenaOpponent(); const my=myPlayer();
     heroAtkAt=Date.now(); AU.SFX.skill(me?me.cls:"knight",idx);
     if(my)skillLight(opp&&idx!==1?opp.x:my.x,opp&&idx!==1?opp.y:my.y,me?me.cls:"knight",idx);
+    if(my)spawnSkillFx(me?me.cls:"knight",idx,my,opp||my);
     send({type:"skill",idx,targetId:opp?opp.id:""}); return; }
   const m=lockedMonster();
   heroAtkAt=Date.now(); AU.SFX.skill(me?me.cls:"knight",idx);
@@ -335,11 +339,12 @@ function cast(idx){
   if(aoeIdx.includes(idx)){ const my=myPlayer();
     const c=idx===3||me.cls==="knight"||me.cls==="monarch"?(my||m):(m||my);
     if(c){Feel.telegraph(c.x,c.y,idx===3?190:140,420,me.cls==="warlock"?"#c084fc":"#f87171");
-      skillLight(c.x,c.y,me?me.cls:"knight",idx);} }
+      skillLight(c.x,c.y,me?me.cls:"knight",idx); spawnSkillFx(me?me.cls:"knight",idx,my||c,c);} }
   else { const my=myPlayer(); const c=m||my;
-    if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
+    if(c){skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2);
+      spawnSkillFx(me?me.cls:"knight",idx,my||c,c);} }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="7.2";
+const CLIENT_VERSION="7.3";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -1651,6 +1656,8 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
       ctx.globalAlpha=1-(now-pt.t)/pt.life;ctx.fillStyle=pt.color;
       ctx.beginPath();ctx.arc(sp.x,sp.y-18+90*age*age,3,0,7);ctx.fill();}
     ctx.globalAlpha=1;
+    skillFx=skillFx.filter(f=>now-f.t<Art.skillFxDuration(f.cls,f.idx));
+    for(const f of skillFx)Art.drawSkillFx(ctx,f,P,now,fxQ); // v7.3 技能專屬特效圖
     AetheriaWeather.draw(ctx,env,now,fxQ); // v3.2 雨雪霧/彩虹/雷閃/晝夜色罩
     Art.drawColorGrade(ctx,ZONES[zoneIdx],mode,now,{quality:fxQ,env});
     Art.drawForeground(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ});

@@ -1212,6 +1212,8 @@ if(typeof Image!=="undefined"&&typeof location!=="undefined"){
     "bg-tower","bg-gate","bg-wall","bg-pillar","bg-fence","bg-signpost","bg-portal","bg-lamp",
     "bg-oak","bg-willow","bg-rock","bg-crystal","bg-pond","bg-bamboo","bg-flowerbed","bg-cloudpuff",
     "bg-coral","bg-lava","bg-banner","bg-chevaux","bg-flag","bg-windmill","bg-floatisland","bg-hotspring",
+    "fx-charge","fx-whirl","fx-ironwall","fx-judgment","fx-pierce","fx-arrowrain","fx-windstep","fx-snipe",
+    "fx-fireball","fx-meteor","fx-manashield","fx-doomsday","fx-kingsword","fx-blessing","fx-majesty","fx-destiny",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
     ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0"))]){
     const img=new Image(); img.src="assets/"+n+".png"; SPRITES[n]=img; }
@@ -1236,6 +1238,64 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
   if(anim.flash)ctx.filter=`brightness(${1+anim.flash*2.2}) saturate(${1-anim.flash*0.7})`;
   ctx.drawImage(img,-w/2,-h,w,h);
   ctx.restore(); } // v6.4 細膩動畫 v6.6 受擊閃白
+
+/* v7.3 技能特效包：16 技能各有專屬圖片與動態（投射/墜落/範圍/光環/命中） */
+const SKILL_FX={
+  knight:[
+    {sprite:"fx-charge",type:"projectile",h:92,dur:360,color:"rgba(250,204,21,1)"},
+    {sprite:"fx-whirl",type:"aoe",h:190,dur:720,spin:2.6,color:"rgba(251,146,60,1)"},
+    {sprite:"fx-ironwall",type:"aura",h:150,dur:900,color:"rgba(125,211,252,1)"},
+    {sprite:"fx-judgment",type:"falling",h:190,dur:620,color:"rgba(253,224,71,1)"}],
+  ranger:[
+    {sprite:"fx-pierce",type:"projectile",h:76,dur:300,color:"rgba(74,222,128,1)"},
+    {sprite:"fx-arrowrain",type:"falling",h:210,dur:760,color:"rgba(74,222,128,1)"},
+    {sprite:"fx-windstep",type:"aura",h:150,dur:820,spin:1.8,color:"rgba(45,212,191,1)"},
+    {sprite:"fx-snipe",type:"impact",h:190,dur:560,color:"rgba(250,204,21,1)"}],
+  warlock:[
+    {sprite:"fx-fireball",type:"projectile",h:92,dur:340,color:"rgba(249,115,22,1)"},
+    {sprite:"fx-meteor",type:"falling",h:190,dur:680,color:"rgba(249,115,22,1)"},
+    {sprite:"fx-manashield",type:"aura",h:156,dur:920,color:"rgba(167,139,250,1)"},
+    {sprite:"fx-doomsday",type:"aoe",h:260,dur:900,spin:-1.2,color:"rgba(167,139,250,1)"}],
+  monarch:[
+    {sprite:"fx-kingsword",type:"projectile",h:112,dur:380,color:"rgba(250,204,21,1)"},
+    {sprite:"fx-blessing",type:"aura",h:158,dur:920,color:"rgba(253,224,71,1)"},
+    {sprite:"fx-majesty",type:"aoe",h:220,dur:780,color:"rgba(250,204,21,1)"},
+    {sprite:"fx-destiny",type:"falling",h:220,dur:820,color:"rgba(253,224,71,1)"}]};
+function skillFxDef(cls,idx){ return (SKILL_FX[cls]||SKILL_FX.knight)[idx]||SKILL_FX.knight[0]; }
+function skillFxDuration(cls,idx){ return skillFxDef(cls,idx).dur; }
+function drawSkillFx(ctx,fx,project,now=Date.now(),quality="high"){
+  if(!fx||!project)return false;
+  const def=skillFxDef(fx.cls,fx.idx), age=now-(fx.t||now), p=age/def.dur;
+  if(p<0||p>=1)return false;
+  const from=project(fx.from.x,fx.from.y), to=project(fx.to.x,fx.to.y);
+  const ease=1-Math.pow(1-p,3), fade=p<0.72?1:1-(p-0.72)/0.28;
+  let x=to.x,y=to.y-54,scale=1,angle=0;
+  if(def.type==="projectile"){
+    x=from.x+(to.x-from.x)*ease; y=from.y+(to.y-from.y)*ease-54-Math.sin(p*Math.PI)*18;
+    angle=Math.atan2(to.y-from.y,to.x-from.x); scale=0.82+0.38*p;
+  }else if(def.type==="falling"){
+    x=to.x+(1-ease)*86; y=to.y-54-(1-ease)*205; scale=0.72+0.5*ease;
+  }else if(def.type==="aoe"){
+    y=to.y-42; scale=0.42+1.08*ease; angle=(def.spin||0)*p;
+  }else if(def.type==="aura"){
+    x=from.x; y=from.y-54-p*16; scale=0.78+0.34*Math.sin(p*Math.PI); angle=(def.spin||0)*p;
+  }else{ // impact
+    scale=0.55+0.75*Math.sin(Math.min(1,p*1.35)*Math.PI*0.72);
+  }
+  const h=def.h*scale;
+  ctx.save(); ctx.globalAlpha=Math.max(0,Math.min(1,fade))*0.97;
+  if(normalizeQuality(quality)!=="off")
+    drawSoftEllipse(ctx,x,y,h*0.52,h*0.52,def.color,0.20*fade);
+  if(spriteReady(def.sprite)){
+    const img=SPRITES[def.sprite], w=h*img.naturalWidth/img.naturalHeight;
+    ctx.translate(x,y); ctx.rotate(angle); ctx.drawImage(img,-w/2,-h/2,w,h);
+  }else{ // 圖片未載入時的程式特效退路，不會空白
+    ctx.strokeStyle=def.color; ctx.lineWidth=5; ctx.lineCap="round";
+    ctx.beginPath(); ctx.ellipse(x,y,h*0.42,h*0.24,angle,p*4,p*4+4.6); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x,y,h*0.16,0,7); ctx.stroke();
+  }
+  ctx.restore(); return true;
+}
 
 function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const atkAgeMs=opts.atkAt?(opts.now||Date.now())-opts.atkAt:null;
@@ -2547,6 +2607,7 @@ return { drawMapLayer, drawIsoGround, drawGround, drawFestival, isoScenery, draw
     drawColorGrade, drawForeground, drawAmbientMotes,
     monKind, hashSeed, blinkAmount, critFloaterScale, drawWeaponTrail,
     drawLootPillar, drawDeathDissolve, drawBossEntrance, drawCombo,
+    SKILL_FX, skillFxDef, skillFxDuration, drawSkillFx,
     DETAIL_CAPS, detailCap, getDetailStats };
 })();
 if (typeof module !== "undefined") module.exports = Art;
