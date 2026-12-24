@@ -924,3 +924,13 @@ body.immersive .fab-atk{width:84px;height:84px;border:2.5px solid #ffd970;
 body.immersive .skillbar{z-index:20}
 body.immersive .skillbar button{width:76px;height:76px}
 body.immersive .skill-icon{width:40px;height:40px}
+
+/* v6.1 技能鈕比例修正：沉浸模式縮小不擋畫面 */
+body.immersive .skillbar{grid-template-columns:repeat(2,58px);gap:7px}
+body.immersive .skillbar button{width:58px;height:58px;min-width:58px;min-height:58px;
+  font-size:10px;padding:3px 1px;border-radius:14px;overflow:hidden}
+body.immersive .skill-icon{width:30px;height:30px}
+body.immersive .fab-atk{width:68px;height:68px}
+body.immersive .fab{width:46px;height:46px;font-size:20px}
+body.immersive .fab-col{bottom:calc(142px + env(safe-area-inset-bottom))}
+.skillbar button{overflow:hidden}

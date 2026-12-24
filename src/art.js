@@ -717,6 +717,18 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
         maxX=Math.min(WW,Math.max(...corners.map(q=>q.x))+160),
         minY=Math.max(0,Math.min(...corners.map(q=>q.y))-160),
         maxY=Math.min(HH,Math.max(...corners.map(q=>q.y))+160);
+  const GROUND_TEX={plain:"ground-grass",swamp:"ground-swamp",ruin:"ground-stone",mine:"ground-sand",
+    cloud:"ground-grass",rift:"ground-stone",dungeon:"ground-stone",arena:"ground-sand",
+    siege:"ground-stone",onsen:"ground-stone"};
+  if(spriteReady(GROUND_TEX[key]||"ground-grass")){
+    const tex=SPRITES[GROUND_TEX[key]||"ground-grass"];
+    const pat=c.createPattern(tex,"repeat");
+    if(pat){ c.save();
+      const wp=[P(0,0),P(WW,0),P(WW,HH),P(0,HH)];
+      c.beginPath(); wp.forEach((q,i)=>i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)); c.closePath(); c.clip();
+      if(pat.setTransform&&typeof DOMMatrix!=="undefined")
+        pat.setTransform(new DOMMatrix().translate(-(cam?cam.cx:0)%256,-(cam?cam.cy:0)%256));
+      c.globalAlpha=0.92; c.fillStyle=pat; c.fillRect(0,0,960,600); c.restore(); } }
   const CW=small?96:107, CH=small?60:67;
   const i0=Math.floor(minX/CW), i1=Math.ceil(maxX/CW), j0=Math.floor(minY/CH), j1=Math.ceil(maxY/CH);
   const seedBase=key.length*997+(z.rec||7)*131;
@@ -1165,8 +1177,11 @@ const SPRITES={};
 if(typeof Image!=="undefined"&&typeof location!=="undefined"){
   for(const n of ["hero-knight","hero-ranger","hero-warlock","hero-monarch",
     "mon-slime","mon-orc","mon-skeleton","mon-wolf","mon-mushroom","mon-dragon",
-    "bg-house","bg-tree","bg-fountain","bg-stall"]){
+    "bg-house","bg-tree","bg-fountain","bg-stall",
+    "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus"]){
     const img=new Image(); img.src="assets/"+n+".png"; SPRITES[n]=img; }
+  for(const n of ["ground-grass","ground-stone","ground-swamp","ground-sand"]){
+    const img=new Image(); img.src="assets/"+n+".jpg"; SPRITES[n]=img; }
 }
 function spriteReady(n){ const i=SPRITES[n]; return i&&i.complete&&i.naturalWidth>0; }
 function drawSprite(ctx,n,x,y,h,flip){
@@ -1492,7 +1507,7 @@ function monKind(m){
 }
 function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
   if(!m.name) m={...m,name:""}; // AOI 遠距圓點無 name，防呆不讓整幀繪製崩掉
-  const MON_SPRITE={slime:"mon-slime",brute:"mon-orc",undead:"mon-skeleton",beast:"mon-wolf",shroom:"mon-mushroom",dragon:"mon-dragon"};
+  const MON_SPRITE={slime:"mon-slime",brute:"mon-orc",undead:"mon-skeleton",beast:"mon-wolf",shroom:"mon-mushroom",dragon:"mon-dragon",bat:"mon-bat",spider:"mon-spider",crab:"mon-crab",golem:"mon-golem",sheep:"mon-sheep",fairy:"mon-fairy",octopus:"mon-octopus",turtle:"mon-crab",bird:"mon-bat"};
   const spr=MON_SPRITE[monKind(m)];
   if(spr&&spriteReady(spr)){ const sx0=at?at.x:m.x, sy0=at?at.y:m.y;
     if(!opts.skipShadow)shadow(ctx,sx0,sy0+4,m.boss?38:24,{quality:opts.quality,alpha:0.34});
