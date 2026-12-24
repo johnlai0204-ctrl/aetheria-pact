@@ -22,12 +22,13 @@ async function makeUser(u, cls = "knight"){
   await api("/api/register", { username:u, password:"secret1" });
   const { data } = await api("/api/login", { username:u, password:"secret1" });
   await api("/api/character", { name:u, cls }, data.token);
+  if (__state.characters[u]) __state.characters[u].zone = 0; // v8.33 新角在主城，測試移至戰鬥圖
   return data.token;
 }
 const chOf = u => __state.characters[u];
 
 test("v2.5 config: furniture/seeds/pets catalogs + balance caps", () => {
-  assert.equal(VERSION, "8.31");
+  assert.equal(VERSION, "8.33");
   assert.ok(FURNITURE.length >= 12);
   assert.ok(FURNITURE.filter(f=>!f.event).every(f => f.price > 0 && f.comfort > 0));
   assert.ok(FURNITURE.filter(f=>f.event).every(f => f.price === 0 && f.comfort > 0)); // v2.9 活動家具
@@ -216,7 +217,7 @@ test("old save migration: v2.4 char gets home/pets defaults, progress kept", asy
   delete ch.pets; delete ch.petActive; delete ch.petEggs;
   delete ch.homeLikesGiven; delete ch.homeMsgsGiven;
   const me = (await api("/api/me", null, token)).data;
-  assert.equal(me.version, "8.31");
+  assert.equal(me.version, "8.33");
   assert.equal(ch.level, 33);
   assert.equal(ch.gold, 7777);
   assert.deepEqual(ch.home.furniture, []);

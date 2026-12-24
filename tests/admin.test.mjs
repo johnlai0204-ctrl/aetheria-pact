@@ -29,6 +29,7 @@ async function makeUser(u, cls = "knight"){
   await api("/api/register", { username:u, password:"secret1" });
   const { data } = await api("/api/login", { username:u, password:"secret1" });
   await api("/api/character", { name:u, cls }, data.token);
+  if (__state.characters[u]) __state.characters[u].zone = 0; // v8.33 新角在主城，測試移至戰鬥圖
   return data.token;
 }
 function connectWs(token){
@@ -44,7 +45,7 @@ function connectWs(token){
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 test("v2.3: admin disabled without ADMIN_TOKEN, no weak default", async () => {
-  assert.equal(VERSION, "8.31");
+  assert.equal(VERSION, "8.33");
   const st = await admin("/api/admin/status", null, null);
   assert.equal(st.data.enabled, false);
   const ov = await admin("/api/admin/overview");
@@ -61,7 +62,7 @@ test("wrong token rejected, correct token overview + players + detail", async ()
   assert.equal((await admin("/api/admin/overview", null, null)).status, 401);
   const ov = await admin("/api/admin/overview");
   assert.equal(ov.status, 200);
-  assert.equal(ov.data.version, "8.31");
+  assert.equal(ov.data.version, "8.33");
   assert.ok(ov.data.accounts >= 2 && ov.data.characters >= 2);
   assert.ok(ov.data.activeToday >= 2); // 剛登入
   assert.ok("gold" in ov.data.econ);
@@ -148,7 +149,7 @@ test("economy totals + snapshot + backup export format", async () => {
   assert.equal(r.status, 200);
   assert.match(r.headers.get("content-disposition") || "", /aetheria-backup-\d{4}-\d{2}-\d{2}\.json/);
   const backup = await r.json();
-  assert.equal(backup.version, "8.31");
+  assert.equal(backup.version, "8.33");
   assert.ok(backup.state.accounts.alice && backup.state.characters.alice);
   assert.ok(Array.isArray(backup.state.audit) && Array.isArray(backup.state.econSnapshots));
   // 無 token 不能匯出

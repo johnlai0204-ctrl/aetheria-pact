@@ -946,6 +946,7 @@ function isoScenery(z,mode){
     cloud:["flowerbed","cloudpuff","tree","flowerbed","floatisland","lamp"],
     rift:["crystal","pillar","portal","rock","wall"],
     skytemple:["pillar","chapel","lamp","banner","fountain","gate"],
+    city:["lamp","fence","signpost","flowerbed","tree"],
     dungeon:["pillar","crystal","coral","wall","portal"],
     onsen:["hotspring","lanternpost","bamboo","rock","lanternpost","lamp"],
     siege:["chevaux","flag","chevaux","wall","tower","gate","banner"],
@@ -985,6 +986,14 @@ function isoScenery(z,mode){
     if(key==="swamp")list.push({x:1712,y:688,kind:"willow",s:1.3});
     if(key==="skytemple")list.push({x:1712,y:672,kind:"chapel",s:1.6});
     if(key==="rift")list.push({x:1712,y:672,kind:"portal",s:1.45});
+    if(key==="city"){ list.length=0; // v8.33 蒼穹之城：城堡/商城/交易/賽狗/家園/傳送
+      list.push({x:1712,y:560,kind:"city-castle",s:2.2},
+        {x:760,y:1100,kind:"city-mall",s:1.7},{x:2664,y:1100,kind:"city-trade",s:1.7},
+        {x:760,y:1700,kind:"city-race",s:1.7},{x:2664,y:1700,kind:"city-house",s:1.5},
+        {x:1712,y:1792,kind:"city-fountain",s:1.3},
+        {x:2112,y:1792,kind:"city-portal",s:1.4},
+        {x:1352,y:1640,kind:"shop",s:1.05},{x:2072,y:1640,kind:"smithy",s:1.05},
+        {x:1712,y:1480,kind:"guildhall",s:1.12}); }
   }
   const target=small?30:300; // v8.15 大地圖場景密度維持（視野內剔除保效能）
   let guard=0;
@@ -1014,6 +1023,8 @@ function drawIsoScenery(ctx,item,cam,alpha=1,opts={}){
     chevaux:"bg-chevaux",flag:"bg-flag",windmill:"bg-windmill",
     floatisland:"bg-floatisland",hotspring:"bg-hotspring",
     shop:"bg-shop",smithy:"bg-smithy",guildhall:"bg-guildhall",inn:"bg-inn",
+    "city-castle":"city-castle","city-mall":"city-mall","city-trade":"city-trade","city-race":"city-race",
+    "city-house":"city-house","city-portal":"city-portal","city-fountain":"city-fountain","city-stable":"city-stable",
     chapel:"bg-chapel",warehouse:"bg-warehouse",alchemy:"bg-alchemy",stable:"bg-stable"}; // v7.2 場景物件包＋v7.9 村莊建築
   const BG_HEIGHT={house:120,tree:112,oak:132,tower:148,gate:124,wall:88,pillar:108,
     fence:76,signpost:78,portal:126,lamp:86,lanternpost:86,willow:126,rock:66,
@@ -1336,7 +1347,9 @@ const SPRITE_NAMES=new Set([
     "gear-cape-violet","gear-halo","gear-aura-rune","gear-aura-rainbow",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
     ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0")),
-    "mon-treasure",...Array.from({length:10},(_,i)=>"mon-t"+String(i+1).padStart(2,"0"))]); // v8.16 神殿怪
+    "mon-treasure",...Array.from({length:10},(_,i)=>"mon-t"+String(i+1).padStart(2,"0")),
+    "mount-horse","mount-dragon","mount-unicorn","mount-bird","mount-wolf","mount-lion","mount-phoenix","mount-slime",
+    "city-castle","city-mall","city-trade","city-race","city-house","city-portal","city-fountain","city-stable"]); // v8.33 主城建築
 const GROUND_NAMES=new Set(["ground-grass","ground-stone","ground-swamp","ground-sand"]);
 // v8.2 手機效能：sprite 懶載入，第一次用到才下載（原本 216 張全載入約 11MB）
 function ensureSprite(n){
@@ -1537,6 +1550,12 @@ function drawGearAppearance(ctx,x,y,opts={},now=Date.now(),face=1){
     ctx.restore(); ops++; }
   return ops;
 }
+function drawMount(ctx,x,y,kind,face,moving,now){ // v8.32 坐騎（主角下方）
+  const n="mount-"+(kind||"horse");
+  if(!spriteReady(n))return false;
+  shadow(ctx,x,y+6,34,{alpha:0.4});
+  drawSprite(ctx,n,x,y+8,86,(face||1)<0,{now,moving,phase:x*0.01});
+  return true; }
 function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const atkAgeMs=opts.atkAt?(opts.now||Date.now())-opts.atkAt:null;
   const swinging=atkAgeMs!=null&&atkAgeMs<320&&spriteReady("hero-"+cls+"-atk");
@@ -2908,7 +2927,7 @@ function drawFestival(ctx,cam,now=Date.now(),opts={}){
   }
 }
 return { drawMapLayer, drawIsoGround, drawGround, drawFestival, isoScenery, drawIsoScenery, ISO_GROUND_OFF, Iso,
-    drawHero, drawMonster, drawPet, drawHome, drawFurniture, homeCellPos, homeCellAt,
+    drawHero, drawMount, drawMonster, drawPet, drawHome, drawFurniture, homeCellPos, homeCellAt,
     seededRand, shadow, longShadow, shade, rr,
     LIGHT_PROFILES, lightProfile, sceneKey, normalizeQuality, qualityScale,
     setLightingQuality, getLightingQuality, beginLightingFrame, getLightingStats,

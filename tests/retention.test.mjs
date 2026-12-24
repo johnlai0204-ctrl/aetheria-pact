@@ -22,6 +22,7 @@ async function makeUser(u, cls = "knight"){
   await api("/api/register", { username:u, password:"secret1" });
   const { data } = await api("/api/login", { username:u, password:"secret1" });
   await api("/api/character", { name:u, cls }, data.token);
+  if (__state.characters[u]) __state.characters[u].zone = 0; // v8.33 新角在主城，測試移至戰鬥圖
   return data.token;
 }
 function connectWs(token){
@@ -59,7 +60,7 @@ test("old save migration fills weekly/pass fields, progress preserved", async ()
   assert.deepEqual(c.weeklyClaimed, []); assert.deepEqual(c.passClaimed, []);
   assert.equal(me.data.retention.weekly.length, 5);
   assert.equal(me.data.retention.pass.tiers.length, 10);
-  assert.equal(me.data.version, "8.31");
+  assert.equal(me.data.version, "8.33");
 });
 
 test("weekly quests: claim once, anti-repeat, Monday reset clears progress", async () => {

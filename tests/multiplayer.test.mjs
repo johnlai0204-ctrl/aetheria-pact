@@ -21,6 +21,7 @@ async function makeUser(u, cls = "knight"){
   await api("/api/register", { username:u, password:"secret1" });
   const { data } = await api("/api/login", { username:u, password:"secret1" });
   await api("/api/character", { name:u, cls }, data.token);
+  if (__state.characters[u]) __state.characters[u].zone = 0; // v8.33 新角在主城，測試移至戰鬥圖
   return data.token;
 }
 function connectWs(token){

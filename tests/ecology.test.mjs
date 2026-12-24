@@ -6,7 +6,7 @@ import path from "node:path";
 
 process.env.DATA_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "aetheria-eco-")), "data.json");
 const { createServer, VERSION, ZONES, WORLD, MON_AI, initMonsterAI,
-  stepMonsterAI, damageMonsterThreat, monsterAggroR } = await import("../server/server.mjs");
+  stepMonsterAI, damageMonsterThreat, monsterAggroR, __state } = await import("../server/server.mjs");
 const server = createServer();
 await new Promise(r => server.listen(0, r));
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -18,8 +18,8 @@ const mkMon = (over={}) => initMonsterAI({ id:"t1", name:"野狼", level:5, hp:2
 const P = (id,x,y) => ({ id, x, y, hp:500 });
 
 test("v2.7 species: 8-10 per zone, temper mix, training aggro sparse", () => {
-  assert.equal(VERSION, "8.31");
-  for (const z of ZONES){
+  assert.equal(VERSION, "8.33");
+  for (const z of ZONES.filter(z=>z.id!=="city")){ // v8.33 主城無怪
     assert.ok(z.mons.length >= 8 && z.mons.length <= 10, z.name+" "+z.mons.length);
     const tempers = new Set(z.mons.map(m=>m[6]));
     assert.deepEqual([...tempers].sort(), ["aggro","coward","passive"], z.name);
@@ -147,6 +147,7 @@ test("state sync carries temper/state; monsters wander over time", async () => {
   await fetch(base+"/api/character", { method:"POST",
     headers:{ "Content-Type":"application/json", Authorization:"Bearer "+login.token },
     body: JSON.stringify({ name:"eco1", cls:"knight" }) });
+  __state.characters.eco1.zone = 0; // v8.33
   const ws = new WebSocket(base.replace("http","ws") + "/ws?token=" + login.token);
   const msgs = [];
   ws.onmessage = e => msgs.push(JSON.parse(e.data));

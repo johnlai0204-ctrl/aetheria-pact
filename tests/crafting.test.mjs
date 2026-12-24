@@ -22,13 +22,14 @@ async function makeUser(u, cls = "knight"){
   await api("/api/register", { username:u, password:"secret1" });
   const { data } = await api("/api/login", { username:u, password:"secret1" });
   await api("/api/character", { name:u, cls }, data.token);
+  if (__state.characters[u]) __state.characters[u].zone = 0; // v8.33 新角在主城，測試移至戰鬥圖
   return data.token;
 }
 const item = (rar, rarName, slot="weapon") => ({ id:"it"+Math.random().toString(36).slice(2,8),
   name:"長劍", slot, icon:"🗡️", rar, rarName, affix:null, price:100, weight:2 });
 
 test("v1.4 constants: yields, recipes, titles, palettes", () => {
-  assert.equal(VERSION, "8.31");
+  assert.equal(VERSION, "8.33");
   assert.deepEqual(DISMANTLE_YIELD.blue, { steel:4, mithril:1 });
   assert.equal(CRAFT_RECIPES.blue.rate, 0.85);
   assert.equal(CRAFT_RECIPES.purple.rate, 0.65);

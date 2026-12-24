@@ -22,6 +22,7 @@ async function makeUser(u, cls = "knight"){
   await api("/api/register", { username:u, password:"secret1" });
   const { data } = await api("/api/login", { username:u, password:"secret1" });
   await api("/api/character", { name:u, cls }, data.token);
+  if (__state.characters[u]) __state.characters[u].zone = 0; // v8.33 新角在主城，測試移至戰鬥圖
   return data.token;
 }
 const chOf = u => __state.characters[u];
@@ -33,11 +34,11 @@ function teleportToNode(u, nodeId){
 }
 
 test("v2.5 config: fish tables, recipes, nodes per zone", () => {
-  assert.equal(VERSION, "8.31");
+  assert.equal(VERSION, "8.33");
   assert.equal(FISH.length, 5);
   assert.ok(FISH.every(t => t.length === 3)); // 普通/稀有/傳說
   assert.ok(FISH[4][0][2] > FISH[0][0][2]);   // 高階地圖魚價更高
-  assert.equal(LIFE_NODES.length, 7); // v8.16 蒼穹神殿
+  assert.equal(LIFE_NODES.length, 8); // v8.33
   assert.ok(LIFE_NODES.every(ns => ns.filter(n=>n.kind==="fish").length === 2
     && ns.some(n=>n.kind==="herb") && ns.some(n=>n.kind==="ore") && ns.some(n=>n.kind==="wood")));
   assert.ok(RECIPES.length >= 5);
@@ -206,7 +207,7 @@ test("daily life quest + old save migration", async () => {
   // 模擬 v2.3 舊存檔：刪掉生活欄位
   delete ch.life; delete ch.lifeInv; delete ch.foodBuff; delete ch.dailyLife;
   const me = (await api("/api/me", null, token)).data;
-  assert.equal(me.version, "8.31");
+  assert.equal(me.version, "8.33");
   assert.equal(ch.life.fish.lv, 1);
   assert.deepEqual(ch.lifeInv, []);
   assert.equal(ch.foodBuff, null);

@@ -20,7 +20,7 @@ async function api(p, body, token){
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 test("v2.7 world config: 5x area, regions, safe zone, life nodes in bounds", () => {
-  assert.equal(VERSION, "8.31");
+  assert.equal(VERSION, "8.33");
   assert.ok((WORLD.W*WORLD.H)/(960*600) > 4.8);
   assert.equal(regionAt(WORLD.SAFE.x, WORLD.SAFE.y).id, "safe");
   assert.equal(regionAt(600, 800).id, "training");
@@ -67,6 +67,7 @@ test("state sync: monsters distributed by region, region field present", async (
   await api("/api/register", { username:"walker", password:"secret1" });
   const { data } = await api("/api/login", { username:"walker", password:"secret1" });
   await api("/api/character", { name:"walker", cls:"ranger" }, data.token);
+  __state.characters.walker.zone = 0; // v8.33
   const ws = new WebSocket(base.replace("http","ws") + "/ws?token=" + data.token);
   const msgs = [];
   ws.onmessage = e => msgs.push(JSON.parse(e.data));
