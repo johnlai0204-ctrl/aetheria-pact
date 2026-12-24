@@ -10,7 +10,7 @@
   "use strict";
   var LS = "aetheria-ui-settings";
   var defaults = { shake:true, slowMo:true, effects:"high", autoRange:560, autoPotion:40, tutorialSeen:false,
-    railCollapsed:false, railFade:true, clockMode:"game" };
+    railCollapsed:true, railFade:true, clockMode:"game" };
   var settings = Object.assign({}, defaults);
   try { Object.assign(settings, JSON.parse(localStorage.getItem(LS) || "{}")); } catch(e){}
   try { // 沿用舊版震動設定
@@ -18,6 +18,8 @@
     if (localStorage.getItem(LS) === null && old.shake === false) settings.shake = false;
   } catch(e){}
   function save(){ try { localStorage.setItem(LS, JSON.stringify(settings)); } catch(e){} }
+  // v8.12 收合式選單：預設只留 ☰ 按鈕（舊設定一次性遷移，之後尊重玩家選擇）
+  if (!settings.railV812){ settings.railCollapsed = true; settings.railV812 = true; save(); }
   function applyBody(){ document.body.dataset.effects = settings.effects; }
   applyBody();
 
@@ -112,7 +114,7 @@
   rail.id = "cat-rail"; rail.setAttribute("aria-label", "功能分類");
   rail.innerHTML =
     '<button type="button" id="rail-toggle" data-tip="收合/展開功能按鈕" aria-label="收合或展開功能按鈕">' +
-      '<span id="rail-toggle-icon">›</span><i class="badge" id="rail-badge" hidden></i></button>' +
+      '<span id="rail-toggle-icon">☰</span><i class="badge" id="rail-badge" hidden></i></button>' +
     CATS.map(function(c){
       return '<button type="button" class="cat-btn" data-cat="' + c[0] +
         '" data-tip="' + c[2] + (c[0] === "battle" ? "：回到戰鬥畫面" : "：點開/再點關閉") +
@@ -258,7 +260,9 @@
       return;
     }
     var catBtn = e.target.closest(".cat-btn");
-    if (catBtn){ toggleCat(catBtn.dataset.cat); return; }
+    if (catBtn){ toggleCat(catBtn.dataset.cat);
+      // v8.12 選完分類自動收合回 ☰，戰鬥畫面保持乾淨
+      settings.railCollapsed = true; save(); applyRail(); return; }
     if (e.target.closest("#drawer-close")){ closeDrawer(); return; }
     var cardBtn = e.target.closest("[data-ui-card]");
     if (cardBtn){ goTab(null, cardBtn.dataset.uiCard); return; }
@@ -307,7 +311,7 @@
   var railIdleTimer = 0;
   function applyRail(){
     rail.classList.toggle("collapsed", !!settings.railCollapsed);
-    $("rail-toggle-icon").textContent = settings.railCollapsed ? "‹" : "›";
+    $("rail-toggle-icon").textContent = settings.railCollapsed ? "☰" : "✕";
     rail.classList.toggle("no-fade", !settings.railFade);
     if (!settings.railFade) rail.classList.remove("idle");
   }

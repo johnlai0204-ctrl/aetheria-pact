@@ -1032,3 +1032,8 @@ body aside{touch-action:pan-y}
    避免 backing store 比例回饋把畫布越壓越扁 */
 body:not(.immersive) .canvas-wrap{aspect-ratio:8/5}
 body:not(.immersive) canvas#game{width:100%;height:100%;object-fit:contain}
+
+/* v8.12 收合式選單：收合時只剩右上角 ☰ 圓鈕（含紅點彙總），展開才顯示整條 */
+#cat-rail.collapsed{top:calc(64px + env(safe-area-inset-top));transform:none;padding:4px}
+#cat-rail.collapsed #rail-toggle{width:46px;min-height:46px;font-size:20px}
+body.immersive #cat-rail.collapsed{top:calc(64px + env(safe-area-inset-top))}
