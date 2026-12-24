@@ -45,10 +45,10 @@ test("market: list and buy transfers gold with tax", async () => {
   assert.equal((await api("/api/market/buy", { listingId:listed.data.listing.id }, seller)).status, 400); // 不能買自己的
   const bought = await api("/api/market/buy", { listingId:listed.data.listing.id }, buyer);
   assert.equal(bought.status, 200);
-  assert.equal(bought.data.tax, 10);                       // 5% 交易稅
+  assert.equal(bought.data.tax, 16); // v8.44 8% 交易稅
   assert.equal(__state.characters.buyer1.gold, 300);       // 500-200
   assert.equal(__state.characters.buyer1.inv.length, 1);
-  assert.equal(__state.characters.seller1.gold, 500-2+190); // 上架費2 + 售價扣稅
+  assert.equal(__state.characters.seller1.gold, 500-2+184); // 上架費2 + 售價扣稅
   assert.equal((await api("/api/market")).data.listings.length, 0);
 });
 
