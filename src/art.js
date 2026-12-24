@@ -1564,6 +1564,13 @@ function drawGearAppearance(ctx,x,y,opts={},now=Date.now(),face=1){
   const wings=plus>=11?"gear-wings-gold":paragon>=50?"gear-wings-dark":plus>=9?"gear-wings-white":null;
   if(wings){ const flap=1+Math.sin(t*5.2)*0.045;
     drawFxSprite(ctx,wings,x,y-52,78*flap,0.95,Math.sin(t*5.2)*0.035); ops++; } // v8.52 翅膀縮小貼肩
+  // v8.58 時裝光環＋髮型標記
+  const costumeCol={santa:"#ef4444",knight:"#facc15",mage:"#a78bfa",royal:"#f59e0b"}[opts.costume];
+  if(costumeCol){ ctx.save(); ctx.globalAlpha=0.55+0.25*Math.sin(t*3);
+    ctx.strokeStyle=costumeCol; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.ellipse(x,y+4,34,13,0,0,7); ctx.stroke(); ctx.restore(); ops++; }
+  if(opts.hair){ ctx.save(); ctx.font="13px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("💇",x+24,y-92+Math.sin(t*2.4)*2); ctx.restore(); ops++; }
   // 武器火花：+7 以上
   if(plus>=7){ ctx.save(); ctx.font="13px sans-serif"; ctx.textAlign="center";
     for(let i=0;i<3;i++){ const ph=(t*0.9+i/3)%1;
@@ -1608,6 +1615,27 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
       ctx.save(); ctx.font="15px sans-serif"; ctx.textAlign="center";
       ctx.globalAlpha=0.75+0.25*Math.sin(nowA/600);
       ctx.fillText("💤",x+26,y-72+Math.sin(nowA/700)*3); ctx.restore(); }
+    // v8.59 施法蓄力法陣＋攻擊揮砍弧光
+    const skillAgeA=opts.skillAt?nowA-opts.skillAt:9999;
+    if(skillAgeA<700){ const p=skillAgeA/700;
+      ctx.save(); ctx.globalAlpha=0.75*(1-p); ctx.strokeStyle="#a78bfa"; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.ellipse(x,y+5,18+p*42,8+p*18,0,0,7); ctx.stroke();
+      ctx.strokeStyle="#facc15"; ctx.beginPath();
+      ctx.ellipse(x,y+5,12+p*30,5+p*13,0,p*6.28,p*6.28+4); ctx.stroke(); ctx.restore(); }
+    if(atkAgeMs!=null&&atkAgeMs<320){ const p=atkAgeMs/320, dir=face<0?-1:1;
+      ctx.save(); ctx.globalAlpha=0.85*(1-p); ctx.strokeStyle="#fef08a"; ctx.lineWidth=5; ctx.lineCap="round";
+      ctx.beginPath(); ctx.arc(x+dir*18,y-48,42,dir>0?-1.2+p*1.8:Math.PI+1.2-p*1.8,dir>0?-0.2+p*1.8:Math.PI+0.2-p*1.8,dir<0);
+      ctx.stroke(); ctx.restore(); }
+    // v8.60 攻擊殘影＋施法光球＋衝擊環
+    if(atkAgeMs!=null&&atkAgeMs<320&&spriteReady(dirSpr)){
+      ctx.save(); ctx.globalAlpha=0.28*(1-atkAgeMs/320);
+      drawSprite(ctx,dirSpr,x-(face<0?-16:16),y+6,86,face<0,{now:opts.now,phase:x*0.01});
+      ctx.restore(); }
+    if(skillAgeA<700){ const p=skillAgeA/700;
+      ctx.save(); ctx.globalAlpha=0.9*(1-p*0.4); ctx.fillStyle="#facc15";
+      ctx.beginPath(); ctx.arc(x+(face<0?-26:26),y-72,5+p*7,0,7); ctx.fill();
+      ctx.strokeStyle="rgba(250,204,21,.8)"; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.ellipse(x,y+5,10+p*70,4+p*30,0,0,7); ctx.stroke(); ctx.restore(); }
     drawGearAppearance(ctx,x+ox,y+oy,opts,nowA,face);
     ctx.save(); ctx.translate(x+ox,y+oy); ctx.rotate(rot); ctx.translate(-x,-y);
     drawSprite(ctx,swinging?"hero-"+cls+"-atk":dirSpr,x,y+6,(swinging?92:86)*hMul,face<0,
