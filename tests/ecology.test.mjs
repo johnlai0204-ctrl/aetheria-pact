@@ -18,7 +18,7 @@ const mkMon = (over={}) => initMonsterAI({ id:"t1", name:"野狼", level:5, hp:2
 const P = (id,x,y) => ({ id, x, y, hp:500 });
 
 test("v2.7 species: 8-10 per zone, temper mix, training aggro sparse", () => {
-  assert.equal(VERSION, "7.7");
+  assert.equal(VERSION, "7.8");
   for (const z of ZONES){
     assert.ok(z.mons.length >= 8 && z.mons.length <= 10, z.name+" "+z.mons.length);
     const tempers = new Set(z.mons.map(m=>m[6]));
