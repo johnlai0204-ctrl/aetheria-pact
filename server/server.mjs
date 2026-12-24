@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v8.12（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v8.13（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "8.12";
+export const VERSION = "8.13";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -741,7 +741,7 @@ function migrateChar(ch){
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
     passPremium:false, passPremiumClaimed:[],
     mats:{iron:0,steel:0,mithril:0,dragonscale:0}, title:"", palette:"default",
-    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, friends:[], paragon:0, paragonExp:0, abyssCoins:0, abyssBest:0, abyssWeek:"", abyssWeekBest:0, abyssCount:0, abyssDate:"", onsenClears:0, onsenDate:"", onsenCount:0,
+    cloudKills:0, riftKills:0, riftShards:0, riftShardsTotal:0, friends:[], paragon:0, paragonExp:0, abyssCoins:0, abyssBest:0, abyssWeek:"", abyssWeekBest:0, abyssCount:0, abyssDate:"", treasureDate:"", treasureMaps:0, treasureDigs:0, treasureTotal:0, treasureBest:0, treasureChestKills:0, onsenClears:0, onsenDate:"", onsenCount:0,
     palettes:["default"], crafts:0, dailyLife:0, lifeInv:[], foodBuff:null,
     life:{fish:{lv:1,exp:0},gather:{lv:1,exp:0},cook:{lv:1,exp:0}},
     home:{furniture:[],garden:[],messages:[],likes:0,restDate:""},
@@ -979,7 +979,7 @@ export function gearSetInfo(ch){
 }
 const setBonus = ch => gearSetInfo(ch).atkMul;
 export const gearFxOf = ch => { const g=gearSetInfo(ch);
-  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.12 裝備外觀
+  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.13 裝備外觀
 export const paragonMul = ch => 1 + Math.min(100, ch.paragon||0) * 0.002;
 const maxHp = ch => Math.floor((CLASSES[ch.cls].hp + (ch.level-1)*28 + affixSum(ch,"hp")) * petMul(ch,"hp") * paragonMul(ch) * gearSetInfo(ch).hpMul);
 const maxMp = ch => CLASSES[ch.cls].mp + (ch.level-1)*9;
@@ -1052,6 +1052,22 @@ const pubCharOther = ch => ({ id:ch.id, name:ch.name, cls:ch.cls, level:ch.level
 function ensureDaily(ch){
   const t = todayStr();
   if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyLife = 0; ch.dailyClaimed = []; }
+}
+// v8.13 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
+function ensureTreasure(ch){
+  if (typeof ch.treasureMaps !== "number") ch.treasureMaps = 0;
+  if (typeof ch.treasureDigs !== "number") ch.treasureDigs = 0;
+  if (typeof ch.treasureTotal !== "number") ch.treasureTotal = 0;
+  if (typeof ch.treasureBest !== "number") ch.treasureBest = 0;
+  if (typeof ch.treasureChestKills !== "number") ch.treasureChestKills = 0;
+  if (typeof ch.treasureDate !== "string") ch.treasureDate = "";
+}
+function treasureLeaderboard(){
+  return Object.values(state.characters)
+    .filter(c => (c.treasureTotal||0) > 0)
+    .sort((a,b) => (b.treasureTotal||0) - (a.treasureTotal||0))
+    .slice(0,10)
+    .map(c => ({ name:c.name, level:c.level, total:c.treasureTotal||0, digs:c.treasureDigs||0 }));
 }
 function ensureWeekly(ch){
   const k = weekKeyOf();
@@ -1954,6 +1970,8 @@ function killMonster(client, m){
     lootText = `，掉落【${item.rarName}】${item.icon}${item.name}`;
   }
   if (m.boss && !m.worldBoss){ ch.diamond += 5; ch.seal += 3; ledger(ch.id,"diamond",5,"boss"); }
+  if (m.treasureChest){ ensureTreasure(ch); ch.treasureChestKills++;
+    ch.diamond += 8; ch.seal += 5; ledger(ch.id,"diamond",8,"treasure-chest"); }
   let eggText = "";
   if (!m.siege && Math.random() < (m.boss ? 0.10 : 0.02)){
     ch.petEggs = (ch.petEggs||0)+1; eggText = "，掉落🥚寵物蛋！（寵物面板孵化）"; }
@@ -2534,6 +2552,10 @@ function mePayload(ch){
     abyss: (()=>{ ensureAbyssWeek(ch); return { coins:ch.abyssCoins||0,
       shards:ch.riftShards||0, best:ch.abyssBest||0, weekBest:ch.abyssWeekBest||0,
       shop:ABYSS_SHOP, leaderboard:abyssLeaderboard() }; })(),
+    treasure: (()=>{ ensureTreasure(ch); return { maps:ch.treasureMaps,
+      claimedToday: ch.treasureDate === todayStr(), digs:ch.treasureDigs,
+      total:ch.treasureTotal, best:ch.treasureBest, chestKills:ch.treasureChestKills,
+      leaderboard:treasureLeaderboard() }; })(),
     dungeonParty: (()=>{ const pid=partyOf.get(ch.username);
       const d = pid ? [...dungeons.values()].find(x=>x.partyId===pid) : null;
       return d ? { floor:d.floor, kind:d.kind||"temple",
@@ -2721,6 +2743,55 @@ export function createServer(){
       ch.tutorialStep = step + 1; save();
       return ok({ text:`🎓 新手任務「${cur.title}」完成！獎勵已發放`,
         tutorial:tutorialPayload(ch) });
+    }
+    if (url.pathname === "/api/treasure/claim" && req.method === "POST"){
+      if (need()) return;
+      ensureTreasure(ch);
+      if (ch.treasureDate === todayStr())
+        return json(res, 400, { error:"今日藏寶圖已領取，明天再來" });
+      ch.treasureDate = todayStr(); ch.treasureMaps += 3; save();
+      return ok({ text:`🗺️ 領取每日藏寶圖 x3（持有 ${ch.treasureMaps} 張）` });
+    }
+    if (url.pathname === "/api/treasure/dig" && req.method === "POST"){
+      if (need()) return;
+      ensureTreasure(ch);
+      if (ch.treasureMaps <= 0)
+        return json(res, 400, { error:"沒有藏寶圖，先領取每日藏寶圖" });
+      ch.treasureMaps--; ch.treasureDigs++;
+      const roll = Math.random();
+      let text;
+      if (roll < 0.15){
+        const hp = Math.floor(600 + ch.level * 180);
+        const chest = { id:"m"+(++monSeq), name:"寶箱怪", level:ch.level,
+          hp, max:hp, atk:Math.floor(8 + ch.level * 1.2),
+          exp:Math.floor(120 + ch.level * 60), icon:"🎁", zone:ch.zone,
+          boss:false, temper:"aggro", treasureChest:true,
+          x:Math.max(60,Math.min(2080,ch.x + 90)), y:Math.max(60,Math.min(1280,ch.y + 40)),
+          cd:0, stunUntil:0, flashUntil:0, atkAt:0, participants:new Set() };
+        chest.homeX = chest.x; chest.homeY = chest.y;
+        initMonsterAI(chest); fieldMonsters[ch.zone].push(chest);
+        text = "🎁 挖到寶箱怪！它就在你旁邊，擊敗它拿 8 鑽＋5 印章！";
+      } else if (roll < 0.25){
+        const gear = makeItem(ch.level, RARITIES[Math.random()<0.3?4:3]);
+        ch.inv.push(gear);
+        const gold = Math.floor(ch.level * 150); ch.gold += gold;
+        ch.treasureTotal += gold; ch.treasureBest = Math.max(ch.treasureBest, gold);
+        ledger(ch.id,"gold",gold,"treasure");
+        text = `💎 史詩寶藏！+${gold} 金，挖出【${gear.rarName}】${gear.icon}${gear.name}！`;
+      } else if (roll < 0.55){
+        const gold = Math.floor(ch.level * (200 + Math.random()*150));
+        ch.gold += gold; ch.diamond += 3; ch.seal += 3;
+        ch.treasureTotal += gold; ch.treasureBest = Math.max(ch.treasureBest, gold);
+        ledger(ch.id,"gold",gold,"treasure"); ledger(ch.id,"diamond",3,"treasure");
+        text = `✨ 稀有寶藏！+${gold} 金、+3 鑽、+3 印章`;
+      } else {
+        const gold = Math.floor(ch.level * (80 + Math.random()*80));
+        ch.gold += gold; ch.potions += 3;
+        ch.treasureTotal += gold; ch.treasureBest = Math.max(ch.treasureBest, gold);
+        ledger(ch.id,"gold",gold,"treasure");
+        text = `🪙 挖到金幣袋！+${gold} 金、+3 藥水`;
+      }
+      save(); return ok({ text });
     }
     if (url.pathname === "/api/abyss/shop" && req.method === "POST"){
       if (need()) return;
