@@ -1404,14 +1404,14 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
     else if(ap<0.55){ const q=(ap-0.25)/0.3; lunge=-6+26*Math.sin(q*Math.PI/2); atkTilt=0.14*q; atkSquash=1+0.04*q; }
     else { const q=(ap-0.55)/0.45; lunge=20*(1-q)*(1-q); atkTilt=0.14*(1-q); }
   }
-  const bobY=anim.static?0:anim.moving?-lift*6.5+land*1.5:Math.sin(now/520+ph)*1.6;
+  const bobY=anim.static?0:anim.moving?-lift*6.5+land*1.5+Math.sin(wp*2)*0.8:Math.sin(now/520+ph)*1.6; // v8.53 頭部律動
   const dirTilt=(anim.dirY||0)*0.14, dirScale=1+(anim.dirY||0)*0.06;
   if(anim.moving&&land>0.82&&anim.quality!=="off"){ // 落腳揚塵
     ctx.save(); ctx.globalAlpha=0.28; ctx.fillStyle="#d8c9a8";
     ctx.beginPath(); ctx.ellipse(x-step*10,y+2,10+land*8,3.5,0,0,7); ctx.fill(); ctx.restore(); }
   ctx.save(); ctx.translate(x+sway+(flip?-lunge:lunge),y+bobY+castLift+(anim.dirY||0)*lunge*0.55);
   ctx.rotate((flip?-tilt-lean-atkTilt:tilt+lean+atkTilt)+dirTilt);
-  ctx.transform(1,0,anim.moving?step*0.035:0,1,0,0); // 上半身反向扭轉感
+  ctx.transform(1,0,anim.moving?step*0.055:0,1,0,0); // v8.53 手臂擺動扭轉加大
   ctx.scale((flip?-1:1)*stretch*breathe*dirScale/hurtSq,squash*atkSquash*hurtSq/breathe*dirScale);
   if(anim.alpha!=null)ctx.globalAlpha=anim.alpha;
   if(anim.flash)ctx.filter=`brightness(${1+anim.flash*2.2}) saturate(${1-anim.flash*0.7})`;
@@ -1572,11 +1572,13 @@ function drawGearAppearance(ctx,x,y,opts={},now=Date.now(),face=1){
     ctx.restore(); ops++; }
   return ops;
 }
-function drawMount(ctx,x,y,kind,face,moving,now){ // v8.32 坐騎（主角下方）
+function drawMount(ctx,x,y,kind,face,moving,now,dir="front"){ // v8.53 坐騎方向同步主角
   const n="mount-"+(kind||"horse");
   if(!spriteReady(n))return false;
   shadow(ctx,x,y+6,38,{alpha:0.4});
-  drawSprite(ctx,n,x,y+10,98,(face||1)<0,{now,moving,phase:x*0.01}); // v8.52 坐騎放大
+  const dirY=dir==="back"?-1:dir==="front"?1:0;
+  const flip=dir==="side"?(face||1)<0:false; // 前/後向不翻轉，與主角一致
+  drawSprite(ctx,n,x,y+10,98,flip,{now,moving,phase:x*0.01,dirY}); // v8.53
   ctx.save(); ctx.globalAlpha=0.85; ctx.fillStyle="#7c4a21"; // 鞍座
   ctx.beginPath(); ctx.ellipse(x,y-34,20,7,0,0,7); ctx.fill();
   ctx.fillStyle="#c9a86a"; ctx.beginPath(); ctx.ellipse(x,y-36,20,4,0,0,7); ctx.fill(); ctx.restore();
