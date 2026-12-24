@@ -1042,3 +1042,16 @@ body.immersive #cat-rail.collapsed{top:calc(64px + env(safe-area-inset-top))}
 #pwa-install{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
 z-index:90;background:linear-gradient(180deg,#3a2f16,#241c0d);color:#f4c95d;border:1px solid #c9a86a;
 border-radius:999px;padding:10px 18px;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.5);cursor:pointer}
+
+/* v8.21 沉浸選單捲動修復：面板層級最高、強制縱向捲動 */
+body.immersive.immersive-menu-open aside{z-index:80!important;overflow-y:auto!important;
+  touch-action:pan-y!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  height:100dvh;max-height:100dvh}
+body.immersive #cat-rail{z-index:85}
+body.immersive #drawer-backdrop{z-index:65}
+
+/* v8.22 技能列普攻鈕（沉浸模式 3 欄：普攻＋4 技能） */
+.skillbar .atk-btn{border-color:#ffd970!important;background:linear-gradient(180deg,rgba(90,64,16,.9),rgba(50,36,10,.9))!important}
+body.immersive .skillbar{grid-template-columns:repeat(3,64px)}
+body.immersive .skillbar button{min-height:58px;font-size:13px}
+body.immersive .fab-atk{display:none} /* 普攻已在技能列，避免重複 */

@@ -286,8 +286,10 @@
     }
     var catBtn = e.target.closest(".cat-btn");
     if (catBtn){ toggleCat(catBtn.dataset.cat);
-      // v8.12 選完分類自動收合回 ☰，戰鬥畫面保持乾淨
-      settings.railCollapsed = true; save(); applyRail(); return; }
+      // v8.21 沉浸模式不自動收合按鈕列，避免選單看起來點了就跳掉
+      if (!document.body.classList.contains("immersive")){
+        settings.railCollapsed = true; save(); applyRail(); }
+      return; }
     if (e.target.closest("#drawer-close")){ closeDrawer(); return; }
     var cardBtn = e.target.closest("[data-ui-card]");
     if (cardBtn){ goTab(null, cardBtn.dataset.uiCard); return; }
@@ -320,8 +322,11 @@
     if (e.target.closest("#drawer-close")) return;
     dragStart = { x:e.clientX, y:e.clientY };
   });
+  if (aside) aside.addEventListener("pointerdown", function(e){
+    e.stopPropagation(); }); // v8.21 面板內操作不冒泡，避免誤關/干擾捲動
   document.addEventListener("pointerup", function(e){
     if (!dragStart || !openCatState){ dragStart = null; return; }
+    if (document.body.classList.contains("immersive")){ dragStart = null; return; } // v8.21 沉浸模式取消滑動關閉，只用 ✕/點畫面
     var dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
     var mobile = window.innerWidth <= 900 &&
       !document.body.classList.contains("immersive");
