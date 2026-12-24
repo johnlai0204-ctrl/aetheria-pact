@@ -20,7 +20,7 @@ async function api(p, body, token){
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 test("v2.7 world config: 5x area, regions, safe zone, life nodes in bounds", () => {
-  assert.equal(VERSION, "7.1");
+  assert.equal(VERSION, "7.2");
   assert.ok((WORLD.W*WORLD.H)/(960*600) > 4.8);
   assert.equal(regionAt(WORLD.SAFE.x, WORLD.SAFE.y).id, "safe");
   assert.equal(regionAt(600, 800).id, "training");

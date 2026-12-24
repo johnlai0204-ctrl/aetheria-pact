@@ -386,7 +386,9 @@ const SCENERY_SHADOW={house:[42,76],tower:[28,104],oak:[54,118],tree:[40,82],
   willow:[42,82],deadtree:[30,72],pillar:[24,76],wall:[42,42],crystal:[26,48],
   coral:[28,38],stand:[118,70],banner:[24,88],gate:[74,92],lamp:[20,58],
   chevaux:[32,32],flag:[24,62],windmill:[40,96],floatisland:[38,54],
-  lanternpost:[24,62],bamboo:[30,66],rock:[30,30],hotspring:[46,18]};
+  lanternpost:[24,62],bamboo:[30,66],rock:[30,30],hotspring:[46,18],
+  fence:[38,34],signpost:[18,52],portal:[52,96],pond:[44,16],
+  flowerbed:[40,18],cloudpuff:[48,14],lava:[38,44],fountain:[42,54],stall:[42,58]};
 let shadowLayerCache={key:"",cx:null,cy:null,fit:false,canvas:null,count:0};
 function drawSceneryShadows(ctx,z,mode,cam,opts={}){
   const q=normalizeQuality(opts.quality); if(q==="off")return 0;
@@ -840,15 +842,16 @@ function isoScenery(z,mode){
   const small=key==="arena"||key==="siege"||key==="onsen"||key==="dungeon";
   const WW=small?Iso.SW:Iso.W, HH=small?Iso.SH:Iso.H;
   const rnd=seededRand(key.length*613+(z.rec||7)*197+31);
-  const kinds={plain:["tree","tree","oak","house","tower","rock"],
-    swamp:["willow","pond","pond","rock","lamp"],
-    ruin:["pillar","wall","house","tree","lamp"],
-    mine:["crystal","rock","crystal","lava","lamp"],
-    cloud:["flowerbed","cloudpuff","tree","flowerbed","floatisland"],
-    dungeon:["pillar","crystal","coral","wall"],
-    onsen:["hotspring","lanternpost","bamboo","rock","lanternpost"],
-    siege:["chevaux","flag","chevaux","wall","tower"],
-    arena:["banner","lamp","banner","tree"]}[key]||["tree"];
+  const kinds={plain:["tree","tree","oak","house","tower","rock","fence","signpost"],
+    swamp:["willow","pond","pond","rock","lamp","signpost","bamboo"],
+    ruin:["pillar","wall","house","tree","lamp","gate","fence"],
+    mine:["crystal","rock","crystal","lava","lamp","signpost"],
+    cloud:["flowerbed","cloudpuff","tree","flowerbed","floatisland","lamp"],
+    rift:["crystal","pillar","portal","rock","wall"],
+    dungeon:["pillar","crystal","coral","wall","portal"],
+    onsen:["hotspring","lanternpost","bamboo","rock","lanternpost","lamp"],
+    siege:["chevaux","flag","chevaux","wall","tower","gate","banner"],
+    arena:["banner","lamp","banner","tree","gate"]}[key]||["tree"]; // v7.2 場景物件包
   const list=[];
   if(small){
     if(key==="arena"){
@@ -869,13 +872,16 @@ function isoScenery(z,mode){
     // 村莊建築群（安全區周邊）＋各區地標
     list.push({x:900,y:1040,kind:"house",s:1.15},{x:1250,y:1050,kind:"house",s:1},
       {x:1240,y:1210,kind:"tower",s:1},{x:880,y:1200,kind:"oak",s:1.05},
-      {x:1070,y:980,kind:"lamp",s:1.1});
+      {x:1070,y:980,kind:"lamp",s:1.1},{x:1070,y:1245,kind:"fountain",s:1.05},
+      {x:820,y:1120,kind:"stall",s:0.95},{x:1320,y:1120,kind:"gate",s:1.05},
+      {x:950,y:1320,kind:"fence",s:1},{x:1190,y:1320,kind:"signpost",s:0.95});
     if(key==="cloud")list.push({x:700,y:330,kind:"windmill",s:1.3},
       {x:1450,y:280,kind:"rainbow",s:1.2},{x:1330,y:1030,kind:"house",s:1});
     if(key==="plain")list.push({x:1070,y:430,kind:"tower",s:1.2});
     if(key==="ruin")list.push({x:1070,y:420,kind:"pillar",s:1.4});
     if(key==="mine")list.push({x:1070,y:420,kind:"crystal",s:1.5});
     if(key==="swamp")list.push({x:1070,y:430,kind:"willow",s:1.3});
+    if(key==="rift")list.push({x:1070,y:420,kind:"portal",s:1.45});
   }
   const target=small?30:170;
   let guard=0;
@@ -896,10 +902,27 @@ function drawIsoScenery(ctx,item,cam,alpha=1,opts={}){
   if(!opts.skipShadow){ const dim=SCENERY_SHADOW[kind];
     if(dim)longShadow(ctx,p.x,p.y+3,dim[0]*s,dim[1]*s,{quality:opts.quality,alpha:0.27});
     else shadow(ctx,p.x,p.y+3,28*s,{quality:opts.quality}); }
-  const BG_SPRITE={house:"bg-house",tree:"bg-tree",pine:"bg-tree",fountain:"bg-fountain",stand:"bg-stall",stall:"bg-stall"};
+  const BG_SPRITE={house:"bg-house",tree:"bg-tree",pine:"bg-tree",fountain:"bg-fountain",
+    stand:"bg-stall",stall:"bg-stall",tower:"bg-tower",gate:"bg-gate",wall:"bg-wall",
+    pillar:"bg-pillar",fence:"bg-fence",signpost:"bg-signpost",portal:"bg-portal",
+    lamp:"bg-lamp",lanternpost:"bg-lamp",oak:"bg-oak",willow:"bg-willow",rock:"bg-rock",
+    crystal:"bg-crystal",pond:"bg-pond",bamboo:"bg-bamboo",flowerbed:"bg-flowerbed",
+    cloudpuff:"bg-cloudpuff",coral:"bg-coral",lava:"bg-lava",banner:"bg-banner",
+    chevaux:"bg-chevaux",flag:"bg-flag",windmill:"bg-windmill",
+    floatisland:"bg-floatisland",hotspring:"bg-hotspring"}; // v7.2 場景物件包
+  const BG_HEIGHT={house:120,tree:112,oak:132,tower:148,gate:124,wall:88,pillar:108,
+    fence:76,signpost:78,portal:126,lamp:86,lanternpost:86,willow:126,rock:66,
+    crystal:84,pond:62,bamboo:108,flowerbed:62,cloudpuff:74,coral:76,lava:76,
+    banner:96,chevaux:74,flag:88,windmill:144,floatisland:112,hotspring:76,
+    fountain:104,stall:104,stand:112};
   if(BG_SPRITE[kind]&&spriteReady(BG_SPRITE[kind])){
     ctx.save(); ctx.globalAlpha=alpha;
-    drawSprite(ctx,BG_SPRITE[kind],p.x,p.y+4,120*s,false); ctx.restore(); return; }
+    if(kind==="portal")drawSoftEllipse(ctx,p.x,p.y-58*s,58*s,66*s,
+      "rgba(168,85,247,1)",0.16+0.07*Math.sin(t*2.4+seed));
+    if(kind==="lamp"||kind==="lanternpost")drawSoftEllipse(ctx,p.x,p.y-72*s,34*s,38*s,
+      "rgba(255,196,110,1)",0.15+0.04*Math.sin(t*6+seed));
+    drawSprite(ctx,BG_SPRITE[kind],p.x,p.y+4,(BG_HEIGHT[kind]||104)*s,false,{static:true});
+    ctx.restore(); return; }
   ctx.save(); ctx.globalAlpha=alpha; ctx.translate(p.x,p.y); ctx.scale(s,s);
   const box=(w,h,top,left,right)=>{ // 等角立方體：頂菱形＋左右面（柔描邊）
     isoPoly(ctx,[{x:0,y:-h-w/2},{x:w,y:-h},{x:0,y:-h+w/2},{x:-w,y:-h}],top,INK);
@@ -1186,6 +1209,9 @@ if(typeof Image!=="undefined"&&typeof location!=="undefined"){
     "hero-knight-side","hero-ranger-side","hero-warlock-side","hero-monarch-side",
     "mon-slime","mon-orc","mon-skeleton","mon-wolf","mon-mushroom","mon-dragon",
     "bg-house","bg-tree","bg-fountain","bg-stall",
+    "bg-tower","bg-gate","bg-wall","bg-pillar","bg-fence","bg-signpost","bg-portal","bg-lamp",
+    "bg-oak","bg-willow","bg-rock","bg-crystal","bg-pond","bg-bamboo","bg-flowerbed","bg-cloudpuff",
+    "bg-coral","bg-lava","bg-banner","bg-chevaux","bg-flag","bg-windmill","bg-floatisland","bg-hotspring",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
     ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0"))]){
     const img=new Image(); img.src="assets/"+n+".png"; SPRITES[n]=img; }
@@ -1196,12 +1222,12 @@ function spriteReady(n){ const i=SPRITES[n]; return i&&i.complete&&i.naturalWidt
 function drawSprite(ctx,n,x,y,h,flip,anim={}){
   const img=SPRITES[n], w=h*img.naturalWidth/img.naturalHeight;
   const now=anim.now||Date.now(), ph=anim.phase||0;
-  const breathe=1+Math.sin(now/420+ph)*0.018;              // 呼吸
+  const breathe=anim.static?1:1+Math.sin(now/420+ph)*0.018; // 呼吸（場景靜止）
   const step=anim.moving?Math.sin(now/95+ph):0;            // 步伐
   const squash=1-Math.abs(step)*0.055, stretch=1+Math.abs(step)*0.04;
-  const tilt=step*0.045+(anim.moving?0:Math.sin(now/700+ph)*0.012); // 左右搖擺
+  const tilt=anim.static?0:step*0.045+(anim.moving?0:Math.sin(now/700+ph)*0.012); // 左右搖擺
   const lunge=anim.atkAge!=null&&anim.atkAge<260?Math.sin(anim.atkAge/260*Math.PI)*16:0; // 攻擊前衝
-  const bobY=anim.moving?-Math.abs(Math.cos(now/95+ph))*5:Math.sin(now/520+ph)*1.6;
+  const bobY=anim.static?0:anim.moving?-Math.abs(Math.cos(now/95+ph))*5:Math.sin(now/520+ph)*1.6;
   const dirTilt=(anim.dirY||0)*0.14, dirScale=1+(anim.dirY||0)*0.06;
   ctx.save(); ctx.translate(x+(flip?-lunge:lunge),y+bobY+(anim.dirY||0)*lunge*0.55);
   ctx.rotate((flip?-tilt:tilt)+dirTilt);
