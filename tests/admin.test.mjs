@@ -44,7 +44,7 @@ function connectWs(token){
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 test("v2.3: admin disabled without ADMIN_TOKEN, no weak default", async () => {
-  assert.equal(VERSION, "6.8");
+  assert.equal(VERSION, "6.9");
   const st = await admin("/api/admin/status", null, null);
   assert.equal(st.data.enabled, false);
   const ov = await admin("/api/admin/overview");
@@ -61,7 +61,7 @@ test("wrong token rejected, correct token overview + players + detail", async ()
   assert.equal((await admin("/api/admin/overview", null, null)).status, 401);
   const ov = await admin("/api/admin/overview");
   assert.equal(ov.status, 200);
-  assert.equal(ov.data.version, "6.8");
+  assert.equal(ov.data.version, "6.9");
   assert.ok(ov.data.accounts >= 2 && ov.data.characters >= 2);
   assert.ok(ov.data.activeToday >= 2); // 剛登入
   assert.ok("gold" in ov.data.econ);
@@ -148,7 +148,7 @@ test("economy totals + snapshot + backup export format", async () => {
   assert.equal(r.status, 200);
   assert.match(r.headers.get("content-disposition") || "", /aetheria-backup-\d{4}-\d{2}-\d{2}\.json/);
   const backup = await r.json();
-  assert.equal(backup.version, "6.8");
+  assert.equal(backup.version, "6.9");
   assert.ok(backup.state.accounts.alice && backup.state.characters.alice);
   assert.ok(Array.isArray(backup.state.audit) && Array.isArray(backup.state.econSnapshots));
   // 無 token 不能匯出

@@ -720,15 +720,18 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
   const GROUND_TEX={plain:"ground-grass",swamp:"ground-swamp",ruin:"ground-stone",mine:"ground-sand",
     cloud:"ground-grass",rift:"ground-stone",dungeon:"ground-stone",arena:"ground-sand",
     siege:"ground-stone",onsen:"ground-stone"};
-  if(spriteReady(GROUND_TEX[key]||"ground-grass")){
-    const tex=SPRITES[GROUND_TEX[key]||"ground-grass"];
-    const pat=c.createPattern(tex,"repeat");
-    if(pat){ c.save();
-      const wp=[P(0,0),P(WW,0),P(WW,HH),P(0,HH)];
-      c.beginPath(); wp.forEach((q,i)=>i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)); c.closePath(); c.clip();
-      if(pat.setTransform&&typeof DOMMatrix!=="undefined")
-        pat.setTransform(new DOMMatrix().translate(-(cam?cam.cx:0)%256,-(cam?cam.cy:0)%256));
-      c.globalAlpha=0.92; c.fillStyle=pat; c.fillRect(0,0,960,600); c.restore(); } }
+  try{ // v6.8.1 地面貼圖防閃：快取 pattern、不用 DOMMatrix、失敗退回格子
+    const texName=GROUND_TEX[key]||"ground-grass";
+    if(spriteReady(texName)){
+      if(!SPRITES._pat||SPRITES._patName!==texName){
+        SPRITES._pat=c.createPattern(SPRITES[texName],"repeat"); SPRITES._patName=texName; }
+      const pat=SPRITES._pat;
+      if(pat){ c.save();
+        const wp=[P(0,0),P(WW,0),P(WW,HH),P(0,HH)];
+        c.beginPath(); wp.forEach((q,i)=>i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)); c.closePath(); c.clip();
+        c.translate(-((cam?cam.cx:0)%384),-((cam?cam.cy:0)%384));
+        c.globalAlpha=0.92; c.fillStyle=pat; c.fillRect(0,0,960+384,600+384); c.restore(); } }
+  }catch(e){}
   const CW=small?96:107, CH=small?60:67;
   const i0=Math.floor(minX/CW), i1=Math.ceil(maxX/CW), j0=Math.floor(minY/CH), j1=Math.ceil(maxY/CH);
   const seedBase=key.length*997+(z.rec||7)*131;
