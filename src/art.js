@@ -2535,7 +2535,7 @@ function drawPet(ctx,x,y,kind,face=1,bob=0,now=Date.now(),opts={}){
     if(stage===2&&q!=="off"){ ctx.save(); ctx.globalAlpha=0.5+0.2*Math.sin(t*4+seed*9);
       ctx.strokeStyle="#f4c95d"; ctx.lineWidth=2.2;
       ctx.beginPath(); ctx.ellipse(x,y+3,26,12,0,0,7); ctx.stroke(); ctx.restore(); }
-    drawSprite(ctx,petSpr,x,y+4-bob-runBob,[50,58,66][stage],face<0,
+    drawSprite(ctx,petSpr,x,y+4-bob-runBob,[68,76,84][stage],face<0, // v8.54 寵物放大
       {now,moving,phase:seed*10,atkAge:opts.atkAge==null?null:opts.atkAge});
     const idleHeart=!moving&&((now/1000+seed*13)%9)<1.6;
     if(idleHeart&&q!=="off"){ ctx.save(); ctx.font="14px sans-serif"; ctx.textAlign="center";

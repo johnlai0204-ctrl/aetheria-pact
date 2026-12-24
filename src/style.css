@@ -1119,3 +1119,12 @@ body.immersive #minimap{width:150px;height:94px}
   background:rgba(18,20,30,.94);padding:10px 14px;border-radius:999px;border:2px solid #c9a86a}
 #emote-bar[hidden]{display:none}
 #emote-bar button{font-size:24px;background:none;border:none}
+
+/* v8.55 電腦版戰鬥畫面盡量放大、手機沉浸滿版 */
+@media (min-width:900px){
+  body:not(.immersive) .stage{width:min(97vw,calc((100dvh - 30px)*1.6));margin:0 auto}
+  body:not(.immersive) canvas#game{width:100%;height:auto;aspect-ratio:8/5}
+}
+body.immersive .stage{position:fixed;inset:0;width:100dvw;height:100dvh}
+body.immersive .canvas-wrap{position:absolute;inset:0;width:100dvw;height:100dvh}
+body.immersive canvas#game{width:100dvw;height:100dvh;object-fit:cover;border:none;border-radius:0}
