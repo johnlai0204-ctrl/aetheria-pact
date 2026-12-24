@@ -117,9 +117,22 @@
     var coarse = window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
     var dpr = Math.min(window.devicePixelRatio || 1, coarse || r.width < 900 ? 1.6 : 2);
     var w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
-    if(cv.width === w && cv.height === h) return;
+    if(Math.abs(cv.width - w) <= 2 && Math.abs(cv.height - h) <= 2) return;
+    // v8.3 藍畫面閃爍修復：resize 會清空 backing store，戰鬥中版面微變
+    // （捲軸出現/消失、HUD 變化）觸發 ResizeObserver 就閃一幀藍底。
+    // 先保存舊畫面，resize 後立刻貼回，下一幀正常繪製接手，完全不閃。
+    var keep = null;
+    try {
+      if(cv.width > 10 && cv.height > 10){
+        keep = document.createElement("canvas");
+        keep.width = cv.width; keep.height = cv.height;
+        keep.getContext("2d").drawImage(cv, 0, 0);
+      }
+    } catch(e){ keep = null; }
     cv.width = w; cv.height = h;
     var ctx = cv.getContext("2d");
+    if(keep){ ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+      ctx.drawImage(keep, 0, 0, w, h); ctx.restore(); }
     ctx.setTransform(w / 960, 0, 0, h / 600, 0, 0);
   }
 

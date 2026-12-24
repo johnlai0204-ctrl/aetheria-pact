@@ -982,3 +982,6 @@ body.immersive #immersive-toast{background:rgba(24,18,8,.85);color:#ffe9b0;
 /* v8.2 UI 圖示精緻包 */
 .ui-icon{width:20px;height:20px;object-fit:contain;vertical-align:-4px;margin-right:3px;border-radius:5px}
 .skill-icon{border-radius:8px}
+
+/* v8.3 藍畫面閃爍修復：畫布底色改深綠，任何空白幀都不再閃藍 */
+canvas#game{background:#1d2b1f}
