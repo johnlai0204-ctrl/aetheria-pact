@@ -986,6 +986,8 @@ function isoScenery(z,mode){
     if(key==="swamp")list.push({x:1712,y:688,kind:"willow",s:1.3});
     if(key==="skytemple")list.push({x:1712,y:672,kind:"chapel",s:1.6});
     if(key==="rift")list.push({x:1712,y:672,kind:"portal",s:1.45});
+    if(key!=="city"){ // v8.48 上下大傳送門（夠大夠清楚）
+      list.push({x:1712,y:260,kind:"portal",s:2.4},{x:1712,y:1920,kind:"portal",s:2.4}); }
     if(key==="city"){ list.length=0; // v8.33 蒼穹之城：城堡/商城/交易/賽狗/家園/傳送
       list.push({x:1712,y:560,kind:"city-castle",s:2.2},
         {x:760,y:1100,kind:"city-mall",s:1.7},{x:2664,y:1100,kind:"city-trade",s:1.7},

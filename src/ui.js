@@ -517,6 +517,9 @@
       c.font = "15px sans-serif";
       c.fillText("🏪 商人・小梅（左）", X(1352), Y(1640) - 10);
       c.fillText("🌀 下一地圖傳送點（右門）", X(2112), Y(1792) - 10); // v8.29
+      c.font = "bold 20px sans-serif"; c.fillStyle = "#1d4ed8";
+      c.fillText("⬆️🌀 上行傳送門（高一階地圖）", X(1712), Y(260));
+      c.fillText("⬇️🌀 下行傳送門（低一階/回主城）", X(1712), Y(1920)); // v8.48
       // 釣魚/採集點
       c.font = "22px serif";
       lifeNodePos(selfPos && selfPos.zoneIdx).forEach(function(n){ c.fillText(n.icon, X(n.x), Y(n.y)); });

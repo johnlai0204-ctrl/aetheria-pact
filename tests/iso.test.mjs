@@ -89,7 +89,7 @@ test("scenery spread over big world, avoids roads and safe zone", () => {
   assert.ok(a.length >= 140, `scenery ${a.length}`);
   for (const s of a){
     assert.ok(s.x>=0 && s.x<=Iso.W && s.y>=0 && s.y<=Iso.H);
-    assert.ok(!Iso.isSafe(s.x,s.y) || ["house","tower","oak","lamp","fountain","stall","gate","fence","signpost","shop","smithy","guildhall","inn","chapel","warehouse","alchemy","stable"].includes(s.kind));
+    assert.ok(!Iso.isSafe(s.x,s.y) || ["house","tower","oak","lamp","fountain","stall","gate","fence","signpost","shop","smithy","guildhall","inn","chapel","warehouse","alchemy","stable","portal"].includes(s.kind));
   }
   const small = Art.isoScenery({id:"plain",rec:1}, "dungeon");
   assert.ok(small.length <= 32 && small.every(s=>s.x<=960 && s.y<=600));
