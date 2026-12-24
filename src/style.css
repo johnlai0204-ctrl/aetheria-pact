@@ -1078,3 +1078,12 @@ body[data-drawer]:not([data-drawer=""]) #cat-rail{pointer-events:none}
 body[data-drawer]:not([data-drawer=""]) #cat-rail.collapsed{pointer-events:auto}
 #drawer-close{position:relative;z-index:95}
 body.immersive aside{padding-right:12px!important}
+
+/* v8.28 沉浸 HUD 重疊修復：頭像縮小、血條下移、天氣移至上方中央避開名牌 */
+body.immersive .nameplate{max-width:38vw}
+body.immersive .nameplate .portrait{width:34px;height:34px}
+body.immersive .bar-wrap.hp{top:calc(62px + env(safe-area-inset-top))}
+body.immersive .bar-wrap.mp{top:calc(83px + env(safe-area-inset-top))}
+body.immersive .bar-wrap.exp{top:calc(104px + env(safe-area-inset-top))}
+body.immersive #quest-tracker{top:calc(124px + env(safe-area-inset-top))}
+body.immersive #weather-chip{top:calc(6px + env(safe-area-inset-top));left:56%}
