@@ -1,6 +1,6 @@
 {
   "name": "aetheria-pact",
-  "version": "7.6.0",
+  "version": "7.7.0",
   "private": true,
   "scripts": {
     "start": "node server/server.mjs",

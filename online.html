@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v7.6 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v7.7 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.6 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.7 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -122,7 +122,7 @@
     <div id="market">—</div><div id="mhistory"></div></div>
 
   <div class="card" data-group="quest"><h2>📜 主線任務</h2><div id="mainquest">—</div>
-    <button id="btn-mainclaim">領取主線獎勵</button></div>
+    <button id="btn-mainclaim">領取主線獎勵（已完成的一次領完）</button></div>
   <div class="card" data-group="quest"><h2>📋 委託任務</h2><div id="quest">—</div>
     <button id="btn-claim">領取委託獎勵</button></div>
   <div class="card" data-group="quest"><h2>📅 每日任務／簽到</h2><div id="daily">—</div>
@@ -185,7 +185,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v7.6（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v7.7（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -345,7 +345,7 @@ function cast(idx){
     if(c){skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2);
       spawnSkillFx(me?me.cls:"knight",idx,my||c,c);} }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="7.6";
+const CLIENT_VERSION="7.7";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -568,7 +568,12 @@ function onEvent(m){
 }
 let barsSig="";
 function renderBars(){
-  const p=myPlayer(); if(!p)return;
+  const p0=myPlayer(); if(!p0)return;
+  const p={...p0}; // v7.7 修復：同步瘦身欄位缺失時以 /api/me 資料補齊，不顯示 undefined
+  if(me)for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed","title"])
+    if(p[k]==null&&me[k]!=null)p[k]=me[k];
+  for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed"])
+    if(p[k]==null)p[k]=k==="maxMp"||k==="expNeed"?1:0;
   const sig=[scope,p.title,p.name,p.level,p.gold,p.diamond,p.seal,p.potions,p.rating,p.potionsLeft,
     p.hp,p.maxHp,p.mp,p.maxMp,p.exp,p.expNeed].join("|");
   if(sig!==barsSig){ barsSig=sig; // v2.9.1：狀態同步 10Hz，未變不碰 DOM
@@ -659,11 +664,11 @@ $("btn-return-ok").onclick=async()=>{
 };
 function mainProgress(q){
   if(!me)return 0;
-  if(q[3]==="kills")return me.kills;
-  if(q[3]==="items")return me.inv.length+Object.values(me.equipped).filter(Boolean).length;
-  if(q[3]==="commissions")return me.commissionsDone;
-  if(q[3]==="level")return me.level;
-  if(q[3]==="codex")return Object.values(me.codex).filter(v=>v>=3).length;
+  if(q[3]==="kills")return me.kills||0;
+  if(q[3]==="items")return (me.inv||[]).length+Object.values(me.equipped||{}).filter(Boolean).length;
+  if(q[3]==="commissions")return me.commissionsDone||0;
+  if(q[3]==="level")return me.level||1;
+  if(q[3]==="codex")return Object.values(me.codex||{}).filter(v=>v>=3).length;
   if(q[3]==="cloudKills")return me.cloudKills||0;
   if(q[3]==="onsenClears")return me.onsenClears||0;
   if(q[3]==="riftKills")return me.riftKills||0;
@@ -688,7 +693,7 @@ function renderPanels(){
     const badge=$("quest-badge");
     if(badge){badge.hidden=!(questClaim+eventClaim);
       badge.textContent=questClaim+eventClaim||"";}
-    const mq=MAINQUESTS[me.mainQuest||0];
+    const mq=MAINQUESTS[me.mainIdx||0]; // v7.7 修復：追蹤器誤讀 mainQuest 導致永遠卡第一個主線
     const mainReady=mq&&mainProgress(mq)>=mq[2]?1:0;
     const today=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
     const signinReady=me.signinDate!==today?1:0;
