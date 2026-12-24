@@ -158,8 +158,8 @@ test("draw: every weather x quality stub-draws within caps, off keeps tint only"
 });
 
 test("wiring: both clients + server share weather.js, version 4.1", () => {
-  assert.match(server, /export const VERSION = "8\.1"/);
-  assert.match(index, /v8\.1/); assert.match(online, /v8\.1/);
+  assert.match(server, /export const VERSION = "8\.2"/);
+  assert.match(index, /v8\.2/); assert.match(online, /v8\.2/);
   assert.ok(index.indexOf("src/weather.js") < index.indexOf("src/art.js"));
   assert.ok(online.indexOf("src/weather.js") < online.indexOf("src/art.js"));
   assert.match(server, /"\/src\/weather\.js":"src\/weather\.js"/);

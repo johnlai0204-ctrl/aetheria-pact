@@ -1282,8 +1282,8 @@ const drawMapLayer=drawGround;
 
 /* v5.9 美式卡通厚塗新圖：AI 生成 sprite（assets/），載入成功用圖片、失敗退回程式繪製 */
 const SPRITES={};
-if(typeof Image!=="undefined"&&typeof location!=="undefined"){
-  for(const n of ["hero-knight","hero-ranger","hero-warlock","hero-monarch",
+const SPRITE_NAMES=new Set([
+"hero-knight","hero-ranger","hero-warlock","hero-monarch",
     "hero-knight-atk","hero-ranger-atk","hero-warlock-atk","hero-monarch-atk",
     "hero-knight-back","hero-ranger-back","hero-warlock-back","hero-monarch-back",
     "hero-knight-side","hero-ranger-side","hero-warlock-side","hero-monarch-side",
@@ -1309,12 +1309,20 @@ if(typeof Image!=="undefined"&&typeof location!=="undefined"){
     "gear-wings-white","gear-wings-gold","gear-wings-dark","gear-cape-red",
     "gear-cape-violet","gear-halo","gear-aura-rune","gear-aura-rainbow",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
-    ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0"))]){
-    const img=new Image(); img.src="assets/"+n+".png"; SPRITES[n]=img; }
-  for(const n of ["ground-grass","ground-stone","ground-swamp","ground-sand"]){
-    const img=new Image(); img.src="assets/"+n+".jpg"; SPRITES[n]=img; }
+    ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0"))]);
+const GROUND_NAMES=new Set(["ground-grass","ground-stone","ground-swamp","ground-sand"]);
+// v8.2 手機效能：sprite 懶載入，第一次用到才下載（原本 216 張全載入約 11MB）
+function ensureSprite(n){
+  if(SPRITES[n]||typeof Image==="undefined"||typeof location==="undefined")return;
+  if(!SPRITE_NAMES.has(n)&&!GROUND_NAMES.has(n))return;
+  const img=new Image(); img.decoding="async";
+  img.src="assets/"+n+(GROUND_NAMES.has(n)?".jpg":".png"); SPRITES[n]=img;
 }
-function spriteReady(n){ const i=SPRITES[n]; return i&&i.complete&&i.naturalWidth>0; }
+// 只預載進場必需：四職業主角＋地面
+for(const n of ["hero-knight","hero-ranger","hero-warlock","hero-monarch",
+  "ground-grass","ground-stone","ground-swamp","ground-sand"])ensureSprite(n);
+function spriteReady(n){ ensureSprite(n); const i=SPRITES[n];
+  return i&&i.complete&&i.naturalWidth>0; }
 function drawSprite(ctx,n,x,y,h,flip,anim={}){
   const img=SPRITES[n], w=h*img.naturalWidth/img.naturalHeight;
   const now=anim.now||Date.now(), ph=anim.phase||0;

@@ -113,7 +113,9 @@
     if(!cv) return;
     var r = cv.getBoundingClientRect();
     if(r.width < 10 || r.height < 10) return;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    // v8.2 手機效能：觸控小螢幕 DPR 上限 1.6（原本 2.5，像素量少約 59%），桌機 2
+    var coarse = window.matchMedia && window.matchMedia("(pointer:coarse)").matches;
+    var dpr = Math.min(window.devicePixelRatio || 1, coarse || r.width < 900 ? 1.6 : 2);
     var w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if(cv.width === w && cv.height === h) return;
     cv.width = w; cv.height = h;
