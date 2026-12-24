@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v7.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v7.4（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -92,7 +92,7 @@ let heroSkillIdx = -1, heroSkillAt = 0, heroHurtAt = 0, heroLastMoveAt = Date.no
 let heroPrevPos = null, heroMotion = {moving:false,speed:0};
 let comboState = {count:0,lastAt:0,shownAt:0};
 let deathFx = [], lootFx = [], bossBanner = null;
-const bossSeen = new WeakSet(), bossEntranceAt = new WeakMap();
+const bossSeen = new WeakSet(), bossEntranceAt = new WeakMap(), bossEnragedSeen = new WeakSet();
 function registerComboHit(){ const now=Date.now();
   comboState.count = now-comboState.lastAt<=2600 ? comboState.count+1 : 1;
   comboState.lastAt=now; comboState.shownAt=now; return comboState.count; }
@@ -1616,8 +1616,15 @@ function draw(){
       if(m.boss&&!m.tower){ ctx.strokeStyle="rgba(244,201,93,.8)"; ctx.lineWidth=3;
         const rr2=54+5*Math.sin(now/220);
         ctx.beginPath(); ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7); ctx.stroke(); ctx.lineWidth=1; }
+      if(m.boss&&!m.tower&&m.hp>0&&m.hp<=m.max*0.3&&!bossEnragedSeen.has(m)){
+        bossEnragedSeen.add(m);
+        bossBanner={name:m.name,t:now,x:m.x,y:m.y,world:!!m.worldBoss,enrage:true};
+        if(!window.AetheriaUI||AetheriaUI.settings.shake)shakeUntil=now+520;
+        burst(m.x,m.y-40,"#ef4444",42);
+        Art.addLight({x:m.x,y:m.y,color:"rgba(239,68,68,1)",radius:260,
+          strength:0.8,life:1200,pillar:true,quality:fxQ}); }
       if(m.boss&&!m.tower&&!bossSeen.has(m)){ bossSeen.add(m);
-        bossEntranceAt.set(m,now); bossBanner={name:m.name,t:now,x:m.x,y:m.y};
+        bossEntranceAt.set(m,now); bossBanner={name:m.name,t:now,x:m.x,y:m.y,world:!!m.worldBoss};
         if(!window.AetheriaUI||AetheriaUI.settings.shake)shakeUntil=now+320;
         Art.addLight({x:m.x,y:m.y,color:"rgba(255,217,112,1)",radius:240,
           strength:0.72,life:1100,pillar:true,quality:fxQ}); }
@@ -1713,7 +1720,8 @@ function draw(){
   Art.drawAmbientGlows(ctx,z,mode,cam,now,{quality:fxQ,env,scenery:sceneryList});
   Art.drawDynamicLights(ctx,cam,now,{quality:fxQ});
   if(bossBanner&&now-bossBanner.t<2400){ const sp=P(bossBanner.x,bossBanner.y);
-    Art.drawBossEntrance(ctx,sp.x,sp.y,bossBanner.name,now-bossBanner.t,{quality:fxQ}); }
+    Art.drawBossEntrance(ctx,sp.x,sp.y,bossBanner.name,now-bossBanner.t,
+      {quality:fxQ,world:bossBanner.world,enrage:bossBanner.enrage}); }
   else bossBanner=null;
   // 斬擊弧光（世界座標投影）
   slashes=slashes.filter(sl=>now-sl.t<240);
@@ -2578,5 +2586,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v7.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v7.4（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

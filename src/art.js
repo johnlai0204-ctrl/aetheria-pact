@@ -186,6 +186,8 @@ function drawDeathDissolve(ctx,x,y,ageMs,opts={}){
   const blobs=detailCap("deathBlobs",q), dust=detailCap("deathDust",q);
   const scale=opts.boss?1.55:1, ease=1-Math.pow(1-p,2);
   ctx.save();
+  if(opts.boss&&ageMs<780)drawFxSprite(ctx,"boss-explosion",x,y-52,
+    150+190*clamp01(ageMs/780),0.95*(1-ageMs/780),ageMs/2600); // v7.4 BOSS 死亡爆炸
   for(let i=0;i<blobs;i++){
     const a=seed*19+i*2.399, dist=(8+i*2.1)*ease*scale;
     const bx=x+Math.cos(a)*dist, by=y-24*scale+Math.sin(a)*dist*0.45-p*(34+i%4*7)*scale;
@@ -206,6 +208,26 @@ function drawDeathDissolve(ctx,x,y,ageMs,opts={}){
   detailStats.deathFx++; detailStats.drawOps+=blobs+dust+1;
   return blobs+dust+1;
 }
+/* v7.4 BOSS 演出包：警示圈/光柱/震波/狂暴火焰/王冠/爪擊/傳送門/爆炸 */
+function drawFxSprite(ctx,name,x,y,h,alpha=1,angle=0){
+  if(!spriteReady(name))return false;
+  const img=SPRITES[name], w=h*img.naturalWidth/img.naturalHeight;
+  ctx.save(); ctx.globalAlpha=Math.max(0,Math.min(1,alpha));
+  ctx.translate(x,y); ctx.rotate(angle); ctx.drawImage(img,-w/2,-h/2,w,h); ctx.restore();
+  return true;
+}
+function drawBossAura(ctx,x,y,now=Date.now(),opts={}){
+  const q=normalizeQuality(opts.quality); if(q==="off")return 0;
+  const t=now/1000, enraged=!!opts.enraged; let ops=0;
+  // 地面警示圈（常駐，狂暴時更快脈動）
+  const pulse=1+Math.sin(t*(enraged?7:3.2))*0.045;
+  if(drawFxSprite(ctx,"boss-warning",x,y+4,118*pulse,enraged?0.72:0.5,Math.sin(t*0.7)*0.03))ops++;
+  if(enraged){ // 狂暴火焰環墊在身體後方
+    if(drawFxSprite(ctx,"boss-enrage",x,y-42,176+Math.sin(t*9)*10,0.82,Math.sin(t*2.2)*0.04))ops++;
+    drawSoftEllipse(ctx,x,y-52,82,76,"rgba(239,68,68,1)",0.20+0.08*Math.sin(t*9)); ops++;
+  }
+  return ops;
+}
 function drawBossEntrance(ctx,x,y,name,ageMs,opts={}){
   const q=normalizeQuality(opts.quality), life=2400, p=clamp01(ageMs/life);
   if(p>=1)return 0;
@@ -220,6 +242,14 @@ function drawBossEntrance(ctx,x,y,name,ageMs,opts={}){
     ctx.beginPath(); ctx.moveTo(x-18,y-230); ctx.lineTo(x+18,y-230);
     ctx.lineTo(x+58,y+10); ctx.lineTo(x-58,y+10); ctx.closePath(); ctx.fill(); ops++; }
   ctx.globalCompositeOperation="source-over";
+  if(q!=="off"){ // v7.4 警示圈→光柱→震波→傳送門
+    const warnP=clamp01(ageMs/700);
+    drawFxSprite(ctx,"boss-warning",x,y+5,90+150*warnP,fade*(1-warnP*0.35),0); ops++;
+    drawFxSprite(ctx,"boss-pillar",x,y-105,245,fade*0.92,0); ops++;
+    if(ageMs>320){ const sp=clamp01((ageMs-320)/900);
+      drawFxSprite(ctx,"boss-shockwave",x,y+4,120+190*sp,fade*(1-sp)*0.9,0); ops++; }
+    if(opts.world)drawFxSprite(ctx,"boss-portal",x,y-78,190,fade*0.55,ageMs/1400); ops++;
+  }
   for(let i=0;i<rings;i++){ const rp=clamp01(ageMs/850-i*0.16);
     ctx.globalAlpha=fade*(1-rp)*0.85; ctx.strokeStyle=i?"#e86a5e":"#f4c95d";
     ctx.lineWidth=4-i; ctx.beginPath();
@@ -227,10 +257,14 @@ function drawBossEntrance(ctx,x,y,name,ageMs,opts={}){
   if(opts.banner!==false&&name){
     const slide=smooth01(ageMs/360), bx=480, by=72+slide*16;
     ctx.globalAlpha=fade;
-    ctx.fillStyle="rgba(91,58,42,.88)"; rr(ctx,bx-190,by-30,380,58,18); ctx.fill();
-    ctx.strokeStyle="#f4c95d"; ctx.lineWidth=2.4; ctx.stroke();
-    ctx.textAlign="center"; ctx.fillStyle="#ffe9a8";
-    ctx.font="bold 13px sans-serif"; ctx.fillText("👑 BOSS 登場",bx,by-8);
+    ctx.fillStyle=opts.enrage?"rgba(69,10,10,.92)":"rgba(24,16,12,.90)";
+    rr(ctx,bx-205,by-32,410,64,16); ctx.fill();
+    ctx.strokeStyle=opts.enrage?"#ef4444":"#f4c95d"; ctx.lineWidth=2.6; ctx.stroke();
+    drawFxSprite(ctx,"boss-crown",bx-168,by,52,fade,0);
+    drawFxSprite(ctx,"boss-crown",bx+168,by,52,fade,0);
+    ctx.textAlign="center"; ctx.fillStyle=opts.enrage?"#fca5a5":"#ffe9a8";
+    ctx.font="bold 13px sans-serif";
+    ctx.fillText(opts.enrage?"🔥 BOSS 狂暴":opts.world?"🐲 世界 BOSS 登場":"👑 BOSS 登場",bx,by-9);
     ctx.font="bold 25px sans-serif"; ctx.fillStyle="#fff8ea";
     ctx.fillText(String(name),bx,by+19); ops+=5;
   }
@@ -1214,6 +1248,7 @@ if(typeof Image!=="undefined"&&typeof location!=="undefined"){
     "bg-coral","bg-lava","bg-banner","bg-chevaux","bg-flag","bg-windmill","bg-floatisland","bg-hotspring",
     "fx-charge","fx-whirl","fx-ironwall","fx-judgment","fx-pierce","fx-arrowrain","fx-windstep","fx-snipe",
     "fx-fireball","fx-meteor","fx-manashield","fx-doomsday","fx-kingsword","fx-blessing","fx-majesty","fx-destiny",
+    "boss-warning","boss-shockwave","boss-enrage","boss-crown","boss-claw","boss-portal","boss-pillar","boss-explosion",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
     ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0"))]){
     const img=new Image(); img.src="assets/"+n+".png"; SPRITES[n]=img; }
@@ -1624,10 +1659,27 @@ function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
   const MON_SPRITE={slime:"mon-slime",brute:"mon-orc",undead:"mon-skeleton",beast:"mon-wolf",shroom:"mon-mushroom",dragon:"mon-dragon",bat:"mon-bat",spider:"mon-spider",crab:"mon-crab",golem:"mon-golem",sheep:"mon-sheep",fairy:"mon-fairy",octopus:"mon-octopus",turtle:"mon-crab",bird:"mon-bat"};
   const spr=MON_NAME_SPRITE[m.name]||MON_SPRITE[monKind(m)];
   if(spr&&spriteReady(spr)){ const sx0=at?at.x:m.x, sy0=at?at.y:m.y;
+    const hpR=m.max?clamp01((m.hp==null?m.max:m.hp)/m.max):1;
+    const enraged=!!m.boss&&hpR<=0.3&&hpR>0;
+    const entranceAge=opts.entranceAge==null?9999:opts.entranceAge;
+    const entrance=m.boss&&entranceAge<1400?smooth01(entranceAge/650):1;
+    if(m.boss)drawBossAura(ctx,sx0,sy0,now,{quality:opts.quality,enraged});
     if(!opts.skipShadow)shadow(ctx,sx0,sy0+4,m.boss?38:24,{quality:opts.quality,alpha:0.34});
-    drawSprite(ctx,spr,sx0,sy0+6,m.boss?118:76,playerX<m.x,
+    ctx.save();
+    if(enraged)ctx.filter="saturate(1.4) contrast(1.1)"; // 狂暴變色
+    drawSprite(ctx,spr,sx0,sy0+6+(1-entrance)*22,
+      (m.boss?118:76)*(0.72+0.28*entrance)*(enraged?1.06:1),playerX<m.x,
       {now,moving:m.moving||m.state==="chase",phase:m.x*0.013,
-      atkAge:opts.monAtkAge,flash:opts.monFlash,dirY:opts.monDirY||0}); return; }
+      atkAge:opts.monAtkAge,flash:opts.monFlash,dirY:opts.monDirY||0});
+    ctx.restore();
+    if(m.boss){ // 王冠標記＋攻擊爪擊
+      drawFxSprite(ctx,"boss-crown",sx0,sy0-126+Math.sin(now/420)*3,42,0.96,0);
+      if(opts.monAtkAge!=null&&opts.monAtkAge<340){
+        const dir=playerX>=m.x?1:-1, ap=opts.monAtkAge/340;
+        drawFxSprite(ctx,"boss-claw",sx0+dir*58,sy0-52,104,0.95*(1-ap),dir*0.18);
+      }
+    }
+    return; }
   const sx=at?at.x:m.x, sy=at?at.y:m.y;
   const kind=monKind(m), q=normalizeQuality(opts.quality), t=now/1000;
   const seed=hashSeed(m.name+"|"+(m.id||"")+"|"+Math.round(m.x||0));
@@ -2607,7 +2659,7 @@ return { drawMapLayer, drawIsoGround, drawGround, drawFestival, isoScenery, draw
     drawColorGrade, drawForeground, drawAmbientMotes,
     monKind, hashSeed, blinkAmount, critFloaterScale, drawWeaponTrail,
     drawLootPillar, drawDeathDissolve, drawBossEntrance, drawCombo,
-    SKILL_FX, skillFxDef, skillFxDuration, drawSkillFx,
+    SKILL_FX, skillFxDef, skillFxDuration, drawSkillFx, drawBossAura, drawFxSprite,
     DETAIL_CAPS, detailCap, getDetailStats };
 })();
 if (typeof module !== "undefined") module.exports = Art;

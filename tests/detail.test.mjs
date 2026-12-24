@@ -130,7 +130,7 @@ test("boss entrance + enrage, death dissolve, loot pillar, combo caps", () => {
     Art.drawMonster(ctx, boss, BASE, 900, { x: 480, y: 340 },
       { quality, entranceAge: 420 }); // 登場＋低血狂暴同時
     const bannerOps = Art.drawBossEntrance(ctx, 480, 340, boss.name, 420, { quality });
-    assert.ok(bannerOps >= 6 && bannerOps <= 9, `${quality} boss banner ops ${bannerOps}`);
+    assert.ok(bannerOps >= 6 && bannerOps <= 14, `${quality} boss banner ops ${bannerOps}`);
     const deathOps = Art.drawDeathDissolve(ctx, 480, 340, 360,
       { quality, name: boss.name, boss: true });
     const cap = Art.detailCap("deathBlobs", quality) + Art.detailCap("deathDust", quality) + 1;
@@ -171,7 +171,7 @@ test("pets: 6 species idle actions + follow run stub-draw", () => {
 });
 
 test("integration: both clients wire detail states + combo/death/loot/boss + slow-mo setting", () => {
-  assert.match(server, /export const VERSION = "7\.3"/);
+  assert.match(server, /export const VERSION = "7\.4"/);
   for (const src of [game, online]) {
     assert.match(src, /registerComboHit/);
     assert.match(src, /drawDeathDissolve/);

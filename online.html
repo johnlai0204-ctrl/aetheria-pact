@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v7.3 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v7.4 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.3 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.4 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -184,7 +184,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v7.3（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v7.4（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -203,7 +203,7 @@ const monAnim=new Map(), dyingMons=[]; // v6.6 怪物動作
 let heroSkillIdx=-1, heroSkillAt=0, heroHurtAt=0;
 let comboState={count:0,lastAt:0,shownAt:0};
 let deathFx=[], lootFx=[], bossBanner=null;
-const playerAnim=new Map(), bossSeenAt=new Map();
+const playerAnim=new Map(), bossSeenAt=new Map(), bossEnragedSeen=new Set();
 function registerComboHit(){const now=Date.now();
   comboState.count=now-comboState.lastAt<=2600?comboState.count+1:1;
   comboState.lastAt=now;comboState.shownAt=now;return comboState.count;}
@@ -344,7 +344,7 @@ function cast(idx){
     if(c){skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2);
       spawnSkillFx(me?me.cls:"knight",idx,my||c,c);} }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="7.3";
+const CLIENT_VERSION="7.4";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -506,7 +506,8 @@ function onEvent(m){
       if([5,10,20,30,50].includes(window.__killStreak))
         floater(m.x,m.y-84,`🔥 ${window.__killStreak} 連殺！`,"#fb923c",26);
     }
-    deathFx.push({x:m.x,y:m.y,t:Date.now(),name:"monster"}); 
+    deathFx.push({x:m.x,y:m.y,t:Date.now(),name:"monster",
+      boss:!!(near&&near.boss)});
     if(deathFx.length>24)deathFx.splice(0,deathFx.length-24);
     if(m.lootRar==="purple"||m.lootRar==="red"){burst(m.x,m.y,m.lootRar==="red"?"#f87171":"#c084fc",36);
       lootFx.push({x:m.x,y:m.y,rar:m.lootRar,t:Date.now()});
@@ -1557,8 +1558,15 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
         if(m.boss&&!m.tower){ctx.strokeStyle="rgba(244,201,93,.8)";ctx.lineWidth=3;
           const rr2=54+5*Math.sin(now/220);
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,rr2,rr2/2,0,0,7);ctx.stroke();ctx.lineWidth=1;}
+        if(m.boss&&!m.tower&&m.hp>0&&m.hp<=m.max*0.3&&!bossEnragedSeen.has(m.id)){
+          bossEnragedSeen.add(m.id);
+          bossBanner={name:m.name,t:now,x:m.x,y:m.y,world:!!m.worldBoss,enrage:true};
+          if(UI.settings.shake)shakeUntil=now+520;
+          burst(m.x,m.y-40,"#ef4444",42);
+          Art.addLight({x:m.x,y:m.y,color:"rgba(239,68,68,1)",radius:260,
+            strength:0.8,life:1200,pillar:true,quality:fxQ});}
         if(m.boss&&!m.tower&&!bossSeenAt.has(m.id)){bossSeenAt.set(m.id,now);
-          bossBanner={name:m.name,t:now,x:m.x,y:m.y};
+          bossBanner={name:m.name,t:now,x:m.x,y:m.y,world:!!m.worldBoss};
           if(UI.settings.shake)shakeUntil=now+320;
           Art.addLight({x:m.x,y:m.y,color:"rgba(255,217,112,1)",radius:240,
             strength:0.72,life:1100,pillar:true,quality:fxQ});}
@@ -1637,7 +1645,8 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
     Art.drawAmbientGlows(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,env,scenery:sceneryList});
     Art.drawDynamicLights(ctx,cam,now,{quality:fxQ});
     if(bossBanner&&now-bossBanner.t<2400){const sp=P(bossBanner.x,bossBanner.y);
-      Art.drawBossEntrance(ctx,sp.x,sp.y,bossBanner.name,now-bossBanner.t,{quality:fxQ});}
+      Art.drawBossEntrance(ctx,sp.x,sp.y,bossBanner.name,now-bossBanner.t,
+        {quality:fxQ,world:bossBanner.world,enrage:bossBanner.enrage});}
     else bossBanner=null;
     UI.setTarget(scope==="arena"&&arenaOpponent()
       ? {...arenaOpponent(),max:arenaOpponent().maxHp,temper:"aggro",state:"chase",alert:true}
