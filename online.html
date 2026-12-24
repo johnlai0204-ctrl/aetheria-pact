@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v6.9 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v7.0 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v6.9 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.0 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -184,7 +184,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v6.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v7.0（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -338,7 +338,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="6.9";
+const CLIENT_VERSION="7.0";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -1474,7 +1474,7 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
     if(UI.settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
     const mode=scope==="arena"?"arena":scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null;
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
-    Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,env});
+    try{Art.drawGround(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,env});}catch(e){reportClientError("ground",(e&&e.message)||String(e));}
     const sceneryList=Art.isoScenery(ZONES[zoneIdx],mode);
     Art.drawSceneryShadows(ctx,ZONES[zoneIdx],mode,cam,{quality:fxQ,scenery:sceneryList});
     Art.drawEnvironmentLight(ctx,ZONES[zoneIdx],mode,cam,now,{quality:fxQ,env,
@@ -1672,6 +1672,8 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
     for(const p of players){const sp=Iso.project(p.x,p.y,cam);ctx.fillText("🧝",sp.x,sp.y);}
     ctx.fillStyle="#7a5c33";ctx.font="bold 14px sans-serif";
     ctx.fillText("簡易顯示模式（瀏覽器相容）",480,28);
+    ctx.font="12px sans-serif";ctx.fillStyle="#b91c1c";
+    ctx.fillText(String((err&&err.message)||err).slice(0,110),480,50); // v7.0 顯示錯誤方便回報
   }
   const mm=$("minimap").getContext("2d"); // 全圖縮圖：分區色塊/道路/安全區/BOSS/隊友/自己
   const small2=scope==="dungeon"||scope==="siege"||scope==="arena";
