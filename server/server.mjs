@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v8.18（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v8.19（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "8.18";
+export const VERSION = "8.19";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -82,7 +82,7 @@ export const ZONES = [
 // ---------- 大世界（v2.6）：野外 2140x1340（約舊 960x600 的 5 倍面積）----------
 // 分區：南村莊安全區 / 中西部練功區 / 東部菁英區 / 北部 BOSS 區；副本/攻城維持 960x600。
 export const WORLD = { W:3424, H:2144, SW:960, SH:600,
-  SAFE:{x:1712,y:1792,r:320}, BOSS:{x:1712,y:384}, ACTIVATE_R:640 }; // v8.18 地圖擴大 1.6 倍（面積 2.56 倍，AI 啟用半徑不變保效能）
+  SAFE:{x:1712,y:1792,r:320}, BOSS:{x:1712,y:384}, ACTIVATE_R:640 }; // v8.19 地圖擴大 1.6 倍（面積 2.56 倍，AI 啟用半徑不變保效能）
 export const isSafeZone = (x,y) => Math.hypot(x-WORLD.SAFE.x,y-WORLD.SAFE.y) <= WORLD.SAFE.r;
 export function regionAt(x,y){
   if (isSafeZone(x,y)) return { id:"safe", name:"村莊安全區", icon:"🏠" };
@@ -739,7 +739,7 @@ function migrateItem(it, level=1){
 }
 function migrateChar(ch){
   if (!ch) return ch;
-  const legacyWorld = ch.worldVer !== 3; const scaleWorld = ch.worldVer === 2; // v8.18 地圖擴大座標等比放大 // 須在 defs 補預設前判定（v2.6 大世界 migration）
+  const legacyWorld = ch.worldVer !== 3; const scaleWorld = ch.worldVer === 2; // v8.19 地圖擴大座標等比放大 // 須在 defs 補預設前判定（v2.6 大世界 migration）
   const c = CLASSES[ch.cls] || CLASSES.knight;
   ch.cls = CLASSES[ch.cls] ? ch.cls : "knight";
   const defs = { level:1, exp:0, hp:c.hp, mp:c.mp, gold:500, diamond:0, seal:0, potions:10, scrolls:3,
@@ -747,7 +747,7 @@ function migrateChar(ch){
     codex:{}, kills:0, guildId:null, questKills:0, questNeed:10, questTier:1, commissionsDone:0, mainIdx:0,
     cards:{}, guardians:{}, guardianEquipped:null, achievements:[], dungeonDate:"", dungeonCount:0,
     worldBossKills:0, dailyDate:"", dailyKills:0, dailyCommissions:0, dailyClaimed:[],
-    signinDate:"", signinStreak:0, siegeWins:0, tutorialStep:undefined, lastReturnAt:0, returnPending:null, guildClaimDate:"", atkCd:0,
+    signinDate:"", signinStreak:0, siegeWins:0, tutorialStep:undefined, lastReturnAt:0, returnPending:null, guildClaimDate:"", guildPoints:0, guildQuestClaimDate:"", atkCd:0,
     weeklyKey:"", weeklyKills:0, weeklyDungeon:0, weeklyCommissions:0, weeklyEnhance:0,
     weeklyMarket:0, weeklyClaimed:[], passSeason:"", passExp:0, passClaimed:[],
     passPremium:false, passPremiumClaimed:[],
@@ -896,8 +896,23 @@ function migrateChar(ch){
 }
 function migrateGuild(g){
   g.level ??= 1; g.contrib ??= 0; g.members ??= []; g.taxClaimedAt ??= 0;
+  g.questDate ??= ""; g.questKills ??= 0; // v8.19 公會每日任務
   return g;
 }
+// v8.19 公會每日任務：全盟共同擊殺目標，達成後成員各領獎＋個人貢獻點
+export const guildQuestTarget = g => 100 + g.level * 50;
+export function ensureGuildQuest(g){
+  migrateGuild(g);
+  if (g.questDate !== todayStr()){ g.questDate = todayStr(); g.questKills = 0; }
+  return g;
+}
+export const GUILD_SHOP = [
+  {id:"potion",name:"藥水 x20",icon:"🧪",cost:50,reward:{potions:20}},
+  {id:"scroll",name:"傳送卷軸 x10",icon:"📜",cost:80,reward:{scrolls:10}},
+  {id:"seal",name:"印章 x10",icon:"🔖",cost:120,reward:{seal:10}},
+  {id:"diamond",name:"鑽石 x10",icon:"💎",cost:200,reward:{diamond:10}},
+  {id:"gear",name:"血盟裝備（紫裝保底）",icon:"🛡️",cost:400,reward:{gear:true}},
+];
 for (const ch of Object.values(state.characters)) migrateChar(ch);
 for (const g of Object.values(state.guilds)) migrateGuild(g);
 for (const l of state.market) if (l.item && !l.item.kind) migrateItem(l.item);
@@ -991,9 +1006,9 @@ export function gearSetInfo(ch){
 }
 const setBonus = ch => gearSetInfo(ch).atkMul;
 export const gearFxOf = ch => { const g=gearSetInfo(ch);
-  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.18 裝備外觀
+  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.19 裝備外觀
 export const paragonMul = ch => 1 + Math.min(100, ch.paragon||0) * 0.002;
-// v8.18 職業覺醒：Lv60 選路線（100,000 金＋20 裂隙碎片），攻擊/生命加成＋大招強化
+// v8.19 職業覺醒：Lv60 選路線（100,000 金＋20 裂隙碎片），攻擊/生命加成＋大招強化
 export const AWAKENINGS = {
   knight:[{id:"paladin",name:"聖騎士",icon:"🛡️",atk:1.08,hp:1.15,desc:"攻擊 +8%、生命 +15%"},
           {id:"darkknight",name:"暗黑騎士",icon:"🗡️",atk:1.18,hp:1.05,desc:"攻擊 +18%、生命 +5%"}],
@@ -1079,7 +1094,7 @@ function ensureDaily(ch){
   const t = todayStr();
   if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyLife = 0; ch.dailyClaimed = []; }
 }
-// v8.18 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
+// v8.19 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
 function ensureTreasure(ch){
   if (typeof ch.treasureMaps !== "number") ch.treasureMaps = 0;
   if (typeof ch.treasureDigs !== "number") ch.treasureDigs = 0;
@@ -1977,17 +1992,18 @@ function killMonster(client, m){
     });
     broadcast({ type:"event", kind:"boss", text:`🐲【全服公告】蒼穹古龍已被討伐！拍賣成交 ${bid} 金，${parts.length} 位參與者分紅${dmgRank.length?`；傷害王：${state.characters[dmgRank[0][0]]?.name||dmgRank[0][0]}`:""}` });
   }
+  const mates = partyMembersOnline(client.username).filter(c => c !== client && scopeKey(c) === scopeKey(client));
   const lucky = Date.now() < (ch.luckyUntil||0); // v5.5 幸運時刻：60 秒金幣/經驗/掉落翻倍
-  const gold = Math.floor(m.exp*(0.9+Math.random()*0.9) * petMul(ch,"gold") * (lucky?2:1)); // 小狗自動拾取加成
+  const partyGoldMul = 1 + Math.min(0.3, mates.length * 0.1); // v8.19 組隊金幣加成
+  const gold = Math.floor(m.exp*(0.9+Math.random()*0.9) * petMul(ch,"gold") * (lucky?2:1) * partyGoldMul);
   ch.gold += gold; ledger(ch.id,"gold",gold,"kill:"+m.name);
   // 組隊經驗：擊殺者 +10%/同場隊員，其他同場隊員分享 30%
-  const mates = partyMembersOnline(client.username).filter(c => c !== client && scopeKey(c) === scopeKey(client));
-  const nightMul = scope.startsWith("zone:")
+    const nightMul = scope.startsWith("zone:")
     ? Weather.bonusesAt(Date.now(), ZONES[+scope.slice(5)].id).expMul : 1; // v3.2 夜晚經驗 +10%
   gainExp(ch, Math.floor(m.exp*(1+mates.length*0.1)*nightMul*(lucky?2:1)), client);
   for (const mate of mates) gainExp(mate.char, Math.floor(m.exp*0.3*nightMul), mate);
   const g = guildOf(ch);
-  if (g && !m.siege){ g.contrib++;
+  if (g && !m.siege){ ensureGuildQuest(g); g.questKills++; g.contrib++;
     if (g.contrib >= g.level*100){ g.contrib = 0; g.level++;
       broadcast({ type:"event", kind:"guild", text:`🩸 血盟【${g.name}】升級！Lv.${g.level}` }); } }
   let lootText = "", lootRar = null;
@@ -1996,7 +2012,7 @@ function killMonster(client, m){
     const item = makeItem(ch.level,
       (inRift||inTemple) && m.boss ? RARITIES[Math.random()<0.4?4:3] : null, null,
       inTemple ? 0.8 : inRift ? 0.6 : scope==="zone:4" ? 0.35 : 0,
-      inTemple ? "神殿" : inRift ? "星淵" : ""); // v8.18 蒼穹神殿裝備
+      inTemple ? "神殿" : inRift ? "星淵" : ""); // v8.19 蒼穹神殿裝備
     ch.inv.push(item); lootRar = item.rar;
     lootText = `，掉落【${item.rarName}】${item.icon}${item.name}`;
   }
@@ -2567,7 +2583,10 @@ export function backupStatus(now = Date.now()){
 function mePayload(ch){
   ensureDaily(ch);
   const pid = partyOf.get(ch.username), p = pid && parties.get(pid);
-  return { character:ch, guild:guildOf(ch), castle:state.castle,
+  return { character:ch, guild:(()=>{ const g=guildOf(ch); if(g)ensureGuildQuest(g); return g; })(),
+    guildQuest:(()=>{ const g=guildOf(ch); return g?{ kills:g.questKills||0, target:guildQuestTarget(g),
+      claimed:ch.guildQuestClaimDate===todayStr(), points:ch.guildPoints||0, shop:GUILD_SHOP }:null; })(),
+    castle:state.castle,
     worldBoss:{ active:!!worldBoss, nextAt:state.worldBossNextAt },
     siege: siege ? { phase:siege.phase, guildId:siege.guildId } : null,
     party: p ? { leader:p.leader, members:p.members.map(u=>state.characters[u]?.name||u) } : null,
@@ -3357,7 +3376,7 @@ export function createServer(){
       const g = guildOf(ch); if (!g) return json(res, 400, { error:"先加入血盟" });
       if (ch.gold < 500) return json(res, 400, { error:"金幣不足" });
       ch.gold -= 500; ledger(ch.id,"gold",-500,"guild:donate");
-      g.contrib += 50;
+      g.contrib += 50; ch.guildPoints = (ch.guildPoints||0) + 50;
       let text = `🩸 捐獻成功，貢獻 ${g.contrib}/${g.level*100}`;
       if (g.contrib >= g.level*100){ g.contrib = 0; g.level++; text = `🩸 血盟升級！Lv.${g.level}`; }
       save(); return ok({ text });
@@ -3370,6 +3389,33 @@ export function createServer(){
       const gold = 300*g.level;
       grantReward(ch, { gold, seal:2 }); save();
       return ok({ text:`🩸 血盟獎勵：+${gold} 金、+2 印章` });
+    }
+    if (url.pathname === "/api/guild/quest/claim" && req.method === "POST"){
+      if (need()) return;
+      const g = guildOf(ch); if (!g) return json(res, 400, { error:"先加入血盟" });
+      ensureGuildQuest(g);
+      if (g.questKills < guildQuestTarget(g))
+        return json(res, 400, { error:`公會任務未完成（${g.questKills}/${guildQuestTarget(g)}）` });
+      if (ch.guildQuestClaimDate === todayStr()) return json(res, 400, { error:"今日已領取公會任務獎勵" });
+      ch.guildQuestClaimDate = todayStr();
+      ch.guildPoints = (ch.guildPoints||0) + 100;
+      grantReward(ch, { gold:500*g.level, diamond:5, seal:5 }); save();
+      return ok({ text:`🩸 公會任務完成！+${500*g.level} 金、+5 鑽石、+5 印章、+100 貢獻點` });
+    }
+    if (url.pathname === "/api/guild/shop" && req.method === "POST"){
+      if (need()) return;
+      const g = guildOf(ch); if (!g) return json(res, 400, { error:"先加入血盟" });
+      const item = GUILD_SHOP.find(x => x.id === body.id);
+      if (!item) return json(res, 400, { error:"商品不存在" });
+      if ((ch.guildPoints||0) < item.cost) return json(res, 400, { error:"貢獻點不足" });
+      ch.guildPoints -= item.cost;
+      if (item.reward.gear){
+        const gear = makeItem(ch.level, RARITIES[Math.random()<0.25?4:3], null, 0.4, "血盟");
+        ch.inv.push(gear); save();
+        return ok({ text:`🩸 血盟商店：獲得【${gear.rarName}】${gear.icon}${gear.name}` });
+      }
+      grantReward(ch, item.reward); save();
+      return ok({ text:`🩸 血盟商店：兌換 ${item.icon}${item.name}（剩 ${ch.guildPoints} 貢獻點）` });
     }
     if (url.pathname === "/api/guild/leave" && req.method === "POST"){
       if (need()) return;
