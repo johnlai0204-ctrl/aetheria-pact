@@ -1055,3 +1055,11 @@ body.immersive #drawer-backdrop{z-index:65}
 body.immersive .skillbar{grid-template-columns:repeat(3,64px)}
 body.immersive .skillbar button{min-height:58px;font-size:13px}
 body.immersive .fab-atk{display:none} /* 普攻已在技能列，避免重複 */
+
+/* v8.24 沉浸選單凍結修復：面板依 data-drawer 強制顯示，遮罩不擋操作 */
+body.immersive[data-drawer]:not([data-drawer=""]) aside{display:block!important;
+  visibility:visible!important;transform:none!important;z-index:80!important;
+  pointer-events:auto!important;overflow-y:auto!important;touch-action:pan-y!important}
+body.immersive #drawer-backdrop{pointer-events:none!important}
+body.immersive #drawer-close{position:relative;z-index:90;pointer-events:auto!important}
+body.immersive #cat-rail{z-index:85;pointer-events:auto!important}

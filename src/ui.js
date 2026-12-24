@@ -327,8 +327,6 @@
     if (e.target.closest("#drawer-close")) return;
     dragStart = { x:e.clientX, y:e.clientY };
   });
-  if (aside) aside.addEventListener("pointerdown", function(e){
-    e.stopPropagation(); }); // v8.21 面板內操作不冒泡，避免誤關/干擾捲動
   document.addEventListener("pointerup", function(e){
     if (!dragStart || !openCatState){ dragStart = null; return; }
     if (document.body.classList.contains("immersive")){ dragStart = null; return; } // v8.21 沉浸模式取消滑動關閉，只用 ✕/點畫面
