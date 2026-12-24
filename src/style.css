@@ -1071,3 +1071,10 @@ body.immersive[data-drawer]:not([data-drawer=""]) aside{background:rgba(18,20,30
 body.immersive[data-drawer]:not([data-drawer=""]) #immersive-close{display:block!important;
   position:fixed;z-index:90;top:calc(8px + env(safe-area-inset-top));
   right:calc(122px + env(safe-area-inset-right));min-height:44px;border-radius:22px;padding:8px 16px}
+
+/* v8.27 實測修復：分類按鈕列覆蓋抽屜右緣與關閉鈕，開啟選單時整條隱藏 */
+body.immersive[data-drawer]:not([data-drawer=""]) #cat-rail{display:none!important}
+body[data-drawer]:not([data-drawer=""]) #cat-rail{pointer-events:none}
+body[data-drawer]:not([data-drawer=""]) #cat-rail.collapsed{pointer-events:auto}
+#drawer-close{position:relative;z-index:95}
+body.immersive aside{padding-right:12px!important}
