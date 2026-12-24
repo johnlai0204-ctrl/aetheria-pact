@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v7.0 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v7.1 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.0 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.1 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -184,7 +184,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v7.0（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v7.1（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -197,7 +197,8 @@ let ws=null, token=null, me=null, meData=null, players=[], monsters=[], keys={},
 let moveTarget=null, auto=false, joyVec={dx:0,dy:0}, lockedId=null, selectedInv=-1;
 let floaters=[], particles=[], slashes=[], shakeUntil=0, reconnects=0, wantOnline=false;
 let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:false,nextAt:0};
-let heroFace=1, heroDirY=0, heroAtkAt=0, heroDir="front"; // v6.7 四方向 const monAnim=new Map(), dyingMons=[]; // v6.6 怪物動作
+let heroFace=1, heroDirY=0, heroAtkAt=0, heroDir="front"; // v6.7 四方向
+const monAnim=new Map(), dyingMons=[]; // v6.6 怪物動作
 /* v3.3 精緻化演出狀態（純前端，不改伺服器邏輯/存檔） */
 let heroSkillIdx=-1, heroSkillAt=0, heroHurtAt=0;
 let comboState={count:0,lastAt:0,shownAt:0};
@@ -338,7 +339,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="7.0";
+const CLIENT_VERSION="7.1";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -491,7 +492,8 @@ function onEvent(m){
   if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);
     { const near=monsters.length?monsters.reduce((a,b)=>
         Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
-      if(near)dyingMons.push({...near,t:Date.now()}); } // v6.6 死亡消散AU.SFX.monsterDeath();slowMoIfEnabled(220);
+      if(near)dyingMons.push({...near,t:Date.now()}); } // v6.6 死亡消散
+    AU.SFX.monsterDeath();slowMoIfEnabled(220);
     { // v4.8 擊殺連段（kill 事件只送擊殺者）
       const now=Date.now();
       window.__killStreak=(now-(window.__killAt||0)<=8000)?(window.__killStreak||0)+1:1;
@@ -1666,6 +1668,9 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
     ctx.restore();
   }catch(err){
     reportClientError("draw",(err&&err.message)||String(err)); // v3.5 簡易顯示模式觸發即回報
+    cv.width=cv.width; // v7.1 清除殘留 clip/transform/state stack，避免整片空白閃爍
+    ctx.setTransform(cv.width/960,0,0,cv.height/600,0,0);
+    ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.filter="none";
     ctx.fillStyle="#cdeef7";ctx.fillRect(0,0,960,600);
     ctx.font="40px serif";ctx.textAlign="center";
     for(const m of monsters){const sp=Iso.project(m.x,m.y,cam);ctx.fillText(m.icon||"👹",sp.x,sp.y);}

@@ -727,10 +727,12 @@ function drawGround(c,z,mode,cam,now=Date.now(),opts={}){
         SPRITES._pat=c.createPattern(SPRITES[texName],"repeat"); SPRITES._patName=texName; }
       const pat=SPRITES._pat;
       if(pat){ c.save();
-        const wp=[P(0,0),P(WW,0),P(WW,HH),P(0,HH)];
-        c.beginPath(); wp.forEach((q,i)=>i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)); c.closePath(); c.clip();
-        c.translate(-((cam?cam.cx:0)%384),-((cam?cam.cy:0)%384));
-        c.globalAlpha=0.92; c.fillStyle=pat; c.fillRect(0,0,960+384,600+384); c.restore(); } }
+        try{
+          const wp=[P(0,0),P(WW,0),P(WW,HH),P(0,HH)];
+          c.beginPath(); wp.forEach((q,i)=>i?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y)); c.closePath(); c.clip();
+          c.translate(-((cam?cam.cx:0)%384),-((cam?cam.cy:0)%384));
+          c.globalAlpha=0.92; c.fillStyle=pat; c.fillRect(0,0,960+384,600+384);
+        }finally{ c.restore(); } } }
   }catch(e){}
   const CW=small?96:107, CH=small?60:67;
   const i0=Math.floor(minX/CW), i1=Math.ceil(maxX/CW), j0=Math.floor(minY/CH), j1=Math.ceil(maxY/CH);
