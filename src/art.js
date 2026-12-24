@@ -1570,6 +1570,11 @@ function drawGearAppearance(ctx,x,y,opts={},now=Date.now(),face=1){
   if(costumeCol){ ctx.save(); ctx.globalAlpha=0.55+0.25*Math.sin(t*3);
     ctx.strokeStyle=costumeCol; ctx.lineWidth=3;
     ctx.beginPath(); ctx.ellipse(x,y+4,34,13,0,0,7); ctx.stroke(); ctx.restore(); ops++; }
+  if(opts.transformed){ ctx.save(); ctx.globalAlpha=0.7+0.3*Math.sin(t*5);
+    ctx.strokeStyle="#facc15"; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.ellipse(x,y+4,44,17,0,0,7); ctx.stroke();
+    ctx.font="20px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("✨",x,y-104+Math.sin(t*4)*3); ctx.restore(); ops++; }
   if(opts.hair){ ctx.save(); ctx.font="13px sans-serif"; ctx.textAlign="center";
     ctx.fillText("💇",x+24,y-92+Math.sin(t*2.4)*2); ctx.restore(); ops++; }
   // 武器火花：+7 以上
