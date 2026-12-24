@@ -710,8 +710,27 @@
     drawMapIcon(mm, "map-quest", M(1070,1005).x, M(1070,1005).y, 12);
   }
 
+  /* v8.8 角色頭像與稱號徽章 */
+  function titleBadge(title){
+    if (!title) return "";
+    var name = /龍/.test(title) ? "icon-badge-dragonslayer"
+      : /星淵|裂隙/.test(title) ? "icon-badge-rift"
+      : /王|君主|城主|皇/.test(title) ? "icon-badge-crown"
+      : /盟|公會|血盟/.test(title) ? "icon-badge-guild"
+      : "icon-badge-trophy";
+    return '<img class="title-badge" src="assets/' + name + '.webp" alt="">';
+  }
+  function portraitHtml(cls, level, paragon){
+    var tier = paragon > 0 ? "legend" : level >= 60 ? "gold"
+      : level >= 40 ? "silver" : level >= 20 ? "bronze" : "plain";
+    return '<img class="portrait portrait-' + tier +
+      '" src="assets/portrait-' + (cls || "knight") + '.webp" alt="">';
+  }
+
   window.AetheriaUI = {
     showLoading: showLoading,
+    titleBadge: titleBadge,
+    portraitHtml: portraitHtml,
     drawMapIcon: drawMapIcon,
     drawMapMarkers: drawMapMarkers,
     settings: settings,
