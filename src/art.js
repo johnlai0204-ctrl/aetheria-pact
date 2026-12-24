@@ -1389,11 +1389,11 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
   const hurtSq=anim.flash?1-anim.flash*0.12:1; // v8.51 受擊擠壓
   const castLift=anim.casting?Math.sin(Math.min(1,anim.casting)*Math.PI)*-7:0; // 施法上浮
   // v8.31 自然走路：雙峰彈跳、髖部左右擺、身體前傾、落腳壓縮、腳步揚塵
-  const wp=now/118+ph;                                   // 步頻（放慢更自然）
+  const wp=now/165+ph;                                   // v8.63 步頻放慢像正常走路
   const step=anim.moving?Math.sin(wp):0;
   const lift=anim.moving?Math.abs(Math.cos(wp)):0;        // 每步兩次騰空
   const land=anim.moving?Math.pow(Math.abs(Math.sin(wp)),6):0; // 落腳瞬間
-  const squash=1-land*0.07+lift*0.025, stretch=1+lift*0.035-land*0.03;
+  const squash=1-land*0.03+lift*0.01, stretch=1+lift*0.015-land*0.012; // v8.63 減少跳動感
   const sway=anim.moving?step*3.2:Math.sin(now/940+ph)*1.1;     // 髖部擺動/站立重心轉移
   const lean=anim.moving?0.05:0;                                // 走路身體微前傾
   const tilt=anim.static?0:step*0.06+(anim.moving?0:Math.sin(now/700+ph)*0.014);
@@ -1405,7 +1405,7 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
     else if(ap<0.55){ const q=(ap-0.25)/0.3; lunge=-6+26*Math.sin(q*Math.PI/2); atkTilt=0.14*q; atkSquash=1+0.04*q; }
     else { const q=(ap-0.55)/0.45; lunge=20*(1-q)*(1-q); atkTilt=0.14*(1-q); }
   }
-  const bobY=anim.static?0:anim.moving?-lift*6.5+land*1.5+Math.sin(wp*2)*0.8:Math.sin(now/520+ph)*1.6; // v8.53 頭部律動
+  const bobY=anim.static?0:anim.moving?-lift*2.2+land*0.6+Math.sin(wp*2)*0.4:Math.sin(now/520+ph)*1.6; // v8.63 平穩走路不跳
   const dirTilt=(anim.dirY||0)*0.14, dirScale=1+(anim.dirY||0)*0.06;
   if(anim.moving&&land>0.82&&anim.quality!=="off"){ // 落腳揚塵
     ctx.save(); ctx.globalAlpha=0.28; ctx.fillStyle="#d8c9a8";
@@ -1593,13 +1593,11 @@ function drawMount(ctx,x,y,kind,face,moving,now,dir="front"){ // v8.53 坐騎方
   return true; }
 function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const atkAgeMs=opts.atkAt?(opts.now||Date.now())-opts.atkAt:null;
-  const swinging=atkAgeMs!=null&&atkAgeMs<320&&spriteReady("hero-"+cls+"-atk");
+  const swinging=false; // v8.62 攻擊圖與原圖不一致，停用換圖
   if(spriteReady("hero-"+cls)){ if(!opts.skipShadow)shadow(ctx,x,y+4,22,{quality:opts.quality,alpha:0.36});
     let dirSpr=opts.dir&&opts.dir!=="front"&&spriteReady("hero-"+cls+"-"+opts.dir)
       ?"hero-"+cls+"-"+opts.dir:"hero-"+cls;
-    if(opts.moving&&opts.dir!=="back"){ // v8.61 走路四幀循環
-      const wf="hero-"+cls+"-walk"+(1+Math.floor((opts.now||Date.now())/160)%4);
-      if(spriteReady(wf))dirSpr=wf; }
+    // v8.62 一致性：走路幀與原圖不一致會換人，停用換圖，改程式步態
     /* v7.6 角色動作包：受擊後仰閃白、升級跳躍光環、死亡倒下、坐下休息、表情泡泡 */
     const nowA=opts.now||Date.now();
     const hurtAgeA=opts.hurtAt?nowA-opts.hurtAt:9999;
