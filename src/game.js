@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v7.5（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v7.6（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -88,7 +88,7 @@ let floaters = [], particles = [], selectedInv = -1, joyVec = {dx:0,dy:0};
 let allies = [], siege = null, dungeonRun = null, arenaRun = null, marketListings = [];
 let slashes = [], skillFx = [], heroFace = 1, heroAtkAt = 0, shakeUntil = 0;
 /* v3.3 精緻化演出狀態（純前端）：技能姿勢/受擊表情/連擊/死亡消散/掉落光柱/BOSS 登場 */
-let heroSkillIdx = -1, heroSkillAt = 0, heroHurtAt = 0, heroLastMoveAt = Date.now();
+let heroSkillIdx = -1, heroSkillAt = 0, heroHurtAt = 0, heroLastMoveAt = Date.now(), heroLevelUpAt = 0, heroDeathAt = 0;
 let heroPrevPos = null, heroMotion = {moving:false,speed:0};
 let comboState = {count:0,lastAt:0,shownAt:0};
 let deathFx = [], lootFx = [], bossBanner = null;
@@ -737,7 +737,7 @@ function gainExp(n){
   n=Math.floor(n*petMul("exp"));
   S.exp += n;
   while(S.exp >= expNeed(S.level)){ S.exp -= expNeed(S.level); S.level++; S.hp=maxHp(); S.mp=maxMp();
-    log(`🎉 升級！Lv.${S.level}`); SFX.levelup(); burst(S.x,S.y,"#facc15",40);
+    log(`🎉 升級！Lv.${S.level}`); SFX.levelup(); heroLevelUpAt=Date.now(); burst(S.x,S.y,"#facc15",40);
     skillLight(S.x,S.y,S.cls,3,true); // 升級光柱
     floater(S.x,S.y-56,"LEVEL UP!","#facc15",26);
     if(S.level===20) log("👑 君主 20 級可創立血盟（多人版功能）。"); }
@@ -1507,7 +1507,7 @@ function update(dt){
           if(field&&!m.boss)m.state="return";
           if(siege){ endSiege(false,"你在攻城中倒下"); }
           else if(dungeonRun){ exitDungeon("你在副本中倒下，已傳送回村莊"); }
-          else { AU.SFX.death(); log("💀 你倒下了…在村莊復活（30 級前免死亡懲罰）");
+          else { AU.SFX.death(); heroDeathAt=Date.now(); log("💀 你倒下了…在村莊復活（30 級前免死亡懲罰）");
             S.x=S.tx=Iso.SAFE.x; S.y=S.ty=Iso.SAFE.y; S.target=null; } } }
       continue;
     }
@@ -1674,7 +1674,8 @@ function draw(){
       continue; }
     if(e.pet){ const sp=P(petFollow.x,petFollow.y);
       Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,heroFace,Math.abs(Math.sin(now/180+petFollow.x))*2.2,now,
-        {quality:fxQ,moving:!!petFollow.moving,speed:petFollow.speed||0,seed:e.pet.name});
+        {quality:fxQ,moving:!!petFollow.moving,speed:petFollow.speed||0,seed:e.pet.name,
+         stage:e.pet.stage||0,atkAge:heroAtkAt?now-heroAtkAt:null});
       ctx.font="bold 11px sans-serif"; ctx.fillStyle="#a9744f";
       ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
       ctx.strokeText(e.pet.name+" Lv."+e.pet.lv,sp.x,sp.y-44);
@@ -1688,6 +1689,8 @@ function draw(){
       {color:paletteColorOf(),weaponRar:S.equipped.weapon?.rar,weaponPlus:S.weaponPlus,
        atkAt:heroAtkAt,quality:fxQ,now,moving:heroMotion.moving,speed:heroMotion.speed,
        skillIdx:heroSkillIdx,skillAt:heroSkillAt,hurtAt:heroHurtAt,
+       levelUpAt:heroLevelUpAt,deathAt:heroDeathAt,
+       sitting:!heroMotion.moving&&now-heroLastMoveAt>20000,
        hpRatio:S.hp/maxHp(),seed:S.cls,wind:env.outdoor?env.intensity*0.8:0});
     ctx.fillStyle=c.color; ctx.font="bold 13px sans-serif";
     ctx.strokeStyle="rgba(255,250,238,.92)"; ctx.lineWidth=3;
@@ -2586,5 +2589,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v7.5（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v7.6（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

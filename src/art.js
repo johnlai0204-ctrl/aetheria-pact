@@ -1284,6 +1284,9 @@ if(typeof Image!=="undefined"&&typeof location!=="undefined"){
     "fx-fireball","fx-meteor","fx-manashield","fx-doomsday","fx-kingsword","fx-blessing","fx-majesty","fx-destiny",
     "boss-warning","boss-shockwave","boss-enrage","boss-crown","boss-claw","boss-portal","boss-pillar","boss-explosion",
     "amb-firefly","amb-bubble","amb-ember","amb-petal","amb-dust","amb-shard","amb-steam","amb-leaf",
+    "pet-cat","pet-cat1","pet-cat2","pet-dog","pet-dog1","pet-dog2",
+    "pet-bird","pet-bird1","pet-bird2","pet-slime","pet-slime1","pet-slime2",
+    "pet-fox","pet-fox1","pet-fox2","pet-cloudsheep","pet-cloudsheep1","pet-cloudsheep2",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
     ...Array.from({length:56},(_,i)=>"mon-u"+String(i+1).padStart(2,"0"))]){
     const img=new Image(); img.src="assets/"+n+".png"; SPRITES[n]=img; }
@@ -1373,8 +1376,42 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   if(spriteReady("hero-"+cls)){ if(!opts.skipShadow)shadow(ctx,x,y+4,22,{quality:opts.quality,alpha:0.36});
     const dirSpr=opts.dir&&opts.dir!=="front"&&spriteReady("hero-"+cls+"-"+opts.dir)
       ?"hero-"+cls+"-"+opts.dir:"hero-"+cls;
-    drawSprite(ctx,swinging?"hero-"+cls+"-atk":dirSpr,x,y+6,swinging?92:86,face<0,
-      {now:opts.now,moving:opts.moving,phase:x*0.01,atkAge:atkAgeMs,dirY:opts.dirY||0}); return; } // v6.5 揮刀動作＋方向
+    /* v7.6 角色動作包：受擊後仰閃白、升級跳躍光環、死亡倒下、坐下休息、表情泡泡 */
+    const nowA=opts.now||Date.now();
+    const hurtAgeA=opts.hurtAt?nowA-opts.hurtAt:9999;
+    const lvAge=opts.levelUpAt?nowA-opts.levelUpAt:9999;
+    const deathAge=opts.deathAt?nowA-opts.deathAt:9999;
+    let ox=0, oy=0, hMul=1, alpha=1, rot=0, flash=0;
+    if(hurtAgeA<420){ const p=hurtAgeA/420; ox=-(face<0?-1:1)*Math.sin(p*Math.PI)*9;
+      flash=0.75*(1-p); rot=-(face<0?-1:1)*0.10*Math.sin(p*Math.PI); }
+    if(lvAge<1100){ const p=lvAge/1100; oy=-Math.sin(p*Math.PI)*26; hMul=1+Math.sin(p*Math.PI)*0.08;
+      ctx.save(); ctx.globalAlpha=(1-p)*0.85; ctx.strokeStyle="#f4c95d"; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.ellipse(x,y+5,20+p*44,10+p*22,0,0,7); ctx.stroke();
+      ctx.font="16px sans-serif"; ctx.textAlign="center";
+      ctx.fillText("✨",x-30,y-70-p*30); ctx.fillText("✨",x+30,y-84-p*24); ctx.restore(); }
+    if(deathAge<1600){ const p=Math.min(1,deathAge/700);
+      rot=(face<0?-1:1)*1.25*p; oy=10*p; alpha=1-Math.max(0,(deathAge-900)/700)*0.55; }
+    if(opts.sitting&&!opts.moving&&deathAge>=1600){ hMul=0.82; oy=7;
+      ctx.save(); ctx.font="15px sans-serif"; ctx.textAlign="center";
+      ctx.globalAlpha=0.75+0.25*Math.sin(nowA/600);
+      ctx.fillText("💤",x+26,y-72+Math.sin(nowA/700)*3); ctx.restore(); }
+    ctx.save(); ctx.translate(x+ox,y+oy); ctx.rotate(rot); ctx.translate(-x,-y);
+    drawSprite(ctx,swinging?"hero-"+cls+"-atk":dirSpr,x,y+6,(swinging?92:86)*hMul,face<0,
+      {now:opts.now,moving:opts.moving&&!opts.sitting,phase:x*0.01,atkAge:atkAgeMs,
+       dirY:opts.dirY||0,flash,alpha});
+    ctx.restore();
+    if(hurtAgeA<520){ ctx.save(); ctx.font="17px sans-serif"; ctx.textAlign="center";
+      ctx.globalAlpha=1-hurtAgeA/520; ctx.fillText("💢",x+24,y-88-hurtAgeA*0.03); ctx.restore(); }
+    if(opts.emote&&opts.emoteAt&&nowA-opts.emoteAt<2600){
+      const p=(nowA-opts.emoteAt)/2600, pop=Math.min(1,(nowA-opts.emoteAt)/180);
+      ctx.save(); ctx.globalAlpha=p>0.82?1-(p-0.82)/0.18:1;
+      ctx.fillStyle="rgba(255,250,238,.95)"; rr(ctx,x+14,y-126,42,36,12); ctx.fill();
+      ctx.strokeStyle="#d99a2b"; ctx.lineWidth=2; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x+22,y-92); ctx.lineTo(x+14,y-80); ctx.lineTo(x+34,y-91);
+      ctx.closePath(); ctx.fillStyle="rgba(255,250,238,.95)"; ctx.fill();
+      ctx.font=`${Math.round(22*pop)}px sans-serif`; ctx.textAlign="center";
+      ctx.fillText(opts.emote,x+35,y-101); ctx.restore(); }
+    return; } // v6.5 揮刀動作＋方向
   const col=opts.color||(ART_CLASSES[cls]||ART_CLASSES.knight).color;
   const nowMs=opts.now||Date.now(), t=nowMs/1000;
   const q=normalizeQuality(opts.quality), seed=hashSeed(opts.seed||cls);
@@ -2264,6 +2301,20 @@ function drawPet(ctx,x,y,kind,face=1,bob=0,now=Date.now(),opts={}){
     for(let i=0;i<(q==="low"?2:4);i++){ const ph=(t*1.9+i/4)%1;
       circ(ctx,x-(face<0?-1:1)*(8+ph*20),y+2-ph*5,2+ph*3,"rgba(232,220,192,.8)",(1-ph)*0.7); }
     ctx.restore(); detailStats.drawOps+=lines+(q==="low"?2:4);
+  }
+  /* v7.6 寵物動作包：6 物種 x 3 進化階段專屬圖、跟隨彈跳、攻擊前衝、閒置愛心 */
+  const stage=Math.max(0,Math.min(2,opts.stage|0));
+  const petSpr="pet-"+kind+(stage||"");
+  if(spriteReady(petSpr)){
+    if(stage===2&&q!=="off"){ ctx.save(); ctx.globalAlpha=0.5+0.2*Math.sin(t*4+seed*9);
+      ctx.strokeStyle="#f4c95d"; ctx.lineWidth=2.2;
+      ctx.beginPath(); ctx.ellipse(x,y+3,26,12,0,0,7); ctx.stroke(); ctx.restore(); }
+    drawSprite(ctx,petSpr,x,y+4-bob-runBob,[50,58,66][stage],face<0,
+      {now,moving,phase:seed*10,atkAge:opts.atkAge==null?null:opts.atkAge});
+    const idleHeart=!moving&&((now/1000+seed*13)%9)<1.6;
+    if(idleHeart&&q!=="off"){ ctx.save(); ctx.font="14px sans-serif"; ctx.textAlign="center";
+      ctx.globalAlpha=0.85; ctx.fillText(stage===2?"✨":"❤️",x+18,y-58-Math.sin(t*3)*3); ctx.restore(); }
+    detailStats.drawOps++; return;
   }
   ctx.save(); ctx.translate(x,y+bob-runBob);
   ctx.scale(face<0?-1:1,1); ctx.rotate(moving?0.06*speed:Math.sin(t*1.7+seed*7)*0.018);

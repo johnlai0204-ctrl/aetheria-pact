@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v7.5 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v7.6 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.5 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.6 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -85,7 +85,8 @@
     <button id="btn-powersave" title="降低畫面更新率與特效，掛機更省電">🔋 省電</button>
     <button id="btn-logout" hidden>🚪 登出</button>
   </div>
-  <div class="controls chatbar"><input id="chat" placeholder="聊天（Enter 送出，Esc 回遊戲）" size="36"></div>
+  <div class="controls chatbar"><input id="chat" placeholder="聊天（Enter 送出，Esc 回遊戲）" size="36">
+    <span id="emote-bar"><button data-emote="👋" title="揮手">👋</button><button data-emote="❤️" title="愛心">❤️</button><button data-emote="😂" title="大笑">😂</button><button data-emote="😢" title="哭哭">😢</button><button data-emote="😴" title="想睡">😴</button><button data-emote="🎉" title="慶祝">🎉</button></span></div>
   <p class="hint desktop-hint"><b>WASD</b>移動｜點地面走、點怪物攻擊｜<b>空白</b>普攻｜<b>1–4</b>技能｜<b>E</b>藥水｜<b>T</b>瞬移｜手機左下搖桿＋右下快捷鍵。</p>
 </section>
 <aside>
@@ -184,7 +185,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v7.5（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v7.6（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -200,7 +201,7 @@ let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:
 let heroFace=1, heroDirY=0, heroAtkAt=0, heroDir="front"; // v6.7 四方向
 const monAnim=new Map(), dyingMons=[]; // v6.6 怪物動作
 /* v3.3 精緻化演出狀態（純前端，不改伺服器邏輯/存檔） */
-let heroSkillIdx=-1, heroSkillAt=0, heroHurtAt=0;
+let heroSkillIdx=-1, heroSkillAt=0, heroHurtAt=0, heroLevelUpAt=0, heroDeathAt=0, heroEmote="", heroEmoteAt=0, heroLastMoveAt=Date.now();
 let comboState={count:0,lastAt:0,shownAt:0};
 let deathFx=[], lootFx=[], bossBanner=null;
 const playerAnim=new Map(), bossSeenAt=new Map(), bossEnragedSeen=new Set();
@@ -344,7 +345,7 @@ function cast(idx){
     if(c){skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2);
       spawnSkillFx(me?me.cls:"knight",idx,my||c,c);} }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="7.5";
+const CLIENT_VERSION="7.6";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -451,7 +452,10 @@ function connectWs(){
       AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"||scope==="arena"?"siege":scope==="dungeon"?"dungeon":null,
         !!(wbInfo.active&&monsters.some(x=>x.worldBoss)),dungeonInfo?dungeonInfo.kind:null));
       {const ht="已連線 · "+m.zoneName; if($("hud").textContent!==ht)$("hud").textContent=ht;} renderBars();}
-    else if(m.type==="chat")log(`💬 ${m.from}：${m.text}`,"chat");
+    else if(m.type==="chat"){ log(`💬 ${m.from}：${m.text}`,"chat");
+      if(["👋","❤️","😂","😢","😴","🎉"].includes(String(m.text).trim())){
+        const a=playerAnim.get(m.from)||{}; a.emote=String(m.text).trim(); a.emoteAt=Date.now();
+        playerAnim.set(m.from,a); } }
     else if(m.type==="event"){
       const combatKinds=["kill","damage","hurt","levelup","potion","death"];
       log(m.text, combatKinds.includes(m.kind)?"combat":"system"); onEvent(m);}
@@ -518,7 +522,7 @@ function onEvent(m){
         clearTimeout(glow._t); glow._t=setTimeout(()=>glow.hidden=true,900); }}
     else if(m.lootRar)AU.SFX.loot(m.lootRar);
     refreshMe();}
-  if(m.kind==="levelup"){SFX.levelup();const p=myPlayer();
+  if(m.kind==="levelup"){SFX.levelup();heroLevelUpAt=Date.now();const p=myPlayer();
     if(p){burst(p.x,p.y,"#facc15",40);skillLight(p.x,p.y,p.cls,3,true);
       floater(p.x,p.y-56,"LEVEL UP!","#facc15",26);}refreshMe();}
   if(m.kind==="potion")SFX.potion();
@@ -558,7 +562,7 @@ function onEvent(m){
   if(m.kind==="arena-result"){ showArenaResult(m.result); AU.SFX.victory(); refreshMe(); }
   if(m.kind==="arena"||m.kind==="arena-announce")refreshMe();
   if(m.kind==="festival"||m.kind==="event")refreshMe();
-  if(m.kind==="death")SFX.death();
+  if(m.kind==="death"){SFX.death();heroDeathAt=Date.now();}
   if(m.kind==="boss")SFX.boss();
   if(["dungeon","siege","party","guild","zone"].includes(m.kind))refreshMe();
 }
@@ -1372,6 +1376,11 @@ renderAudioBtns();
 document.addEventListener("click",e=>{
   if(e.target.closest("button")&&!["btn-bgm","btn-sound"].includes(e.target.closest("button").id))
     AU.SFX.click();});
+document.querySelectorAll("#emote-bar button").forEach(b=>b.onclick=()=>{
+  heroEmote=b.dataset.emote; heroEmoteAt=Date.now();
+  const a=playerAnim.get(me?me.name:"")||{}; a.emote=heroEmote; a.emoteAt=heroEmoteAt;
+  if(me)playerAnim.set(me.name,a);
+  send({type:"chat",text:heroEmote}); });
 $("chat").addEventListener("keydown",e=>{
   if(e.key==="Enter"){send({type:"chat",text:e.target.value});e.target.value="";}
   if(e.key==="Escape")e.target.blur();
@@ -1592,7 +1601,9 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
         ctx.fillStyle=hg;Art.rr(ctx,sp.x-bw/2,sp.y+10,bw*Math.max(0,m.hp/m.max),6,3);ctx.fill();
       }else if(e.pet){const sp=P(e.pp.x,e.pp.y);
         Art.drawPet(ctx,sp.x,sp.y,e.pet.kind,1,Math.abs(Math.sin(now/180+e.pp.x))*2.2,now,
-          {quality:fxQ,moving:!!e.pp.moving,speed:e.pp.speed||0,seed:e.pet.name});
+          {quality:fxQ,moving:!!e.pp.moving,speed:e.pp.speed||0,seed:e.pet.name,
+           stage:e.pet.stage||0,
+           atkAge:(me&&e.owner===me.name&&heroAtkAt)?now-heroAtkAt:null});
         ctx.font="bold 11px sans-serif";ctx.fillStyle="#a9744f";
         ctx.strokeStyle="rgba(10,8,18,.92)";ctx.lineWidth=3;
         ctx.strokeText(e.pet.name+" Lv."+e.pet.lv,sp.x,sp.y-44);
@@ -1603,6 +1614,7 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
           ctx.beginPath();ctx.ellipse(sp.x,sp.y+2,30,15,0,0,7);ctx.stroke();ctx.lineWidth=1;}
         const anim=playerAnim.get(p.name)||{};
         const prev=anim.prevPos, dist=prev?Math.hypot(r.x-prev.x,r.y-prev.y):0;
+        if(mine&&dist>0.35)heroLastMoveAt=now;
         anim.prevPos={x:r.x,y:r.y}; playerAnim.set(p.name,anim);
         ctx.save();ctx.translate(sp.x,sp.y);ctx.scale(1.45,1.45);ctx.translate(-sp.x,-sp.y);
         Art.drawHero(ctx,sp.x,sp.y,p.cls,Math.sin(now/160+r.x)*2.5,
@@ -1611,6 +1623,9 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
            moving:!!p.moving||dist>0.35,speed:Math.min(1.6,dist/4.2||(p.moving?1:0)),
            skillIdx:mine?heroSkillIdx:-1,skillAt:mine?heroSkillAt:0,
            hurtAt:mine?heroHurtAt:(p.flashUntil&&now<p.flashUntil?now-80:0),
+           levelUpAt:mine?heroLevelUpAt:0,deathAt:mine?heroDeathAt:0,
+           sitting:mine&&now-heroLastMoveAt>20000&&dist<=0.35,
+           emote:anim.emote||"",emoteAt:anim.emoteAt||0,
            hpRatio:p.maxHp?p.hp/p.maxHp:1,seed:p.name,
            wind:env.outdoor?env.intensity*0.8:0});
         ctx.restore();
