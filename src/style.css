@@ -1063,3 +1063,11 @@ body.immersive[data-drawer]:not([data-drawer=""]) aside{display:block!important;
 body.immersive #drawer-backdrop{pointer-events:none!important}
 body.immersive #drawer-close{position:relative;z-index:90;pointer-events:auto!important}
 body.immersive #cat-rail{z-index:85;pointer-events:auto!important}
+
+/* v8.26 沉浸選單效能：移除 backdrop-filter 模糊（手機 GPU 凍結主因），面板改實色 */
+body.immersive aside,body.immersive #cat-rail,body.immersive #tabbar,
+body.immersive #immersive-close{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.immersive[data-drawer]:not([data-drawer=""]) aside{background:rgba(18,20,30,.98)!important}
+body.immersive[data-drawer]:not([data-drawer=""]) #immersive-close{display:block!important;
+  position:fixed;z-index:90;top:calc(8px + env(safe-area-inset-top));
+  right:calc(122px + env(safe-area-inset-right));min-height:44px;border-radius:22px;padding:8px 16px}
