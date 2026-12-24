@@ -25,7 +25,7 @@ async function api(p, body, token, admin){
 }
 
 test("v3.4 signed session: verify, tamper, expiry", async () => {
-  assert.equal(VERSION, "8.4");
+  assert.equal(VERSION, "8.5");
   await api("/api/register", { username:"sessalice", password:"secret1" });
   const { data } = await api("/api/login", { username:"sessalice", password:"secret1" });
   assert.match(data.token, /^v1\./, "login returns signed token");
@@ -43,7 +43,7 @@ test("v3.4 signed session: verify, tamper, expiry", async () => {
   await api("/api/character", { name:"sessalice", cls:"knight" }, data.token);
   const me = await api("/api/me", null, data.token);
   assert.equal(me.status, 200);
-  assert.equal(me.data.version, "8.4");
+  assert.equal(me.data.version, "8.5");
 });
 
 test("GM kick and ban revoke sessions (epoch)", async () => {
@@ -92,7 +92,7 @@ test("manifest relative paths + Pages workflow test gate, frontend only", () => 
   assert.match(index, /location\.replace\("online\.html"/);
   assert.match(index, /href="single\.html"/);
   const single = fs.readFileSync(new URL("../single.html", import.meta.url), "utf8");
-  assert.match(single, /單機測試版 v8\.4/);
+  assert.match(single, /單機測試版 v8\.5/);
   assert.match(wf, /npm run build/); // dist 含 single.html
   const render = fs.readFileSync(new URL("../render.yaml", import.meta.url), "utf8");
   assert.match(render, /SESSION_SECRET/);
@@ -104,10 +104,10 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
   assert.equal(anon.status, 401, "anonymous reports rejected");
   const login = await api("/api/login", { username:"sessalice", password:"secret1" });
   const r1 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"8.4", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"8.5", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r1.status, 200); assert.equal(r1.data.deduped, false);
   const r2 = await api("/api/client-error",
-    { kind:"draw", message:"m.name is not iterable", version:"8.4", zone:"蛙沼澤" }, login.data.token);
+    { kind:"draw", message:"m.name is not iterable", version:"8.5", zone:"蛙沼澤" }, login.data.token);
   assert.equal(r2.data.deduped, true, "same message within 60s deduped");
   const ov = await api("/api/admin/overview", null, null, true);
   assert.ok(ov.data.clientErrors24h >= 1);
@@ -121,7 +121,7 @@ test("v3.5 client error reporting: auth, dedupe, GM overview", async () => {
 test("v3.5 frontend: version banner, reconnect overlay, adaptive quality", () => {
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
-  assert.match(online, /const CLIENT_VERSION="8\.4"/);
+  assert.match(online, /const CLIENT_VERSION="8\.5"/);
   assert.match(online, /function checkVersion\(serverVersion\)/);
   assert.match(online, /id="version-banner"/);
   assert.match(online, /reportClientError\("draw"/);
@@ -544,7 +544,7 @@ test("v5.9 cartoon sprite images exist and are wired", () => {
   for (const n of ["hero-knight","hero-ranger","hero-warlock","hero-monarch",
     "mon-slime","mon-orc","mon-skeleton","mon-wolf","mon-mushroom","mon-dragon",
     "bg-house","bg-tree","bg-fountain","bg-stall"])
-    assert.ok(fs.existsSync(new URL(`../assets/${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/${n}.webp`, import.meta.url)), n);
   const art = fs.readFileSync(new URL("../src/art.js", import.meta.url), "utf8");
   assert.match(art, /drawSprite/);
 });
@@ -555,14 +555,14 @@ test("v6.0 immersive attack button and skill icons", () => {
   assert.match(online, /skill-icon/);
   for (const n of ["skill-atk","skill-whirl","skill-shield","skill-holy",
     "skill-arrow","skill-fire","skill-meteor","skill-crown"])
-    assert.ok(fs.existsSync(new URL(`../assets/${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/${n}.webp`, import.meta.url)), n);
 });
 
 test("v6.1 ground textures and full monster sprites", () => {
   for (const n of ["mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus"])
-    assert.ok(fs.existsSync(new URL(`../assets/${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/${n}.webp`, import.meta.url)), n);
   for (const n of ["ground-grass","ground-stone","ground-swamp","ground-sand"])
-    assert.ok(fs.existsSync(new URL(`../assets/${n}.jpg`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/${n}.webp`, import.meta.url)), n);
   const css = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
   assert.match(css, /技能鈕比例修正/);
 });
@@ -583,12 +583,12 @@ test("v6.4 fine animation and 56 unique monster sprites", () => {
   assert.match(art, /細膩動畫/);
   assert.match(art, /MON_NAME_SPRITE/);
   for (let i = 1; i <= 56; i++)
-    assert.ok(fs.existsSync(new URL(`../assets/mon-u${String(i).padStart(2,"0")}.png`, import.meta.url)), i);
+    assert.ok(fs.existsSync(new URL(`../assets/mon-u${String(i).padStart(2,"0")}.webp`, import.meta.url)), i);
 });
 
 test("v6.5 hero swing pose with direction", () => {
   for (const n of ["hero-knight-atk","hero-ranger-atk","hero-warlock-atk","hero-monarch-atk"])
-    assert.ok(fs.existsSync(new URL(`../assets/${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/${n}.webp`, import.meta.url)), n);
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   assert.match(online, /heroDirY/);
 });
@@ -604,7 +604,7 @@ test("v6.6 monster attack hurt death animation", () => {
 test("v6.7 hero four-direction walk sprites", () => {
   for (const c of ["knight","ranger","warlock","monarch"])
     for (const d of ["back","side"])
-      assert.ok(fs.existsSync(new URL(`../assets/hero-${c}-${d}.png`, import.meta.url)), c+d);
+      assert.ok(fs.existsSync(new URL(`../assets/hero-${c}-${d}.webp`, import.meta.url)), c+d);
   const online = fs.readFileSync(new URL("../online.html", import.meta.url), "utf8");
   assert.match(online, /heroDir/);
 });
@@ -623,7 +623,7 @@ test("v7.2 scenery object sprites exist and are wired", () => {
     "oak","willow","rock","crystal","pond","bamboo","flowerbed","cloudpuff",
     "coral","lava","banner","chevaux","flag","windmill","floatisland","hotspring"];
   for(const n of names)
-    assert.ok(fs.existsSync(new URL(`../assets/bg-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/bg-${n}.webp`, import.meta.url)), n);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/v7\.2 場景物件包/);
   assert.match(art,/portal:\"bg-portal\"/);
@@ -635,7 +635,7 @@ test("v7.3 skill effect sprites exist and are wired", () => {
   const names=["charge","whirl","ironwall","judgment","pierce","arrowrain","windstep","snipe",
     "fireball","meteor","manashield","doomsday","kingsword","blessing","majesty","destiny"];
   for(const n of names)
-    assert.ok(fs.existsSync(new URL(`../assets/fx-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/fx-${n}.webp`, import.meta.url)), n);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/v7\.3 技能特效包/);
   assert.match(art,/drawSkillFx/);
@@ -648,7 +648,7 @@ test("v7.3 skill effect sprites exist and are wired", () => {
 test("v7.4 boss presentation sprites exist and are wired", () => {
   const names=["warning","shockwave","enrage","crown","claw","portal","pillar","explosion"];
   for(const n of names)
-    assert.ok(fs.existsSync(new URL(`../assets/boss-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/boss-${n}.webp`, import.meta.url)), n);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/v7\.4 BOSS 演出包/);
   assert.match(art,/drawBossAura/);
@@ -661,7 +661,7 @@ test("v7.4 boss presentation sprites exist and are wired", () => {
 test("v7.5 map ambience sprites exist and are wired", () => {
   const names=["firefly","bubble","ember","petal","dust","shard","steam","leaf"];
   for(const n of names)
-    assert.ok(fs.existsSync(new URL(`../assets/amb-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/amb-${n}.webp`, import.meta.url)), n);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/v7\.5 地圖氛圍細節包/);
   assert.match(art,/AMBIENCE/);
@@ -671,7 +671,7 @@ test("v7.5 map ambience sprites exist and are wired", () => {
 test("v7.6 hero and pet action sprites exist and are wired", () => {
   for(const kind of ["cat","dog","bird","slime","fox","cloudsheep"])
     for(const stage of ["","1","2"])
-      assert.ok(fs.existsSync(new URL(`../assets/pet-${kind}${stage}.png`, import.meta.url)), kind+stage);
+      assert.ok(fs.existsSync(new URL(`../assets/pet-${kind}${stage}.webp`, import.meta.url)), kind+stage);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/v7\.6 角色動作包/);
   assert.match(art,/v7\.6 寵物動作包/);
@@ -691,7 +691,7 @@ test("v7.7 main quest tracker reads mainIdx and claim clears backlog", () => {
 
 test("v7.8 gear appearance sprites exist and are wired", () => {
   for(const n of ["wings-white","wings-gold","wings-dark","cape-red","cape-violet","halo","aura-rune","aura-rainbow"])
-    assert.ok(fs.existsSync(new URL(`../assets/gear-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/gear-${n}.webp`, import.meta.url)), n);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/v7\.8 裝備外觀包/);
   assert.match(art,/drawGearAppearance/);
@@ -701,9 +701,9 @@ test("v7.8 gear appearance sprites exist and are wired", () => {
 
 test("v7.9 village buildings and NPC sprites exist and are wired", () => {
   for(const n of ["shop","smithy","guildhall","inn","chapel","warehouse","alchemy","stable"])
-    assert.ok(fs.existsSync(new URL(`../assets/bg-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/bg-${n}.webp`, import.meta.url)), n);
   for(const n of ["merchant","blacksmith","elder","guard","priestess","alchemist","innkeeper","guide"])
-    assert.ok(fs.existsSync(new URL(`../assets/npc-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/npc-${n}.webp`, import.meta.url)), n);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/v7\.9 村莊與 NPC 包/);
   assert.match(art,/VILLAGE_NPCS/);
@@ -711,7 +711,7 @@ test("v7.9 village buildings and NPC sprites exist and are wired", () => {
 
 test("v8.0 sky cloud sprites exist and cloud drift is slow", () => {
   for(const n of ["cloud1","cloud2","cloud3","cloud4","cloud-storm","cloud-dawn","cloud-night","cloud-dusk"])
-    assert.ok(fs.existsSync(new URL(`../assets/sky-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/sky-${n}.webp`, import.meta.url)), n);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/now\/60000/);
   assert.match(art,/cam\.cx\*0\.015/);
@@ -722,7 +722,7 @@ test("v8.0 sky cloud sprites exist and cloud drift is slow", () => {
 
 test("v8.1 combat hit FX sprites exist and are wired", () => {
   for(const n of ["slash-gold","slash-violet","slash-green","slash-red","impact","crit","soul","ring"])
-    assert.ok(fs.existsSync(new URL(`../assets/hit-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/hit-${n}.webp`, import.meta.url)), n);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/v8\.1 戰鬥打擊感 2\.0/);
   assert.match(art,/drawSlashFx/);
@@ -733,7 +733,7 @@ test("v8.2 UI icons exist and mobile perf guards are wired", () => {
   for(const n of ["charge","whirl","ironwall","judgment","pierce","arrowrain","windstep","snipe",
     "fireball","meteor","manashield","doomsday","kingsword","blessing","majesty","destiny",
     "sword","armor","ring","potion","scroll","diamond","gold","seal"])
-    assert.ok(fs.existsSync(new URL(`../assets/icon-${n}.png`, import.meta.url)), n);
+    assert.ok(fs.existsSync(new URL(`../assets/icon-${n}.webp`, import.meta.url)), n);
   const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
   assert.match(art,/懶載入/);
   assert.match(art,/ensureSprite/);
@@ -754,4 +754,12 @@ test("v8.4 immersive drawer sits above backdrop", () => {
   assert.match(css,/body\.immersive\.immersive-menu-open aside\{z-index:70\}/);
   const ui=fs.readFileSync(new URL("../src/ui.js", import.meta.url),"utf8");
   assert.match(ui,/closest\("aside,#cat-rail,#tabbar"\)/);
+});
+
+test("v8.5 all game sprites are WebP", () => {
+  const fs2=fs.readdirSync(new URL("../assets", import.meta.url));
+  assert.ok(fs2.length>=240);
+  assert.ok(fs2.every(f=>f.endsWith(".webp")), fs2.filter(f=>!f.endsWith(".webp")).join(","));
+  const art=fs.readFileSync(new URL("../src/art.js", import.meta.url),"utf8");
+  assert.match(art,/全圖 WebP/);
 });

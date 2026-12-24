@@ -1316,11 +1316,16 @@ function ensureSprite(n){
   if(SPRITES[n]||typeof Image==="undefined"||typeof location==="undefined")return;
   if(!SPRITE_NAMES.has(n)&&!GROUND_NAMES.has(n))return;
   const img=new Image(); img.decoding="async";
-  img.src="assets/"+n+(GROUND_NAMES.has(n)?".jpg":".png"); SPRITES[n]=img;
+  img.src="assets/"+n+".webp"; SPRITES[n]=img; // v8.5 全圖 WebP
 }
 // 只預載進場必需：四職業主角＋地面
 for(const n of ["hero-knight","hero-ranger","hero-warlock","hero-monarch",
   "ground-grass","ground-stone","ground-swamp","ground-sand"])ensureSprite(n);
+// v8.5 閒置預載常用戰鬥圖，避免第一次施放技能/受擊時才下載造成 pop-in
+if(typeof setTimeout!=="undefined")setTimeout(()=>{
+  for(const n of SPRITE_NAMES)
+    if(/^(hero-|fx-|hit-|boss-|amb-|sky-)/.test(n))ensureSprite(n);
+},3500);
 function spriteReady(n){ ensureSprite(n); const i=SPRITES[n];
   return i&&i.complete&&i.naturalWidth>0; }
 function drawSprite(ctx,n,x,y,h,flip,anim={}){
