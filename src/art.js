@@ -1176,6 +1176,7 @@ const drawMapLayer=drawGround;
 const SPRITES={};
 if(typeof Image!=="undefined"&&typeof location!=="undefined"){
   for(const n of ["hero-knight","hero-ranger","hero-warlock","hero-monarch",
+    "hero-knight-atk","hero-ranger-atk","hero-warlock-atk","hero-monarch-atk",
     "mon-slime","mon-orc","mon-skeleton","mon-wolf","mon-mushroom","mon-dragon",
     "bg-house","bg-tree","bg-fountain","bg-stall",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
@@ -1194,14 +1195,18 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
   const tilt=step*0.045+(anim.moving?0:Math.sin(now/700+ph)*0.012); // 左右搖擺
   const lunge=anim.atkAge!=null&&anim.atkAge<260?Math.sin(anim.atkAge/260*Math.PI)*16:0; // 攻擊前衝
   const bobY=anim.moving?-Math.abs(Math.cos(now/95+ph))*5:Math.sin(now/520+ph)*1.6;
-  ctx.save(); ctx.translate(x+(flip?-lunge:lunge),y+bobY);
-  ctx.rotate(flip?-tilt:tilt); ctx.scale((flip?-1:1)*stretch*breathe,squash/breathe);
+  const dirTilt=(anim.dirY||0)*0.14, dirScale=1+(anim.dirY||0)*0.06;
+  ctx.save(); ctx.translate(x+(flip?-lunge:lunge),y+bobY+(anim.dirY||0)*lunge*0.55);
+  ctx.rotate((flip?-tilt:tilt)+dirTilt);
+  ctx.scale((flip?-1:1)*stretch*breathe*dirScale,squash/breathe*dirScale);
   ctx.drawImage(img,-w/2,-h,w,h); ctx.restore(); } // v6.4 細膩動畫
 
 function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
+  const atkAgeMs=opts.atkAt?(opts.now||Date.now())-opts.atkAt:null;
+  const swinging=atkAgeMs!=null&&atkAgeMs<320&&spriteReady("hero-"+cls+"-atk");
   if(spriteReady("hero-"+cls)){ if(!opts.skipShadow)shadow(ctx,x,y+4,22,{quality:opts.quality,alpha:0.36});
-    drawSprite(ctx,"hero-"+cls,x,y+6,86,face<0,{now:opts.now,moving:opts.moving,phase:x*0.01,
-      atkAge:opts.atkAt?(opts.now||Date.now())-opts.atkAt:null}); return; }
+    drawSprite(ctx,swinging?"hero-"+cls+"-atk":"hero-"+cls,x,y+6,swinging?92:86,face<0,
+      {now:opts.now,moving:opts.moving,phase:x*0.01,atkAge:atkAgeMs,dirY:opts.dirY||0}); return; } // v6.5 揮刀動作＋方向
   const col=opts.color||(ART_CLASSES[cls]||ART_CLASSES.knight).color;
   const nowMs=opts.now||Date.now(), t=nowMs/1000;
   const q=normalizeQuality(opts.quality), seed=hashSeed(opts.seed||cls);
