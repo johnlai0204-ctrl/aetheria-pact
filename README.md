@@ -2,6 +2,13 @@
 
 參考經典 MMORPG（《天堂W》式成長循環：主線→委託→練功→裝備強化→圖鑑→交易所→血盟攻城）的**原創**遊戲開發規格 + 可玩原型。
 
+## v8.10（Neon 資料庫遷移完成）
+
+- 2026-12-24 存檔由 Render 免費 PostgreSQL 遷移到 Neon（Singapore），3 個角色完整還原。
+- render.yaml：DATABASE_URL 改 sync:false（手動設定 Neon 連線字串），避免 Blueprint 同步蓋回舊 DB；移除 DB_CREATED_AT。
+- 舊 Render DB aetheria-db 保留作回滾保險，2027-01-22 到期自動刪除，不需手動處理。
+- 累積包：包含 v8.8 頭像稱號與 v8.9 音效音樂。
+
 ## v8.9（音效與音樂強化包）
 
 - 新增世界 BOSS 專屬曲（144 BPM 壓迫感）與副本專屬曲，取代原本共用戰鬥曲；攻城維持戰鬥曲。

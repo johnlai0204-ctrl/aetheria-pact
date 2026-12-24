@@ -1,5 +1,6 @@
 # Render Blueprint：New > Blueprint 選此 repo 即可一鍵建立
-# 含免費 PostgreSQL 存檔（90 天期限，見 docs/DEPLOY_RENDER.md）
+# v8.10 起存檔改用 Neon PostgreSQL（2026-12-24 遷移完成），
+# 舊 Render 免費 DB aetheria-db 保留作回滾保險，2027-01-22 到期後自動刪除。
 databases:
   - name: aetheria-db
     plan: free
@@ -16,11 +17,10 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # 存檔走 PostgreSQL：重啟/重新部署不清檔。連線字串由 Render 自動注入，不用手填。
+      # v8.10 存檔走 Neon PostgreSQL：連線字串在 Render 後台 Environment 手動設定，
+      # sync:false 避免 Blueprint 同步把 DATABASE_URL 蓋回舊 Render DB。
       - key: DATABASE_URL
-        fromDatabase:
-          name: aetheria-db
-          property: connectionString
+        sync: false
       # GM 後台管理員 token：值不要寫進 repo，在 Render 後台 Environment 自行設定強密碼
       - key: ADMIN_TOKEN
         sync: false
@@ -28,8 +28,5 @@ services:
       # 未同步 Blueprint 時程式會由 DATABASE_URL 衍生金鑰，一樣有效。
       - key: SESSION_SECRET
         generateValue: true
-      # v3.8 DB 建立日期（YYYY-MM-DD）：GM 後台據此精確計算免費 DB 90 天期限剩餘天數
       - key: CORS_ORIGIN
         value: https://johnlai0204-ctrl.github.io
-      - key: DB_CREATED_AT
-        sync: false
