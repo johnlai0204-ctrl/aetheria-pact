@@ -135,7 +135,7 @@ function cyclePulse(nowMs,periodSec,startSec,durSec,seed=0){
 function blinkAmount(nowMs,seed=0){
   return cyclePulse(nowMs,3.7,3.42,0.22,seed); }
 function critFloaterScale(ageSec,crit){
-  if(!crit)return 1;
+  if(!crit)return 1+0.3*Math.exp(-Math.max(0,ageSec)*11); // v8.1 傷害數字彈跳
   const a=Math.max(0,ageSec);
   return 1+0.72*Math.exp(-a*7)*Math.abs(Math.cos(a*18))+(a<0.16?0.28*(1-a/0.16):0); }
 function drawWeaponTrail(ctx,angle,length,color,progress,quality){
@@ -1299,6 +1299,8 @@ if(typeof Image!=="undefined"&&typeof location!=="undefined"){
     "pet-cat","pet-cat1","pet-cat2","pet-dog","pet-dog1","pet-dog2",
     "pet-bird","pet-bird1","pet-bird2","pet-slime","pet-slime1","pet-slime2",
     "pet-fox","pet-fox1","pet-fox2","pet-cloudsheep","pet-cloudsheep1","pet-cloudsheep2",
+    "hit-slash-gold","hit-slash-violet","hit-slash-green","hit-slash-red",
+    "hit-impact","hit-crit","hit-soul","hit-ring",
     "sky-cloud1","sky-cloud2","sky-cloud3","sky-cloud4","sky-cloud-storm",
     "sky-cloud-dawn","sky-cloud-night","sky-cloud-dusk",
     "bg-shop","bg-smithy","bg-guildhall","bg-inn","bg-chapel","bg-warehouse",
@@ -1389,6 +1391,46 @@ function drawSkillFx(ctx,fx,project,now=Date.now(),quality="high"){
   ctx.restore(); return true;
 }
 
+/* v8.1 戰鬥打擊感 2.0：職業斬擊弧光、命中火花、暴擊爆裂、靈魂光點 */
+const SLASH_SPRITE={knight:"hit-slash-gold",monarch:"hit-slash-red",
+  warlock:"hit-slash-violet",ranger:"hit-slash-green"};
+function drawSlashFx(ctx,sl,sp,now=Date.now()){
+  const age=Math.min(1,(now-sl.t)/300), dir=sl.dir||1;
+  const pop=0.55+0.75*Math.sin(Math.min(1,age*1.6)*Math.PI/2);
+  const name=SLASH_SPRITE[sl.cls]||"hit-slash-gold";
+  if(spriteReady(name))
+    drawFxSprite(ctx,name,sp.x,sp.y-30,(sl.crit?150:112)*pop,(1-age)*0.96,dir*age*0.55);
+  else{ ctx.save(); ctx.translate(sp.x,sp.y-26); ctx.scale(dir,1);
+    ctx.globalAlpha=(1-age)*0.9; ctx.strokeStyle=sl.color||"#fde68a"; ctx.lineCap="round";
+    ctx.lineWidth=7*(1-age)+2; ctx.beginPath();
+    ctx.arc(0,0,34,-1.5+age*2.2,-0.4+age*2.2); ctx.stroke(); ctx.restore(); }
+  if(spriteReady(sl.crit?"hit-crit":"hit-impact"))
+    drawFxSprite(ctx,sl.crit?"hit-crit":"hit-impact",sp.x+dir*16,sp.y-34,
+      (sl.crit?128:72)*pop,(1-age)*(sl.crit?0.95:0.8),age*0.8);
+  if(sl.crit&&spriteReady("hit-ring"))
+    drawFxSprite(ctx,"hit-ring",sp.x,sp.y+2,150*pop,(1-age)*0.75,0);
+  // 命中火花
+  ctx.save(); ctx.strokeStyle=sl.crit?"#fbbf24":"#fff7d6"; ctx.lineCap="round";
+  for(let i=0;i<(sl.crit?10:6);i++){ const a=i*2.4+age*3, r0=14+age*44, r1=r0+9;
+    ctx.globalAlpha=(1-age)*0.9; ctx.lineWidth=2.2;
+    ctx.beginPath();
+    ctx.moveTo(sp.x+Math.cos(a)*r0,sp.y-32+Math.sin(a)*r0*0.8);
+    ctx.lineTo(sp.x+Math.cos(a)*r1,sp.y-32+Math.sin(a)*r1*0.8);
+    ctx.stroke(); }
+  ctx.restore(); ctx.globalAlpha=1;
+  return 1;
+}
+function drawSoulFx(ctx,soul,fromSp,toSp,now=Date.now()){
+  const p=Math.min(1,(now-soul.t)/780); if(p>=1)return 0;
+  const e=p*p*(3-2*p);
+  const x=fromSp.x+(toSp.x-fromSp.x)*e;
+  const y=fromSp.y-40+(toSp.y-56-(fromSp.y-40))*e-Math.sin(e*Math.PI)*64;
+  if(spriteReady("hit-soul"))
+    drawFxSprite(ctx,"hit-soul",x,y,54*(1-p*0.45),0.95,Math.sin(now/160)*0.14);
+  else{ ctx.save(); ctx.globalAlpha=0.9; ctx.fillStyle="#67e8f9";
+    ctx.beginPath(); ctx.arc(x,y,9,0,7); ctx.fill(); ctx.restore(); }
+  return 1;
+}
 /* v7.9 村莊與 NPC 包：八位村民站在各自建築前，緩慢走動 */
 const VILLAGE_NPCS=[
   {kind:"merchant",name:"商人・小梅",icon:"🪙",x:845,y:1105,range:26,phase:0.3},
@@ -1817,7 +1859,9 @@ function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
     if(!opts.skipShadow)shadow(ctx,sx0,sy0+4,m.boss?38:24,{quality:opts.quality,alpha:0.34});
     ctx.save();
     if(enraged)ctx.filter="saturate(1.4) contrast(1.1)"; // 狂暴變色
-    drawSprite(ctx,spr,sx0,sy0+6+(1-entrance)*22,
+    const kbAge=opts.monKbAge, kb=kbAge!=null&&kbAge<240&&!m.boss
+      ?(opts.monKbDir||1)*13*Math.sin(kbAge/240*Math.PI):0; // v8.1 受擊擊退
+    drawSprite(ctx,spr,sx0+kb,sy0+6+(1-entrance)*22,
       (m.boss?118:76)*(0.72+0.28*entrance)*(enraged?1.06:1),playerX<m.x,
       {now,moving:m.moving||m.state==="chase",phase:m.x*0.013,
       atkAge:opts.monAtkAge,flash:opts.monFlash,dirY:opts.monDirY||0});
@@ -2823,7 +2867,7 @@ return { drawMapLayer, drawIsoGround, drawGround, drawFestival, isoScenery, draw
     drawColorGrade, drawForeground, drawAmbientMotes,
     monKind, hashSeed, blinkAmount, critFloaterScale, drawWeaponTrail,
     drawLootPillar, drawDeathDissolve, drawBossEntrance, drawCombo,
-    SKILL_FX, skillFxDef, skillFxDuration, drawSkillFx, drawBossAura, drawFxSprite, drawGearAppearance, VILLAGE_NPCS, villageNpcPos, drawVillageNpc,
+    SKILL_FX, skillFxDef, skillFxDuration, drawSkillFx, drawBossAura, drawFxSprite, drawGearAppearance, VILLAGE_NPCS, villageNpcPos, drawVillageNpc, drawSlashFx, drawSoulFx,
     DETAIL_CAPS, detailCap, getDetailStats };
 })();
 if (typeof module !== "undefined") module.exports = Art;

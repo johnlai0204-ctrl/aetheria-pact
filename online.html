@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v8.0 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v8.1 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v8.0 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v8.1 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -185,7 +185,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v8.0（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v8.1（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -196,7 +196,7 @@ const $=id=>document.getElementById(id), cv=$("game"), ctx=cv.getContext("2d");
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let ws=null, token=null, me=null, meData=null, players=[], monsters=[], keys={}, base="";
 let moveTarget=null, auto=false, joyVec={dx:0,dy:0}, lockedId=null, selectedInv=-1;
-let floaters=[], particles=[], slashes=[], skillFx=[], shakeUntil=0, reconnects=0, wantOnline=false;
+let floaters=[], particles=[], slashes=[], souls=[], skillFx=[], shakeUntil=0, reconnects=0, wantOnline=false;
 let scope="zone:0", zoneIdx=0, siegeInfo=null, dungeonInfo=null, wbInfo={active:false,nextAt:0};
 let heroFace=1, heroDirY=0, heroAtkAt=0, heroDir="front"; // v6.7 四方向
 const monAnim=new Map(), dyingMons=[]; // v6.6 怪物動作
@@ -345,7 +345,7 @@ function cast(idx){
     if(c){skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2);
       spawnSkillFx(me?me.cls:"knight",idx,my||c,c);} }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="8.0";
+const CLIENT_VERSION="8.1";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -482,15 +482,17 @@ function onEvent(m){
       (m.crit?26:16)+dmgTier*4,{crit:m.crit});
     if(m.attacker){const a=playerAnim.get(m.attacker)||{};a.atkAt=Date.now();playerAnim.set(m.attacker,a);}
     if(me&&m.attacker===me.name)registerComboHit();
-    slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#fde68a"});
+    { const atkP=players.find(p=>p.name===m.attacker);
+      slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#fde68a",
+        cls:atkP?atkP.cls:(me?me.cls:"knight"),crit:!!m.crit}); }
     { const near=monsters.length?monsters.reduce((a,b)=>
         Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
       if(near&&Math.hypot(near.x-m.x,near.y-m.y)<160)
-        monAnim.set(near.id,{hurtAt:Date.now()}); } // v6.6 受擊閃白
+        monAnim.set(near.id,{hurtAt:Date.now(),kbAt:Date.now(),kbDir:heroFace}); } // v6.6 受擊閃白＋v8.1 擊退
     if(m.crit)Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,
       strength:0.66,life:300,quality:UI.settings.effects});
     if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
-      if(m.crit){Feel.hitStop(70);if(UI.settings.shake)shakeUntil=Date.now()+260;}}
+      if(m.crit){Feel.hitStop(90);if(UI.settings.shake)shakeUntil=Date.now()+260;}}
   }
   if(m.kind==="hurt"&&m.x!=null){heroHurtAt=Date.now();floater(m.x,m.y-44,"-"+m.dmg,"#f87171",15);AU.SFX.hurt();
     const near=monsters.length?monsters.reduce((a,b)=>
@@ -499,6 +501,7 @@ function onEvent(m){
       monAnim.set(near.id,{...(monAnim.get(near.id)||{}),atkAt:Date.now(),
         dirY:Math.sign(m.y-near.y)});} } // v6.6 怪物攻擊前衝
   if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);
+    souls.push({x:m.x,y:m.y,t:Date.now()}); if(souls.length>16)souls.shift(); // v8.1 靈魂光點
     { const near=monsters.length?monsters.reduce((a,b)=>
         Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
       if(near)dyingMons.push({...near,t:Date.now()}); } // v6.6 死亡消散
@@ -551,11 +554,12 @@ function onEvent(m){
     if(m.attacker){const a=playerAnim.get(m.attacker)||{};a.atkAt=Date.now();playerAnim.set(m.attacker,a);}
     if(me&&m.attacker===me.name)registerComboHit();
     else heroHurtAt=Date.now();
-    slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#f87171"});
+    slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),color:"#f87171",
+      cls:"monarch",crit:!!m.crit});
     if(m.crit)Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,
       strength:0.66,life:300,quality:UI.settings.effects});
     if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
-      if(m.crit){Feel.hitStop(70);if(UI.settings.shake)shakeUntil=Date.now()+260;}}
+      if(m.crit){Feel.hitStop(90);if(UI.settings.shake)shakeUntil=Date.now()+260;}}
     else AU.SFX.hurt();
   }
   if(m.kind==="arena-heal"&&m.x!=null){floater(m.x,m.y-44,"+"+Math.abs(m.dmg),"#7fc86e",17);SFX.potion();}
@@ -569,7 +573,7 @@ function onEvent(m){
 let barsSig="";
 function renderBars(){
   const p0=myPlayer(); if(!p0)return;
-  const p={...p0}; // v8.0 修復：同步瘦身欄位缺失時以 /api/me 資料補齊，不顯示 undefined
+  const p={...p0}; // v8.1 修復：同步瘦身欄位缺失時以 /api/me 資料補齊，不顯示 undefined
   if(me)for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed","title"])
     if(p[k]==null&&me[k]!=null)p[k]=me[k];
   for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed"])
@@ -693,7 +697,7 @@ function renderPanels(){
     const badge=$("quest-badge");
     if(badge){badge.hidden=!(questClaim+eventClaim);
       badge.textContent=questClaim+eventClaim||"";}
-    const mq=MAINQUESTS[me.mainIdx||0]; // v8.0 修復：追蹤器誤讀 mainQuest 導致永遠卡第一個主線
+    const mq=MAINQUESTS[me.mainIdx||0]; // v8.1 修復：追蹤器誤讀 mainQuest 導致永遠卡第一個主線
     const mainReady=mq&&mainProgress(mq)>=mq[2]?1:0;
     const today=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
     const signinReady=me.signinDate!==today?1:0;
@@ -1593,6 +1597,7 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
         Art.drawMonster(ctx,{...m,x:r.x,y:r.y},now,my?my.x:480,sp,{quality:fxQ,
           monAtkAge:ma.atkAt?now-ma.atkAt:null,monDirY:ma.dirY||0,
           monFlash:ma.hurtAt&&now-ma.hurtAt<160?0.75*(1-(now-ma.hurtAt)/160):0,
+          monKbAge:ma.kbAt?now-ma.kbAt:null,monKbDir:ma.kbDir||1,
           night:env.darkness>0.55,entranceAge:m.boss?now-(bossSeenAt.get(m.id)||now):9999});
         ctx.restore(); // v5.7 人物怪物放大、戰鬥清楚
         ctx.font="bold 12px sans-serif";
@@ -1675,13 +1680,11 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
     UI.setTarget(scope==="arena"&&arenaOpponent()
       ? {...arenaOpponent(),max:arenaOpponent().maxHp,temper:"aggro",state:"chase",alert:true}
       : monsters.find(m=>m.id===lockedId)||null); // v2.8 DOM 目標資訊窗
-    slashes=slashes.filter(sl=>now-sl.t<240);
-    for(const sl of slashes){const age=(now-sl.t)/240;const sp=P(sl.x,sl.y+24);
-      ctx.save();ctx.translate(sp.x,sp.y-26);ctx.scale(sl.dir,1);
-      ctx.globalAlpha=(1-age)*0.9;ctx.strokeStyle=sl.color;ctx.lineCap="round";
-      ctx.lineWidth=7*(1-age)+2;
-      ctx.beginPath();ctx.arc(0,0,34,-1.5+age*2.2,-0.4+age*2.2);ctx.stroke();
-      ctx.restore();}
+    slashes=slashes.filter(sl=>now-sl.t<300);
+    for(const sl of slashes)Art.drawSlashFx(ctx,sl,P(sl.x,sl.y+24),now); // v8.1 打擊感
+    souls=souls.filter(s=>now-s.t<780);
+    { const mp=myR?P(myR.x,myR.y):{x:480,y:300};
+      for(const s of souls)Art.drawSoulFx(ctx,s,P(s.x,s.y),mp,now); }
     ctx.globalAlpha=1;
     particles=particles.filter(pt=>now-pt.t<pt.life);
     for(const pt of particles){const age=(now-pt.t)/1000;

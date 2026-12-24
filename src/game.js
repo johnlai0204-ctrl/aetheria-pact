@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v8.0（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v8.1（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -86,7 +86,7 @@ const cv = $("game"), ctx = cv.getContext("2d");
 let S, monsters = [], keys = {}, last = performance.now(), saveTimer = 0;
 let floaters = [], particles = [], selectedInv = -1, joyVec = {dx:0,dy:0};
 let allies = [], siege = null, dungeonRun = null, arenaRun = null, marketListings = [];
-let slashes = [], skillFx = [], heroFace = 1, heroAtkAt = 0, shakeUntil = 0;
+let slashes = [], souls = [], skillFx = [], heroFace = 1, heroAtkAt = 0, shakeUntil = 0;
 /* v3.3 精緻化演出狀態（純前端）：技能姿勢/受擊表情/連擊/死亡消散/掉落光柱/BOSS 登場 */
 let heroSkillIdx = -1, heroSkillAt = 0, heroHurtAt = 0, heroLastMoveAt = Date.now(), heroLevelUpAt = 0, heroDeathAt = 0;
 let heroPrevPos = null, heroMotion = {moving:false,speed:0};
@@ -775,6 +775,7 @@ function kill(m){
   if(S.guild && !m.siege){ S.guild.contrib += 1;
     if(S.guild.contrib >= S.guild.level*100){ S.guild.contrib = 0; S.guild.level++;
       log(`🩸 血盟升級！Lv.${S.guild.level}，全盟增益提升`); } } burst(m.x,m.y,"#ffd970",16); rollLoot(m);
+  souls.push({x:m.x,y:m.y,t:Date.now()}); if(souls.length>16)souls.shift(); // v8.1 靈魂光點
   if(m.boss){ S.diamond+=5; S.seal+=3; log(`👑 擊敗 BOSS！+${gold} 金、+5 鑽石、+3 印章`); }
   if(!m.siege && Math.random()<(m.boss?0.10:0.02)){ S.petEggs=(S.petEggs||0)+1;
     log("🥚 掉落寵物蛋！到寵物面板孵化"); SFX.rare(); }
@@ -784,16 +785,17 @@ function kill(m){
 }
 function damage(m, mult=1, label="攻擊", stun=false){
   heroAtkAt=Date.now(); heroFace=m.x>=S.x?1:-1;
-  slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),
-    color:S.cls==="warlock"?"#c084fc":S.cls==="ranger"?"#4ade80":"#fde68a"});
   const crit = Math.random() < 0.12 + affixSum("crit")/100
     + (petBonusOf()?.kind==="crit"?petBonusOf().pct/100:0);
   const dmg = Math.max(1, Math.floor(atk()*mult*(0.85+Math.random()*0.3)*(crit?1.6:1)));
-  m.hp -= dmg; m.flashUntil = Date.now()+140; monThreat(m,dmg);
+  slashes.push({x:m.x,y:m.y-24,dir:heroFace,t:Date.now(),cls:S.cls,crit,
+    color:S.cls==="warlock"?"#c084fc":S.cls==="ranger"?"#4ade80":"#fde68a"});
+  m.hp -= dmg; m.flashUntil = Date.now()+140; m.kbAt=Date.now(); m.kbDir=heroFace;
+  monThreat(m,dmg);
   if(stun){ m.stunUntil = Date.now()+2000; floater(m.x,m.y-58,"💫 暈眩","#93c5fd",15); }
   registerComboHit();
   floater(m.x,m.y-34,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?24:16,{crit});
-  if(crit){ SFX.crit(); Feel.hitStop(70); shakeUntil=Date.now()+260;
+  if(crit){ SFX.crit(); Feel.hitStop(90); shakeUntil=Date.now()+260;
     Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,strength:0.66,
       life:300,quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"}); }
   else { SFX.atk(); AU.SFX.hit(); }
@@ -1192,12 +1194,13 @@ function arenaDeal(attacker,defender,mult,label,kind="single",stun=false){
   attacker.atkAt=Date.now();
   floater(defender.x,defender.y-40,(crit?"💥":"")+dmg,crit?"#facc15":"#fff",crit?26:18,{crit});
   slashes.push({x:defender.x,y:defender.y-24,dir:attacker.face||heroFace,t:Date.now(),
+    cls:attacker.cls||"knight",crit,
     color:attacker===arenaRun.me?"#fde68a":"#f87171"});
   if(crit)Art.addLight({x:defender.x,y:defender.y,color:"rgba(255,240,190,1)",
     radius:170,strength:0.66,life:300,
     quality:window.AetheriaUI?AetheriaUI.settings.effects:"high"});
   if(attacker===arenaRun.me){heroAtkAt=Date.now();
-    if(crit){SFX.crit();Feel.hitStop(70);shakeUntil=Date.now()+260;}
+    if(crit){SFX.crit();Feel.hitStop(90);shakeUntil=Date.now()+260;}
     else {SFX.atk();AU.SFX.hit();}}
   else {AU.SFX.hurt();Feel.hurtFrom(Math.atan2(attacker.y-defender.y,attacker.x-defender.x));}
   log(`🏟️ ${attacker.name} ${label} ${defender.name} -${dmg}${crit?"（暴擊）":""}`);
@@ -1633,6 +1636,7 @@ function draw(){
         Art.addLight({x:m.x,y:m.y,color:"rgba(255,217,112,1)",radius:240,
           strength:0.72,life:1100,pillar:true,quality:fxQ}); }
       Art.drawMonster(ctx,m,now,S.x,sp,{quality:fxQ,night:env.darkness>0.55,
+        monKbAge:m.kbAt?now-m.kbAt:null,monKbDir:m.kbDir||1,
         entranceAge:m.boss?now-(bossEntranceAt.get(m)||now):9999});
       ctx.font="bold 12px sans-serif";
       ctx.fillStyle=m.temper==="aggro"?"#d94f4f":"#5b4636"; // 主動怪紅名警告
@@ -1735,15 +1739,10 @@ function draw(){
       {quality:fxQ,world:bossBanner.world,enrage:bossBanner.enrage}); }
   else bossBanner=null;
   // 斬擊弧光（世界座標投影）
-  slashes=slashes.filter(sl=>now-sl.t<240);
-  for(const sl of slashes){ const age=(now-sl.t)/240, sp=P(sl.x,sl.y+24);
-    ctx.save(); ctx.translate(sp.x,sp.y-26); ctx.scale(sl.dir,1);
-    ctx.globalAlpha=(1-age)*0.9; ctx.strokeStyle=sl.color; ctx.lineCap="round";
-    ctx.lineWidth=7*(1-age)+2;
-    ctx.beginPath(); ctx.arc(0,0,34,-1.5+age*2.2,-0.4+age*2.2); ctx.stroke();
-    ctx.lineWidth=3; ctx.strokeStyle="#ffffff";
-    ctx.beginPath(); ctx.arc(0,0,28,-1.4+age*2.2,-0.5+age*2.2); ctx.stroke();
-    ctx.restore(); }
+  slashes=slashes.filter(sl=>now-sl.t<300);
+  for(const sl of slashes)Art.drawSlashFx(ctx,sl,P(sl.x,sl.y+24),now); // v8.1 打擊感
+  souls=souls.filter(s=>now-s.t<780);
+  for(const s of souls)Art.drawSoulFx(ctx,s,P(s.x,s.y),P(S.x,S.y),now);
   ctx.globalAlpha=1;
   particles=particles.filter(p=>now-p.t<p.life);
   for(const p of particles){ const age=(now-p.t)/1000, sp=P(p.x+p.vx*age,p.y+p.vy*age);
@@ -2597,5 +2596,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v8.0（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v8.1（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

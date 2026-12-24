@@ -44,7 +44,8 @@ test("v3.3 caps and animation helpers are deterministic and bounded", () => {
   assert.equal(Art.detailCap("lootSparkles", "off"), 0);
   assert.ok(Art.critFloaterScale(0, true) > 1.5);
   assert.ok(Art.critFloaterScale(0.5, true) < 1.15);
-  assert.equal(Art.critFloaterScale(0, false), 1);
+  assert.ok(Art.critFloaterScale(0, false) > 1.2); // v8.1 非暴擊也彈跳
+  assert.ok(Art.critFloaterScale(0.6, false) < 1.01);
   assert.equal(Art.hashSeed("knight"), Art.hashSeed("knight"));
   assert.ok(Art.blinkAmount(pulseNow("knight", 3.7, 3.42, 0.22), Art.hashSeed("knight")) > 0.9);
 });
@@ -171,7 +172,7 @@ test("pets: 6 species idle actions + follow run stub-draw", () => {
 });
 
 test("integration: both clients wire detail states + combo/death/loot/boss + slow-mo setting", () => {
-  assert.match(server, /export const VERSION = "8\.0"/);
+  assert.match(server, /export const VERSION = "8\.1"/);
   for (const src of [game, online]) {
     assert.match(src, /registerComboHit/);
     assert.match(src, /drawDeathDissolve/);
