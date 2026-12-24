@@ -1384,7 +1384,9 @@ function spriteReady(n){ ensureSprite(n); const i=SPRITES[n];
 function drawSprite(ctx,n,x,y,h,flip,anim={}){
   const img=SPRITES[n], w=h*img.naturalWidth/img.naturalHeight;
   const now=anim.now||Date.now(), ph=anim.phase||0;
-  const breathe=anim.static?1:1+Math.sin(now/420+ph)*0.018; // 呼吸（場景靜止）
+  const breathe=anim.static?1:1+Math.sin(now/420+ph)*0.028; // v8.51 呼吸更明顯
+  const hurtSq=anim.flash?1-anim.flash*0.12:1; // v8.51 受擊擠壓
+  const castLift=anim.casting?Math.sin(Math.min(1,anim.casting)*Math.PI)*-7:0; // 施法上浮
   // v8.31 自然走路：雙峰彈跳、髖部左右擺、身體前傾、落腳壓縮、腳步揚塵
   const wp=now/118+ph;                                   // 步頻（放慢更自然）
   const step=anim.moving?Math.sin(wp):0;
@@ -1407,10 +1409,10 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
   if(anim.moving&&land>0.82&&anim.quality!=="off"){ // 落腳揚塵
     ctx.save(); ctx.globalAlpha=0.28; ctx.fillStyle="#d8c9a8";
     ctx.beginPath(); ctx.ellipse(x-step*10,y+2,10+land*8,3.5,0,0,7); ctx.fill(); ctx.restore(); }
-  ctx.save(); ctx.translate(x+sway+(flip?-lunge:lunge),y+bobY+(anim.dirY||0)*lunge*0.55);
+  ctx.save(); ctx.translate(x+sway+(flip?-lunge:lunge),y+bobY+castLift+(anim.dirY||0)*lunge*0.55);
   ctx.rotate((flip?-tilt-lean-atkTilt:tilt+lean+atkTilt)+dirTilt);
   ctx.transform(1,0,anim.moving?step*0.035:0,1,0,0); // 上半身反向扭轉感
-  ctx.scale((flip?-1:1)*stretch*breathe*dirScale,squash*atkSquash/breathe*dirScale);
+  ctx.scale((flip?-1:1)*stretch*breathe*dirScale/hurtSq,squash*atkSquash*hurtSq/breathe*dirScale);
   if(anim.alpha!=null)ctx.globalAlpha=anim.alpha;
   if(anim.flash)ctx.filter=`brightness(${1+anim.flash*2.2}) saturate(${1-anim.flash*0.7})`;
   ctx.drawImage(img,-w/2,-h,w,h);
@@ -1557,11 +1559,11 @@ function drawGearAppearance(ctx,x,y,opts={},now=Date.now(),face=1){
   // 披風：星淵套/紫裝星空披風、紅裝/同稀有套紅披風
   const cape=rift>=2||rar==="purple"?"gear-cape-violet"
     :rar==="red"||fx.sameRar?"gear-cape-red":null;
-  if(cape){ drawFxSprite(ctx,cape,x-(face<0?-18:18),y-32+Math.sin(t*2.2)*2,80,0.96,(face<0?-1:1)*0.06+Math.sin(t*1.8)*0.03); ops++; } // v8.14 側飄披風貼背
+  if(cape){ drawFxSprite(ctx,cape,x-(face<0?-9:9),y-40+Math.sin(t*2.2)*1.5,58,0.92,(face<0?-1:1)*0.04+Math.sin(t*1.8)*0.025); ops++; } // v8.52 披風縮小貼肩背
   // 翅膀：+11 金翼、巔峰50 暗翼、+9 白翼（拍動）
   const wings=plus>=11?"gear-wings-gold":paragon>=50?"gear-wings-dark":plus>=9?"gear-wings-white":null;
   if(wings){ const flap=1+Math.sin(t*5.2)*0.045;
-    drawFxSprite(ctx,wings,x,y-56,94*flap,0.97,Math.sin(t*5.2)*0.035); ops++; } // v8.14 翼根貼肩
+    drawFxSprite(ctx,wings,x,y-52,78*flap,0.95,Math.sin(t*5.2)*0.035); ops++; } // v8.52 翅膀縮小貼肩
   // 武器火花：+7 以上
   if(plus>=7){ ctx.save(); ctx.font="13px sans-serif"; ctx.textAlign="center";
     for(let i=0;i<3;i++){ const ph=(t*0.9+i/3)%1;
@@ -1573,8 +1575,11 @@ function drawGearAppearance(ctx,x,y,opts={},now=Date.now(),face=1){
 function drawMount(ctx,x,y,kind,face,moving,now){ // v8.32 坐騎（主角下方）
   const n="mount-"+(kind||"horse");
   if(!spriteReady(n))return false;
-  shadow(ctx,x,y+6,34,{alpha:0.4});
-  drawSprite(ctx,n,x,y+8,86,(face||1)<0,{now,moving,phase:x*0.01});
+  shadow(ctx,x,y+6,38,{alpha:0.4});
+  drawSprite(ctx,n,x,y+10,98,(face||1)<0,{now,moving,phase:x*0.01}); // v8.52 坐騎放大
+  ctx.save(); ctx.globalAlpha=0.85; ctx.fillStyle="#7c4a21"; // 鞍座
+  ctx.beginPath(); ctx.ellipse(x,y-34,20,7,0,0,7); ctx.fill();
+  ctx.fillStyle="#c9a86a"; ctx.beginPath(); ctx.ellipse(x,y-36,20,4,0,0,7); ctx.fill(); ctx.restore();
   return true; }
 function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const atkAgeMs=opts.atkAt?(opts.now||Date.now())-opts.atkAt:null;
@@ -1948,6 +1953,11 @@ function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
     const entranceAge=opts.entranceAge==null?9999:opts.entranceAge;
     const entrance=m.boss&&entranceAge<1400?smooth01(entranceAge/650):1;
     if(m.boss)drawBossAura(ctx,sx0,sy0,now,{quality:opts.quality,enraged});
+    if(m.elite||m.rare){ // v8.51 菁英金環/稀有彩虹環脈動
+      ctx.save(); ctx.globalAlpha=0.55+0.3*Math.sin(now/260);
+      ctx.strokeStyle=m.rare?"#f472b6":"#facc15"; ctx.lineWidth=3.5;
+      ctx.beginPath(); ctx.ellipse(sx0,sy0+4,36+4*Math.sin(now/260),12,0,0,7); ctx.stroke();
+      ctx.restore(); }
     if(!opts.skipShadow)shadow(ctx,sx0,sy0+4,m.boss?38:24,{quality:opts.quality,alpha:0.34});
     ctx.save();
     if(enraged)ctx.filter="saturate(1.4) contrast(1.1)"; // 狂暴變色
