@@ -853,3 +853,64 @@ body.immersive #weather-chip{top:calc(34px + env(safe-area-inset-top));font-size
 #log li.log-chat{border-left-color:#4a7ab5;color:#1d4e79;font-weight:600}
 #log li.log-combat{border-left-color:#c0392b;color:#7b4a3a}
 #log li.log-system{border-left-color:#c9a227;color:#6b5b3e}
+
+/* ===== v5.6 暗黑奇幻介面（B 方案）：深色半透明＋金邊韓系 MMORPG 風 ===== */
+body{background:radial-gradient(1200px 700px at 50% -10%,#2a2138,#0d0b14 70%);color:#f0e6cf}
+header{background:linear-gradient(180deg,rgba(24,18,36,.96),rgba(14,11,22,.94));
+  border-bottom:1px solid #c9a227;box-shadow:0 2px 0 rgba(201,162,39,.25),0 8px 24px rgba(0,0,0,.5)}
+h1{color:#ffd970;text-shadow:0 0 12px rgba(255,217,112,.45);letter-spacing:2px}
+.hud{background:rgba(10,8,18,.7);border:1px solid rgba(201,162,39,.55);border-radius:999px;
+  padding:4px 14px;color:#ffe9a8}
+.card{background:linear-gradient(165deg,rgba(34,26,50,.92),rgba(16,12,26,.94));
+  border:1px solid rgba(201,162,39,.65);border-radius:12px;color:#f0e6cf;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,217,112,.18),0 10px 28px rgba(0,0,0,.55)}
+.card h2{color:#ffd970;text-shadow:0 0 8px rgba(255,217,112,.35);border-bottom:1px solid rgba(201,162,39,.35);padding-bottom:6px}
+button,select{background:linear-gradient(180deg,#3a2f55,#241b3a);border:1px solid rgba(201,162,39,.7);
+  color:#ffe9a8;border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,217,112,.25),0 3px 8px rgba(0,0,0,.45)}
+button:hover{background:linear-gradient(180deg,#4a3b6e,#2e2247)}
+button:active{box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}
+canvas#game{border:1px solid rgba(201,162,39,.7);border-radius:14px;
+  box-shadow:0 0 0 3px rgba(10,8,18,.9),0 0 0 4px rgba(201,162,39,.35),0 18px 44px rgba(0,0,0,.65)}
+/* 左上頭像名牌：圓形金框頭像＋名字等級 */
+.nameplate{display:flex;align-items:center;gap:9px;background:linear-gradient(90deg,rgba(14,11,22,.88),rgba(14,11,22,.55));
+  border:1px solid rgba(201,162,39,.75);border-radius:999px;padding:5px 16px 5px 6px;
+  color:#ffe9a8;font-weight:700;text-shadow:0 1px 3px #000}
+.nameplate::before{content:"⚔️";display:flex;align-items:center;justify-content:center;
+  width:38px;height:38px;border-radius:50%;font-size:19px;flex:none;
+  background:radial-gradient(circle at 35% 30%,#5b4a8a,#241b3a 75%);
+  border:2px solid #c9a227;box-shadow:0 0 10px rgba(201,162,39,.55)}
+/* 血條魔條經驗條：金框光澤 */
+.bar-wrap{background:rgba(8,6,14,.85);border:1px solid rgba(201,162,39,.6);border-radius:999px;height:18px}
+.bar-wrap>div{background:linear-gradient(180deg,#ff8a7a,#d92b2b 55%,#8f1414);box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.bar-wrap.mp>div{background:linear-gradient(180deg,#8fd8ff,#2563eb 55%,#173a8f)}
+.bar-wrap.exp{height:12px}.bar-wrap.exp>div{background:linear-gradient(180deg,#ffe9a8,#eab308 55%,#a16207)}
+/* 右上小地圖金框 */
+#minimap{border:2px solid rgba(201,162,39,.85);border-radius:10px;
+  box-shadow:0 0 0 2px rgba(10,8,18,.9),0 8px 20px rgba(0,0,0,.6)}
+/* 任務追蹤移到左側（範例圖佈局） */
+#quest-tracker{left:12px;right:auto;top:118px;background:linear-gradient(165deg,rgba(30,22,46,.9),rgba(14,11,22,.92));
+  border:1px solid rgba(201,162,39,.7);border-radius:10px;color:#ffe9a8;
+  box-shadow:0 8px 22px rgba(0,0,0,.55)}
+/* 技能按鈕：圓形金框 */
+.skillbar button{border-radius:50%;width:76px;height:76px;min-width:76px;padding:6px 2px;
+  background:radial-gradient(circle at 35% 28%,#4a3b6e,#1d1533 78%);
+  border:2px solid rgba(201,162,39,.85);box-shadow:0 0 12px rgba(201,162,39,.3),inset 0 1px 0 rgba(255,217,112,.35)}
+.skillbar button.on{background:radial-gradient(circle at 35% 28%,#8a6d1f,#4a3608 78%);border-color:#ffd970;
+  box-shadow:0 0 18px rgba(255,217,112,.65)}
+.skillbar button small{color:#d8c9a3}
+#btn-auto{border-radius:50%;width:84px;height:84px;font-weight:800;
+  background:radial-gradient(circle at 35% 28%,#2e5aa8,#12294f 78%);border:2px solid #ffd970;
+  box-shadow:0 0 18px rgba(255,217,112,.5)}
+/* 聊天/紀錄深色化 */
+#log li.log-chat{color:#93c5fd}#log li.log-combat{color:#fca5a5}#log li.log-system{color:#d8c9a3}
+#log-tabs button{background:rgba(20,16,32,.85);color:#d8c9a3;border-color:rgba(201,162,39,.5)}
+#log-tabs button.on{background:linear-gradient(180deg,#c9a227,#8a6d1f);color:#fff8ea}
+/* 底部導覽金邊 */
+#tabbar{background:linear-gradient(180deg,rgba(24,18,36,.97),rgba(12,9,20,.97));
+  border-top:1px solid rgba(201,162,39,.8)}
+#tabbar button.on{color:#ffd970;background:radial-gradient(60px 40px at 50% 0,rgba(255,217,112,.28),transparent)}
+.fab{background:radial-gradient(circle at 35% 28%,rgba(58,47,85,.92),rgba(20,15,36,.92));
+  border:2px solid rgba(201,162,39,.85);box-shadow:0 0 12px rgba(201,162,39,.35)}
+#announce-toast{background:linear-gradient(180deg,rgba(46,34,10,.94),rgba(24,16,6,.94));
+  border:1px solid #c9a227;box-shadow:0 0 24px rgba(201,162,39,.45)}
+.invcell{background:linear-gradient(165deg,rgba(40,30,60,.9),rgba(18,13,30,.92))}
