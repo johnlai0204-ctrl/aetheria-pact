@@ -13,8 +13,8 @@ const game = readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/server.mjs", import.meta.url), "utf8");
 
 test("v4.0 version everywhere and ui.js loaded before game logic", () => {
-  assert.match(server, /export const VERSION = "8\.5"/);
-  assert.match(index, /v8\.5/); assert.match(online, /v8\.5/);
+  assert.match(server, /export const VERSION = "8\.6"/);
+  assert.match(index, /v8\.6/); assert.match(online, /v8\.6/);
   assert.ok(index.indexOf("src/ui.js") < index.indexOf("src/game.js"));
   assert.ok(online.indexOf("src/ui.js") < online.indexOf("const $="));
   assert.match(server, /"\/src\/ui\.js":"src\/ui\.js"/); // 伺服器託管 ui.js
@@ -36,7 +36,7 @@ test("menu IA v2.9.1: category rail buttons, one drawer at a time, no resident p
   assert.match(ui, /backdrop\.addEventListener\("pointerdown"/);
   assert.match(ui, /e\.key === "Escape" && openCatState/);
   assert.match(ui, /drawerHead\.addEventListener\("pointerdown"/);
-  assert.match(ui, /dy > 56 : dx > 56/);
+  assert.match(ui, /dx > 90 && dx > Math\.abs\(dy\) \* 1\.8/);
   // 舊常駐 UI 不再建立（快捷列/側欄分頁），CSS 強制隱藏殘留
   assert.ok(!ui.includes('id = "quickbar"'), "quickbar must not be created");
   assert.ok(!ui.includes('id = "side-tabs"'), "side-tabs must not be created");

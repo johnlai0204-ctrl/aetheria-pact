@@ -293,7 +293,10 @@
     var dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
     var mobile = window.innerWidth <= 900 &&
       !document.body.classList.contains("immersive");
-    if (mobile ? dy > 56 : dx > 56) closeDrawer();
+    // v8.6 沉浸選單划動誤關修復：只認明顯的橫向/縱向甩動，
+    // 一般捲動面板（尤其沉浸模式上下划）絕不關閉
+    if (mobile ? (dy > 90 && dy > Math.abs(dx) * 1.8)
+               : (dx > 90 && dx > Math.abs(dy) * 1.8)) closeDrawer();
     dragStart = null;
   });
 
@@ -644,7 +647,49 @@
   setInterval(syncHudExtras, 1000);
   syncHudExtras();
 
+  /* v8.6 載入與傳送畫面：地圖插圖＋進度條＋小提示 */
+  var LOAD_TIPS = [
+    "村莊安全區裡怪物不會攻擊你，可以安心整理背包。",
+    "主線任務獎勵很豐厚，先跟著左側追蹤器走。",
+    "暴擊時怪物會被打退，連段越高獎勵越好。",
+    "寵物進化後外觀會改變，二階還有金色光環。",
+    "夜晚打怪經驗有加成，流星劃過時許個願吧。",
+    "裝備強化到 +9 會長出翅膀，+11 是金色翅膀。",
+    "世界 BOSS 血量低於 30% 會狂暴，小心爪擊。",
+    "星淵裂隙的碎片可以換紫色裝備，60 級後再去。",
+    "每日任務全清有寶箱，記得每天領。",
+    "邀請朋友一起玩，雙方都能拿鑽石。"];
+  var loadEl = null, loadTimer = 0, loadTipIdx = 0;
+  function showLoading(zoneId, title){
+    if (!loadEl){
+      loadEl = document.createElement("div");
+      loadEl.id = "loading-screen";
+      loadEl.innerHTML = '<div class="load-art"></div>' +
+        '<div class="load-panel"><div class="load-title"></div>' +
+        '<div class="load-bar"><i></i></div>' +
+        '<div class="load-tip"></div></div>';
+      document.body.appendChild(loadEl);
+    }
+    var art = loadEl.querySelector(".load-art");
+    art.style.backgroundImage =
+      "url(assets/load-" + (zoneId || "village") + ".webp)";
+    loadEl.querySelector(".load-title").textContent = title || "載入中…";
+    loadEl.querySelector(".load-tip").textContent =
+      "💡 " + LOAD_TIPS[loadTipIdx++ % LOAD_TIPS.length];
+    var bar = loadEl.querySelector(".load-bar i");
+    bar.style.transition = "none"; bar.style.width = "8%";
+    loadEl.classList.add("show");
+    requestAnimationFrame(function(){
+      bar.style.transition = "width .85s ease-out"; bar.style.width = "100%";
+    });
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(function(){
+      loadEl.classList.remove("show");
+    }, 950);
+  }
+
   window.AetheriaUI = {
+    showLoading: showLoading,
     settings: settings,
     saveSettings: save,
     goTab: goTab,

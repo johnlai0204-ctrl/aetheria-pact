@@ -991,3 +991,23 @@ canvas#game{background:#1d2b1f}
 body.immersive.immersive-menu-open aside{z-index:70}
 body.immersive.immersive-menu-open #tabbar{z-index:72}
 body.immersive.immersive-menu-open #immersive-close{z-index:76}
+
+/* v8.6 載入與傳送畫面 */
+#loading-screen{position:fixed;inset:0;z-index:120;background:#0d0f16;
+  opacity:0;pointer-events:none;transition:opacity .28s ease}
+#loading-screen.show{opacity:1;pointer-events:auto}
+#loading-screen .load-art{position:absolute;inset:0;background-size:cover;
+  background-position:center;filter:brightness(.82)}
+#loading-screen .load-panel{position:absolute;left:50%;bottom:9%;
+  transform:translateX(-50%);width:min(560px,88vw);text-align:center;
+  padding:16px 20px;border-radius:16px;background:rgba(13,15,22,.72);
+  border:1px solid rgba(201,162,39,.65);backdrop-filter:blur(4px)}
+#loading-screen .load-title{font-size:24px;font-weight:700;color:#ffd970;
+  letter-spacing:2px;margin-bottom:12px;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+#loading-screen .load-bar{height:10px;border-radius:999px;overflow:hidden;
+  background:rgba(255,255,255,.16);border:1px solid rgba(201,162,39,.5)}
+#loading-screen .load-bar i{display:block;height:100%;width:8%;
+  border-radius:999px;background:linear-gradient(90deg,#c9a227,#ffd970,#fff3c4)}
+#loading-screen .load-tip{margin-top:12px;font-size:14px;color:#e8e2d0}
+/* v8.6 選單面板只允許縱向捲動手勢 */
+body aside{touch-action:pan-y}
