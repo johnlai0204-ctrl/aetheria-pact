@@ -1595,8 +1595,7 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const atkAgeMs=opts.atkAt?(opts.now||Date.now())-opts.atkAt:null;
   const swinging=false; // v8.62 攻擊圖與原圖不一致，停用換圖
   if(spriteReady("hero-"+cls)){ if(!opts.skipShadow)shadow(ctx,x,y+4,22,{quality:opts.quality,alpha:0.36});
-    let dirSpr=opts.dir&&opts.dir!=="front"&&spriteReady("hero-"+cls+"-"+opts.dir)
-      ?"hero-"+cls+"-"+opts.dir:"hero-"+cls;
+    let dirSpr="hero-"+cls; // v8.64 試跑確認：側/背圖也換人，全程只用正面圖
     // v8.62 一致性：走路幀與原圖不一致會換人，停用換圖，改程式步態
     /* v7.6 角色動作包：受擊後仰閃白、升級跳躍光環、死亡倒下、坐下休息、表情泡泡 */
     const nowA=opts.now||Date.now();
