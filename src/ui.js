@@ -497,12 +497,12 @@
     var X = function(x){ return x / W * 800; }, Y = function(y){ return y / H * 500; };
     c.fillStyle = "#eef6df"; c.fillRect(0, 0, 800, 500);
     if (!small){
-      c.fillStyle = "rgba(244,160,90,.35)"; c.fillRect(X(1450), 0, 800 - X(1450), 500); // 菁英區
-      c.fillStyle = "rgba(232,106,94,.35)"; c.fillRect(X(650), 0, X(1490) - X(650), Y(430)); // BOSS 區
-      c.fillStyle = "rgba(127,200,110,.28)"; c.fillRect(0, Y(430), X(1450), 500 - Y(430)); // 練功區
+      c.fillStyle = "rgba(244,160,90,.35)"; c.fillRect(X(2320), 0, 800 - X(2320), 500); // 菁英區
+      c.fillStyle = "rgba(232,106,94,.35)"; c.fillRect(X(1040), 0, X(2384) - X(1040), Y(688)); // BOSS 區
+      c.fillStyle = "rgba(127,200,110,.28)"; c.fillRect(0, Y(688), X(2320), 500 - Y(688)); // 練功區
       c.strokeStyle = "rgba(169,140,100,.9)"; c.lineWidth = 5; c.beginPath();
       c.moveTo(X(1712), Y(2080)); c.lineTo(X(1712), Y(384));
-      c.moveTo(X(220), Y(760)); c.lineTo(X(1930), Y(760)); c.stroke(); c.lineWidth = 1;
+      c.moveTo(X(352), Y(1216)); c.lineTo(X(3088), Y(1216)); c.stroke(); c.lineWidth = 1;
       c.font = "bold 20px sans-serif"; c.textAlign = "center"; c.fillStyle = "#7a5c33";
       c.fillText("🌿 練功區", X(560), Y(760));
       c.fillText("⚔️ 菁英區", X(1760), Y(760));
@@ -515,7 +515,8 @@
       c.font = "bold 18px sans-serif"; c.fillStyle = "#7a5c33";
       c.fillText("🏠 村莊安全區", X(1712), Y(1792) - 6);
       c.font = "15px sans-serif";
-      c.fillText("🏪 商人・🌀 傳送點", X(1712), Y(1792) + 18);
+      c.fillText("🏪 商人・小梅（左）", X(1352), Y(1640) - 10);
+      c.fillText("🌀 下一地圖傳送點（右門）", X(2112), Y(1792) - 10); // v8.29
       // 釣魚/採集點
       c.font = "22px serif";
       lifeNodePos(selfPos && selfPos.zoneIdx).forEach(function(n){ c.fillText(n.icon, X(n.x), Y(n.y)); });
@@ -742,8 +743,9 @@
   function drawMapMarkers(mm, M){
     // 村莊/商店/鐵匠/任務村長（世界座標與 v7.9 村莊建築一致）
     drawMapIcon(mm, "map-village", M(1712,1992).x, M(1712,1992).y, 15);
-    drawMapIcon(mm, "map-shop", M(845,1025).x, M(845,1025).y, 12);
-    drawMapIcon(mm, "map-smithy", M(1295,1025).x, M(1295,1025).y, 12);
+    drawMapIcon(mm, "map-shop", M(1352,1640).x, M(1352,1640).y, 12);
+    drawMapIcon(mm, "map-smithy", M(2072,1640).x, M(2072,1640).y, 12);
+    drawMapIcon(mm, "map-portal", M(2112,1792).x, M(2112,1792).y, 13); // v8.29 傳送點
     drawMapIcon(mm, "map-quest", M(1712,1608).x, M(1712,1608).y, 12);
   }
 

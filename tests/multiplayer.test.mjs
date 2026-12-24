@@ -56,7 +56,7 @@ test("old save migration fills new fields", async () => {
 test("equipment: equip, enhance safe zone, reroll, sell", async () => {
   const token = await makeUser("gearguy");
   const ch = __state.characters.gearguy;
-  ch.gold = 10000;
+  ch.gold = 10000; ch.weaponScroll = 10; // v8.30 強化需卷軸
   ch.inv.push({ id:"w1", name:"長劍", slot:"weapon", icon:"🗡️", rar:"green", rarName:"綠",
     affix:{type:"atk",val:5}, price:200, weight:3 });
   assert.equal((await api("/api/equip", { itemId:"w1" }, token)).status, 200);
@@ -79,6 +79,8 @@ test("equipment: equip, enhance safe zone, reroll, sell", async () => {
 test("shop, signin and daily anti-repeat", async () => {
   const token = await makeUser("daily1");
   const ch = __state.characters.daily1;
+  assert.equal((await api("/api/shop", { kind:"potion" }, token)).status, 400); // v8.29 遠離商人不能買
+  ch.x = 1352; ch.y = 1640; // 站到商人・小梅旁邊
   assert.equal((await api("/api/shop", { kind:"potion" }, token)).status, 200);
   assert.equal(ch.potions, 11);
   assert.equal((await api("/api/signin", {}, token)).status, 200);

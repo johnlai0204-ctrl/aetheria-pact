@@ -1087,3 +1087,15 @@ body.immersive .bar-wrap.mp{top:calc(83px + env(safe-area-inset-top))}
 body.immersive .bar-wrap.exp{top:calc(104px + env(safe-area-inset-top))}
 body.immersive #quest-tracker{top:calc(124px + env(safe-area-inset-top))}
 body.immersive #weather-chip{top:calc(6px + env(safe-area-inset-top));left:56%}
+
+/* v8.29 NPC 商店/傳送點浮動按鈕；小地圖放大看全圖 */
+#npc-shop-btn,#portal-btn{position:fixed;z-index:40;left:50%;transform:translateX(-50%);
+  bottom:calc(120px + env(safe-area-inset-bottom));padding:12px 22px;border-radius:999px;
+  background:linear-gradient(180deg,#3a2f16,#241c0d);color:#ffd970;border:2px solid #c9a86a;font-size:16px}
+#portal-btn{bottom:calc(176px + env(safe-area-inset-bottom))}
+#npc-shop-panel{position:fixed;z-index:41;left:50%;transform:translateX(-50%);
+  bottom:calc(120px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;
+  justify-content:center;max-width:92vw;padding:14px;border-radius:16px;
+  background:rgba(18,20,30,.97);border:2px solid #c9a86a;color:#ffe9b0}
+#npc-shop-panel[hidden]{display:none}
+body.immersive #minimap{width:150px;height:94px}

@@ -1359,14 +1359,24 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
   const img=SPRITES[n], w=h*img.naturalWidth/img.naturalHeight;
   const now=anim.now||Date.now(), ph=anim.phase||0;
   const breathe=anim.static?1:1+Math.sin(now/420+ph)*0.018; // 呼吸（場景靜止）
-  const step=anim.moving?Math.sin(now/95+ph):0;            // 步伐
-  const squash=1-Math.abs(step)*0.055, stretch=1+Math.abs(step)*0.04;
-  const tilt=anim.static?0:step*0.045+(anim.moving?0:Math.sin(now/700+ph)*0.012); // 左右搖擺
-  const lunge=anim.atkAge!=null&&anim.atkAge<260?Math.sin(anim.atkAge/260*Math.PI)*16:0; // 攻擊前衝
-  const bobY=anim.static?0:anim.moving?-Math.abs(Math.cos(now/95+ph))*5:Math.sin(now/520+ph)*1.6;
+  // v8.31 自然走路：雙峰彈跳、髖部左右擺、身體前傾、落腳壓縮、腳步揚塵
+  const wp=now/118+ph;                                   // 步頻（放慢更自然）
+  const step=anim.moving?Math.sin(wp):0;
+  const lift=anim.moving?Math.abs(Math.cos(wp)):0;        // 每步兩次騰空
+  const land=anim.moving?Math.pow(Math.abs(Math.sin(wp)),6):0; // 落腳瞬間
+  const squash=1-land*0.07+lift*0.025, stretch=1+lift*0.035-land*0.03;
+  const sway=anim.moving?step*3.2:Math.sin(now/940+ph)*1.1;     // 髖部擺動/站立重心轉移
+  const lean=anim.moving?0.05:0;                                // 走路身體微前傾
+  const tilt=anim.static?0:step*0.06+(anim.moving?0:Math.sin(now/700+ph)*0.014);
+  const lunge=anim.atkAge!=null&&anim.atkAge<260?Math.sin(anim.atkAge/260*Math.PI)*16:0;
+  const bobY=anim.static?0:anim.moving?-lift*6.5+land*1.5:Math.sin(now/520+ph)*1.6;
   const dirTilt=(anim.dirY||0)*0.14, dirScale=1+(anim.dirY||0)*0.06;
-  ctx.save(); ctx.translate(x+(flip?-lunge:lunge),y+bobY+(anim.dirY||0)*lunge*0.55);
-  ctx.rotate((flip?-tilt:tilt)+dirTilt);
+  if(anim.moving&&land>0.82&&anim.quality!=="off"){ // 落腳揚塵
+    ctx.save(); ctx.globalAlpha=0.28; ctx.fillStyle="#d8c9a8";
+    ctx.beginPath(); ctx.ellipse(x-step*10,y+2,10+land*8,3.5,0,0,7); ctx.fill(); ctx.restore(); }
+  ctx.save(); ctx.translate(x+sway+(flip?-lunge:lunge),y+bobY+(anim.dirY||0)*lunge*0.55);
+  ctx.rotate((flip?-tilt-lean:tilt+lean)+dirTilt);
+  ctx.transform(1,0,anim.moving?step*0.035:0,1,0,0); // 上半身反向扭轉感
   ctx.scale((flip?-1:1)*stretch*breathe*dirScale,squash/breathe*dirScale);
   if(anim.alpha!=null)ctx.globalAlpha=anim.alpha;
   if(anim.flash)ctx.filter=`brightness(${1+anim.flash*2.2}) saturate(${1-anim.flash*0.7})`;

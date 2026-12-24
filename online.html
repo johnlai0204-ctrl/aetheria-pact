@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v8.28 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v8.31 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v8.28 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v8.31 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -68,6 +68,13 @@
       <button class="fab" id="fab-potion" aria-label="藥水">🧪</button>
       <button class="fab" id="fab-teleport" aria-label="瞬移回城">🌀</button>
       <button class="fab" id="fab-life" aria-label="釣魚/採集" hidden>🎣</button>
+      <button id="npc-shop-btn" hidden>🏪 商人・小梅</button>
+      <button id="portal-btn" hidden>🌀 傳送下一地圖</button>
+      <div id="npc-shop-panel" hidden><b>🏪 商人・小梅</b>
+        <button data-shop="potion">藥水 30金</button><button data-shop="scroll">瞬移卷 20金</button>
+        <button data-shop="heal">休息回復 50金</button><button data-shop="sealbox">印章換刻印箱（5印章）</button>
+        <button data-shop="weaponScroll">📜 武器強化卷 5000金</button><button data-shop="armorScroll">📜 防具強化卷 4000金</button>
+        <button id="npc-shop-close">✕</button></div>
     </div>
   </div>
   <div class="bar-wrap hp"><div id="hpbar"></div><span id="hptext">HP —</span></div>
@@ -93,7 +100,7 @@
   <div class="card" data-group="char"><h2>👤 角色</h2><div id="me">尚未登入</div></div>
   <div class="card" data-group="char"><h2>🌟 職業覺醒（Lv60）</h2><div id="awakening">—</div></div>
   <div class="card" data-group="char"><h2>🛡️ 裝備欄</h2><div id="equip">—</div>
-    <button id="btn-enhance">🔨 強化武器</button></div>
+    <div id="enhance-ui"></div></div>
   <div class="card" data-group="char"><h2>🎨 外觀（稱號／色票）</h2><div id="appearance">—</div></div>
   <div class="card" data-group="char"><h2>🃏 收藏冊</h2><div id="collection">—</div>
     <button id="btn-draw">抽守護精靈（1000金）</button>
@@ -109,8 +116,7 @@
     <button id="btn-list">🏪 上架交易所</button></div></div>
   <div class="card" data-group="bag"><h2>🔨 裝備製作</h2><div id="craft">—</div></div>
   <div class="card" data-group="bag"><h2>🏪 村莊商人</h2><div id="shop">—</div>
-    <button data-shop="potion">買藥水 30金</button><button data-shop="scroll">買瞬移卷 20金</button>
-    <button data-shop="heal">休息回復 50金</button><button data-shop="sealbox">印章換刻印箱（5印章）</button></div>
+    <small>購買請到村莊找商人・小梅（大地圖 🏪），靠近會出現購買按鈕。</small></div>
   <div class="card" data-group="bag"><h2>📈 交易所（真玩家市場）</h2>
     <div><input id="mq" placeholder="搜尋物品/賣家" size="12">
     <select id="mrar"><option value="">全部稀有度</option><option value="white">白</option>
@@ -189,7 +195,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v8.28（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v8.31（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -353,7 +359,7 @@ function cast(idx){
     if(c){skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2);
       spawnSkillFx(me?me.cls:"knight",idx,my||c,c);} }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="8.28";
+const CLIENT_VERSION="8.31";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -456,13 +462,13 @@ function connectWs(){
         scope=m.scope;zoneIdx=m.zone;
         if(_prevScope!==scope||_prevZone!==zoneIdx)
           UI.showLoading(scope==="dungeon"?"dungeon":ZONES[zoneIdx].id,
-            "🗺️ "+(m.zoneName||ZONES[zoneIdx].name)); } // v8.28 傳送畫面
+            "🗺️ "+(m.zoneName||ZONES[zoneIdx].name)); } // v8.31 傳送畫面
       siegeInfo=m.siege;dungeonInfo=m.dungeon;wbInfo=m.worldBoss||wbInfo;
       if(m.lifeNodes)lifeNodes=m.lifeNodes; // proto2 慢變欄位有變才送，未送時保留上一份
       eventInfo=m.event||eventInfo;
       arenaInfo=m.arena||null;arenaQueueInfo=m.arenaQueue||null;updateLifeFab();updateArenaHud();
       { const _me=myPlayer(); if(_me)AU.setIntensity(Math.min(1,
-        monsters.filter(x=>Math.hypot(x.x-_me.x,x.y-_me.y)<420).length/6)); } // v8.28 戰鬥強度
+        monsters.filter(x=>Math.hypot(x.x-_me.x,x.y-_me.y)<420).length/6)); } // v8.31 戰鬥強度
       AU.setTrack(AU.trackFor(zoneIdx,scope==="siege"||scope==="arena"?"siege":scope==="dungeon"?"dungeon":null,
         !!(wbInfo.active&&monsters.some(x=>x.worldBoss)),dungeonInfo?dungeonInfo.kind:null));
       {const ht="已連線 · "+m.zoneName; if($("hud").textContent!==ht)$("hud").textContent=ht;} renderBars();}
@@ -502,7 +508,7 @@ function onEvent(m){
     { const near=monsters.length?monsters.reduce((a,b)=>
         Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
       if(near&&Math.hypot(near.x-m.x,near.y-m.y)<160)
-        monAnim.set(near.id,{hurtAt:Date.now(),kbAt:Date.now(),kbDir:heroFace}); } // v6.6 受擊閃白＋v8.28 擊退
+        monAnim.set(near.id,{hurtAt:Date.now(),kbAt:Date.now(),kbDir:heroFace}); } // v6.6 受擊閃白＋v8.31 擊退
     if(m.crit)Art.addLight({x:m.x,y:m.y,color:"rgba(255,240,190,1)",radius:170,
       strength:0.66,life:300,quality:UI.settings.effects});
     if(me&&m.attacker===me.name){m.crit?SFX.crit():(SFX.atk(),AU.SFX.hit());
@@ -511,12 +517,12 @@ function onEvent(m){
   if(m.kind==="hurt"&&m.x!=null){heroHurtAt=Date.now();floater(m.x,m.y-44,"-"+m.dmg,"#f87171",15);AU.SFX.hurt();
     const near=monsters.length?monsters.reduce((a,b)=>
       Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
-    if(near){lockedId=near.id; window.__counterUntil=Date.now()+6000; // v8.28 被攻擊自動反擊
+    if(near){lockedId=near.id; window.__counterUntil=Date.now()+6000; // v8.31 被攻擊自動反擊
       Feel.hurtFrom(Math.atan2(near.y-m.y,near.x-m.x));
       monAnim.set(near.id,{...(monAnim.get(near.id)||{}),atkAt:Date.now(),
         dirY:Math.sign(m.y-near.y)});} } // v6.6 怪物攻擊前衝
   if(m.kind==="kill"){burst(m.x,m.y,"#ffd970",16);
-    souls.push({x:m.x,y:m.y,t:Date.now()}); if(souls.length>16)souls.shift(); // v8.28 靈魂光點
+    souls.push({x:m.x,y:m.y,t:Date.now()}); if(souls.length>16)souls.shift(); // v8.31 靈魂光點
     { const near=monsters.length?monsters.reduce((a,b)=>
         Math.hypot(b.x-m.x,b.y-m.y)<Math.hypot(a.x-m.x,a.y-m.y)?b:a):null;
       if(near)dyingMons.push({...near,t:Date.now()}); } // v6.6 死亡消散
@@ -549,7 +555,7 @@ function onEvent(m){
     if(toast){ toast.textContent=m.text; toast.hidden=false;
       clearTimeout(toast._t); toast._t=setTimeout(()=>toast.hidden=true,4200); } }
   if(m.kind==="teleport"&&String(m.text).includes("瞬間移動")){AU.SFX.teleport();
-    UI.showLoading("village","🌀 瞬間移動回村莊"); // v8.28
+    UI.showLoading("village","🌀 瞬間移動回村莊"); // v8.31
     const p=myPlayer(); if(p)skillLight(p.x,p.y,p.cls,2,true);}
   if(m.kind==="siege"&&String(m.text).includes("勝利"))AU.SFX.victory();
   else if(m.kind==="siege"&&String(m.text).includes("發起攻城"))AU.SFX.horn();
@@ -589,7 +595,7 @@ function onEvent(m){
 let barsSig="";
 function renderBars(){
   const p0=myPlayer(); if(!p0)return;
-  const p={...p0}; // v8.28 修復：同步瘦身欄位缺失時以 /api/me 資料補齊，不顯示 undefined
+  const p={...p0}; // v8.31 修復：同步瘦身欄位缺失時以 /api/me 資料補齊，不顯示 undefined
   if(me)for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed","title"])
     if(p[k]==null&&me[k]!=null)p[k]=me[k];
   for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed"])
@@ -600,7 +606,7 @@ function renderBars(){
     $("nameplate").innerHTML=UI.portraitHtml(p.cls,p.level,(me&&me.paragon)||0)+
       `<span>${scope==="arena"
       ?`${p.rankIcon||"🏟️"} ${esc(p.name)}（${CLSNAME[p.cls]}）Lv.${p.level}　${p.rating} 分 ${p.rank||""}　🧪x${p.potionsLeft}`
-      :`${UI.titleBadge(p.title)}${p.title?"【"+esc(p.title)+"】":""}${esc(p.name)}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`}</span>`; // v8.28 頭像稱號
+      :`${UI.titleBadge(p.title)}${p.title?"【"+esc(p.title)+"】":""}${esc(p.name)}（${CLSNAME[p.cls]}）Lv.${p.level}　💰${p.gold} 💎${p.diamond} 🔖${p.seal} 🧪x${p.potions}`}</span>`; // v8.31 頭像稱號
     $("hpbar").style.width=(100*p.hp/p.maxHp)+"%"; $("hptext").textContent=`HP ${p.hp} / ${p.maxHp}`;
     $("mpbar").style.width=(100*p.mp/p.maxMp)+"%"; $("mptext").textContent=`MP ${p.mp} / ${p.maxMp}`;
     $("expbar").style.width=(100*p.exp/p.expNeed)+"%"; $("exptext").textContent=`EXP ${p.exp} / ${p.expNeed}`;
@@ -618,7 +624,7 @@ function renderSkillbar(){
     const ICON={衝鋒暈:"icon-charge",旋風斬:"icon-whirl",鐵壁:"icon-ironwall",審判之劍:"icon-judgment",
       穿透箭:"icon-pierce",箭雨:"icon-arrowrain",疾風步:"icon-windstep",狙擊:"icon-snipe",
       火球術:"icon-fireball",隕石術:"icon-meteor",魔力護盾:"icon-manashield",末日審判:"icon-doomsday",
-      王者之劍:"icon-kingsword",盟約祝福:"icon-blessing",威嚴:"icon-majesty",天命降臨:"icon-destiny"}; // v8.28 UI 圖示精緻包：16 技能專屬圖示
+      王者之劍:"icon-kingsword",盟約祝福:"icon-blessing",威嚴:"icon-majesty",天命降臨:"icon-destiny"}; // v8.31 UI 圖示精緻包：16 技能專屬圖示
     bar.innerHTML=`<button data-atk="1" class="atk-btn"><img class="skill-icon" src="assets/icon-sword.webp" alt="">普攻<small>空白鍵</small></button>`+
       SKILLS[cls].map((s,i)=>
       `<button data-skill="${i}"><img class="skill-icon" src="assets/${ICON[s[0]]||"icon-sword"}.webp" alt="">${s[0]}<small>按鍵 ${i+1}｜CD ${s[1]}s</small><i class="cd"></i></button>`).join("");
@@ -636,7 +642,7 @@ function renderSkillbar(){
     pot.classList.toggle("low",me.potions<=2); }
 }
 document.addEventListener("click",e=>{ // 事件委派：技能/背包格只綁一次
-  if(e.target.closest("[data-atk]")){attack();return;} // v8.28 技能列普攻鈕
+  if(e.target.closest("[data-atk]")){attack();return;} // v8.31 技能列普攻鈕
   const sk=e.target.closest("[data-skill]"); if(sk){cast(+sk.dataset.skill);return;}
   const inv=e.target.closest("[data-inv]");
   if(inv){selectedInv=+inv.dataset.inv;renderPanels();}
@@ -718,7 +724,7 @@ function renderPanels(){
     const badge=$("quest-badge");
     if(badge){badge.hidden=!(questClaim+eventClaim);
       badge.textContent=questClaim+eventClaim||"";}
-    const mq=MAINQUESTS[me.mainIdx||0]; // v8.28 修復：追蹤器誤讀 mainQuest 導致永遠卡第一個主線
+    const mq=MAINQUESTS[me.mainIdx||0]; // v8.31 修復：追蹤器誤讀 mainQuest 導致永遠卡第一個主線
     const mainReady=mq&&mainProgress(mq)>=mq[2]?1:0;
     const today=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
     const signinReady=me.signinDate!==today?1:0;
@@ -739,7 +745,14 @@ function renderPanels(){
   if(open==="char")$("equip").innerHTML=["weapon","armor","accessory"].map(slot=>{
     const it=me.equipped[slot];
     return `<img class="ui-icon" src="assets/icon-${slot==="weapon"?"sword":slot==="armor"?"armor":"ring"}.webp" alt="">${SLOTNAME[slot]}：${it?`<span class="r-${it.rar}">【${it.rarName}】${it.icon||""}${esc(it.name)}${slot==="weapon"?" +"+me.weaponPlus:""}</span>${affixText(it)} <button data-unequip="${slot}">卸下</button>`:"（空）"}`;
-  }).join("<br>")+`<br><small>強化：+6 前必成，之後成功率 ${Math.round(meData.enhanceRate*100)}%，費用 ${meData.enhanceCost} 金，失敗退回（最低 +6）</small>`;
+  }).join("<br>");
+  if(open==="char")$("enhance-ui").innerHTML=
+    `<div>📜 武器卷 x${me.weaponScroll||0}｜防具卷 x${me.armorScroll||0}｜✨祝福卷 x${me.blessScroll||0}｜🛡️保護卷 x${me.protectScroll||0}</div>`+
+    `<label><input type="checkbox" id="use-bless">祝福卷(+20%)</label> <label><input type="checkbox" id="use-protect">保護卷(不降級)</label><br>`+
+    `<button data-enhance="weapon">🔨 強化武器 +${me.weaponPlus||0}</button> <button data-enhance="armor">🔨 強化防具 +${me.armorPlus||0}</button>`+
+    `<br><small>+6 前必成，之後成功率遞減，鐵匠・阿鐵旁 +5%</small>`;
+  if(open==="char")document.querySelectorAll("[data-enhance]").forEach(b=>b.onclick=()=>
+    act("/api/enhance",{slot:b.dataset.enhance,useBless:$("use-bless").checked,useProtect:$("use-protect").checked}));
   if(open==="char")document.querySelectorAll("[data-unequip]").forEach(b=>b.onclick=()=>act("/api/unequip",{slot:b.dataset.unequip}));
   if(selectedInv>=me.inv.length)selectedInv=-1;
   if(open==="bag"){ // 長列表分段：先 60 格
@@ -1286,7 +1299,6 @@ document.addEventListener("aetheria:rerender",()=>{
 });
 // ----- 按鈕 -----
 const selItem=()=>me&&me.inv[selectedInv];
-$("btn-enhance").onclick=()=>act("/api/enhance");
 $("btn-equip").onclick=()=>selItem()?act("/api/equip",{itemId:selItem().id}):log("先點選背包物品");
 $("btn-sellone").onclick=()=>selItem()?act("/api/sell",{itemId:selItem().id}):log("先點選背包物品");
 $("btn-disone").onclick=()=>selItem()?act("/api/dismantle",{itemId:selItem().id}):log("先點選背包物品");
@@ -1297,6 +1309,9 @@ $("btn-list").onclick=async()=>{ const it=selItem(); if(!it)return log("先點�
   try{ await api("/api/market/list",{itemId:it.id,price}); log("🏪 已上架"); refreshMe(); showMarket(); }
   catch(e){ log("❌ "+e.message); } };
 document.querySelectorAll("[data-shop]").forEach(b=>b.onclick=()=>act("/api/shop",{kind:b.dataset.shop}));
+$("npc-shop-btn").onclick=()=>{$("npc-shop-panel").hidden=false;};
+$("npc-shop-close").onclick=()=>{$("npc-shop-panel").hidden=true;};
+$("portal-btn").onclick=()=>{ if(zoneIdx<ZONES.length-1)send({type:"zone",zone:zoneIdx+1}); }; // v8.31
 $("btn-market").onclick=()=>showMarket().catch(e=>log("❌ "+e.message));
 $("btn-rank").onclick=()=>showRank().catch(e=>log("❌ "+e.message));
 $("btn-mainclaim").onclick=()=>act("/api/quest/main/claim");
@@ -1497,7 +1512,7 @@ setInterval(()=>{
   const my=myPlayer();
   if(!dx&&!dy&&my){
     let goal=null;
-    const autoTick=Date.now()-(window.__autoTickAt||0)>320; // v8.28 自動模式節流，PWA 不卡
+    const autoTick=Date.now()-(window.__autoTickAt||0)>320; // v8.31 自動模式節流，PWA 不卡
     if(autoTick)window.__autoTickAt=Date.now();
     if(auto&&scope==="arena"){const opp=arenaOpponent();
       if(opp&&arenaInfo&&arenaInfo.phase==="fighting"){
@@ -1509,7 +1524,7 @@ setInterval(()=>{
         if(d>(CLSRANGE[my.cls]||60)*0.85)goal=m; else if(autoTick)attack();
         if(autoTick&&UI.settings.autoPotion>0&&my.hp<my.maxHp*UI.settings.autoPotion/100)send({type:"potion"});}}
     else if(window.__counterUntil&&Date.now()<window.__counterUntil&&lockedId!=null){
-      const m=monsters.find(x=>x.id===lockedId&&x.hp>0); // v8.28 自動反擊追打攻擊者
+      const m=monsters.find(x=>x.id===lockedId&&x.hp>0); // v8.31 自動反擊追打攻擊者
       if(m){const d=Math.hypot(m.x-my.x,m.y-my.y);
         if(d>(CLSRANGE[my.cls]||60)*0.85)goal=m;
         else if(Date.now()-(window.__counterAt||0)>320){window.__counterAt=Date.now();attack();}}
@@ -1523,7 +1538,7 @@ setInterval(()=>{
 },100);
 setInterval(refreshMe,6000);
 let _fpsFrames=0,_fpsAt=Date.now(),_upStreak=0,_hudAt=0;
-// v8.28 手機效能：觸控裝置先以低特效起步，FPS 穩定後才升級；降級快、升級慢避免跳動
+// v8.31 手機效能：觸控裝置先以低特效起步，FPS 穩定後才升級；降級快、升級慢避免跳動
 let _autoCap=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)?"low":"high";
 (function draw(){
   const now=Date.now();
@@ -1550,16 +1565,25 @@ let _autoCap=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)?"low":"
     const myR=my?lerpEnt("p:"+my.name,my.x,my.y):null;
     const small=scope==="dungeon"||scope==="siege"||scope==="arena";
     cam=Iso.cameraFor(myR?myR.x:Iso.SAFE.x,myR?myR.y:Iso.SAFE.y,cam,{fit:small});
-    if(myR&&now-_hudAt>150){ _hudAt=now; // v8.28 小地圖節流
-      UI.setSelf(myR.x,myR.y,small,ZONES[zoneIdx].name,zoneIdx); }
+    if(myR&&now-_hudAt>150){ _hudAt=now; // v8.31 小地圖節流
+      UI.setSelf(myR.x,myR.y,small,ZONES[zoneIdx].name,zoneIdx);
+      // v8.31 NPC 商店/傳送點靠近才出現
+      const nearShop=!small&&Math.hypot(myR.x-1352,myR.y-1640)<320;
+      const nearPortal=!small&&Math.hypot(myR.x-2112,myR.y-1792)<320;
+      $("npc-shop-btn").hidden=!nearShop;
+      if(!nearShop)$("npc-shop-panel").hidden=true;
+      const pb=$("portal-btn");
+      pb.hidden=!nearPortal||zoneIdx>=ZONES.length-1;
+      if(nearPortal&&zoneIdx<ZONES.length-1)
+        pb.textContent=`🌀 傳送：${ZONES[zoneIdx+1].name}（${ZONES[zoneIdx+1].lv}）`; }
     const P=(x,y)=>Iso.project(x,y,cam);
     const fxQ=(UI.settings.effects==="off"||_autoCap==="off")?"off":(UI.settings.effects==="low"||_autoCap==="low")?"low":"high"; // v3.5 使用者設定與自動降級取較低者
-    Art.beginLightingFrame(fxQ); // v8.28 修復：此行原本被行尾註解吞掉，特效統計從未重置
+    Art.beginLightingFrame(fxQ); // v8.31 修復：此行原本被行尾註解吞掉，特效統計從未重置
     const env=AetheriaWeather.envAt(now,ZONES[zoneIdx].id,
       scope==="arena"?"arena":scope==="siege"?"siege":scope==="dungeon"?(dungeonInfo&&dungeonInfo.kind==="onsen"?"onsen":"dungeon"):null,
       {clockMode:UI.settings.clockMode}); // v3.2 天氣＋晝夜（種子一致全服同步）
     if(now-(window.__wxAt||0)>500){ window.__wxAt=now;
-      UI.setWeather(AetheriaWeather.hudText(env)); } // v8.28 天氣文字節流
+      UI.setWeather(AetheriaWeather.hudText(env)); } // v8.31 天氣文字節流
     AU.setWeather(env.outdoor?env.weather.id:"clear",env.intensity,env.thunderId);
     ctx.save();
     if(UI.settings.shake&&now<shakeUntil)ctx.translate((Math.random()-.5)*7,(Math.random()-.5)*7);
@@ -1746,7 +1770,7 @@ let _autoCap=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)?"low":"
       ? {...arenaOpponent(),max:arenaOpponent().maxHp,temper:"aggro",state:"chase",alert:true}
       : monsters.find(m=>m.id===lockedId)||null); // v2.8 DOM 目標資訊窗
     slashes=slashes.filter(sl=>now-sl.t<300);
-    for(const sl of slashes)Art.drawSlashFx(ctx,sl,P(sl.x,sl.y+24),now); // v8.28 打擊感
+    for(const sl of slashes)Art.drawSlashFx(ctx,sl,P(sl.x,sl.y+24),now); // v8.31 打擊感
     souls=souls.filter(s=>now-s.t<780);
     { const mp=myR?P(myR.x,myR.y):{x:480,y:300};
       for(const s of souls)Art.drawSoulFx(ctx,s,P(s.x,s.y),mp,now); }
@@ -1792,21 +1816,21 @@ let _autoCap=(window.matchMedia&&matchMedia("(pointer:coarse)").matches)?"low":"
   const small2=scope==="dungeon"||scope==="siege"||scope==="arena";
   mm.fillStyle="rgba(253,246,227,.94)";mm.fillRect(0,0,160,100);
   if(!small2){ const M=(x,y)=>Iso.worldToMinimap(x,y,false);
-    mm.fillStyle="rgba(244,160,90,.35)"; const e0=M(1450,0); mm.fillRect(e0.x,0,160-e0.x,100);
-    mm.fillStyle="rgba(232,106,94,.35)"; const b0=M(650,0),b1=M(1490,430);
+    mm.fillStyle="rgba(244,160,90,.35)"; const e0=M(2320,0); mm.fillRect(e0.x,0,160-e0.x,100);
+    mm.fillStyle="rgba(232,106,94,.35)"; const b0=M(1040,0),b1=M(2384,688);
     mm.fillRect(b0.x,0,b1.x-b0.x,b1.y);
     mm.strokeStyle="rgba(169,140,100,.8)"; mm.lineWidth=2;
     mm.beginPath(); let q=M(1712,2080); mm.moveTo(q.x,q.y); q=M(1712,384); mm.lineTo(q.x,q.y);
-    q=M(220,760); mm.moveTo(q.x,q.y); q=M(1930,760); mm.lineTo(q.x,q.y); mm.stroke(); mm.lineWidth=1;
+    q=M(352,1216); mm.moveTo(q.x,q.y); q=M(3088,1216); mm.lineTo(q.x,q.y); mm.stroke(); mm.lineWidth=1;
     const sv2=M(Iso.SAFE.x,Iso.SAFE.y);
     mm.fillStyle="rgba(255,233,168,.9)"; mm.beginPath();
     mm.arc(sv2.x,sv2.y,Iso.SAFE.r/Iso.W*160,0,7); mm.fill();
     mm.strokeStyle="#c9a86a"; mm.stroke();
-    UI.drawMapMarkers(mm,M); } // v8.28 小地圖標記
+    UI.drawMapMarkers(mm,M); } // v8.31 小地圖標記
   mm.strokeStyle="#c9a86a";mm.strokeRect(0,0,160,100);
   for(const m of monsters){const q=Iso.worldToMinimap(m.x,m.y,small2);
     mm.fillStyle=m.boss?"#f4c95d":"#e86a5e";
-    if(m.boss&&UI.drawMapIcon(mm,"map-boss",q.x,q.y,14))continue; // v8.28 BOSS 標記
+    if(m.boss&&UI.drawMapIcon(mm,"map-boss",q.x,q.y,14))continue; // v8.31 BOSS 標記
     mm.beginPath();mm.arc(q.x,q.y,m.boss?4:2,0,7);mm.fill();
     if(m.boss){mm.strokeStyle="#a9744f";mm.stroke();}}
   for(const p of players){const q=Iso.worldToMinimap(p.x,p.y,small2);
