@@ -879,6 +879,10 @@ function drawIsoScenery(ctx,item,cam,alpha=1,opts={}){
   if(!opts.skipShadow){ const dim=SCENERY_SHADOW[kind];
     if(dim)longShadow(ctx,p.x,p.y+3,dim[0]*s,dim[1]*s,{quality:opts.quality,alpha:0.27});
     else shadow(ctx,p.x,p.y+3,28*s,{quality:opts.quality}); }
+  const BG_SPRITE={house:"bg-house",tree:"bg-tree",pine:"bg-tree",fountain:"bg-fountain",stand:"bg-stall",stall:"bg-stall"};
+  if(BG_SPRITE[kind]&&spriteReady(BG_SPRITE[kind])){
+    ctx.save(); ctx.globalAlpha=alpha;
+    drawSprite(ctx,BG_SPRITE[kind],p.x,p.y+4,120*s,false); ctx.restore(); return; }
   ctx.save(); ctx.globalAlpha=alpha; ctx.translate(p.x,p.y); ctx.scale(s,s);
   const box=(w,h,top,left,right)=>{ // 等角立方體：頂菱形＋左右面（柔描邊）
     isoPoly(ctx,[{x:0,y:-h-w/2},{x:w,y:-h},{x:0,y:-h+w/2},{x:-w,y:-h}],top,INK);
@@ -1155,7 +1159,24 @@ const drawMapLayer=drawGround;
 /* ===== v2.1 角色：水彩圓潤版（4 職業原創造型）=====
    保留色票換色（opts.color＝主服裝色）、稱號名牌（呼叫端繪製）、
    武器強化光效（柔和光暈分段）、走路/攻擊/受擊動畫、方向翻轉。 */
+
+/* v5.9 美式卡通厚塗新圖：AI 生成 sprite（assets/），載入成功用圖片、失敗退回程式繪製 */
+const SPRITES={};
+if(typeof Image!=="undefined"&&typeof location!=="undefined"){
+  for(const n of ["hero-knight","hero-ranger","hero-warlock","hero-monarch",
+    "mon-slime","mon-orc","mon-skeleton","mon-wolf","mon-mushroom","mon-dragon",
+    "bg-house","bg-tree","bg-fountain","bg-stall"]){
+    const img=new Image(); img.src="assets/"+n+".png"; SPRITES[n]=img; }
+}
+function spriteReady(n){ const i=SPRITES[n]; return i&&i.complete&&i.naturalWidth>0; }
+function drawSprite(ctx,n,x,y,h,flip){
+  const img=SPRITES[n], w=h*img.naturalWidth/img.naturalHeight;
+  ctx.save(); if(flip){ctx.translate(x,y);ctx.scale(-1,1);ctx.translate(-x,-y);}
+  ctx.drawImage(img,x-w/2,y-h,w,h); ctx.restore(); }
+
 function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
+  if(spriteReady("hero-"+cls)){ if(!opts.skipShadow)shadow(ctx,x,y+4,22,{quality:opts.quality,alpha:0.36});
+    drawSprite(ctx,"hero-"+cls,x,y+6+(bob||0),86,face<0); return; }
   const col=opts.color||(ART_CLASSES[cls]||ART_CLASSES.knight).color;
   const nowMs=opts.now||Date.now(), t=nowMs/1000;
   const q=normalizeQuality(opts.quality), seed=hashSeed(opts.seed||cls);
@@ -1471,6 +1492,12 @@ function monKind(m){
 }
 function drawMonster(ctx,m,now,playerX=480,at=null,opts={}){
   if(!m.name) m={...m,name:""}; // AOI 遠距圓點無 name，防呆不讓整幀繪製崩掉
+  const MON_SPRITE={slime:"mon-slime",brute:"mon-orc",undead:"mon-skeleton",beast:"mon-wolf",shroom:"mon-mushroom",dragon:"mon-dragon"};
+  const spr=MON_SPRITE[monKind(m)];
+  if(spr&&spriteReady(spr)){ const sx0=at?at.x:m.x, sy0=at?at.y:m.y;
+    if(!opts.skipShadow)shadow(ctx,sx0,sy0+4,m.boss?38:24,{quality:opts.quality,alpha:0.34});
+    drawSprite(ctx,spr,sx0,sy0+6+(m.moving?Math.abs(Math.sin(now/110+m.x))*3:Math.sin(now/300+m.x)*2),
+      m.boss?118:76,playerX<m.x); return; }
   const sx=at?at.x:m.x, sy=at?at.y:m.y;
   const kind=monKind(m), q=normalizeQuality(opts.quality), t=now/1000;
   const seed=hashSeed(m.name+"|"+(m.id||"")+"|"+Math.round(m.x||0));

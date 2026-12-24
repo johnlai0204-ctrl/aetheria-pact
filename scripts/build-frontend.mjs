@@ -59,6 +59,8 @@ async function buildHtml(file){
 for (const f of ["index.html","online.html","single.html"]) await buildHtml(f);
 for (const f of ["manifest.webmanifest","icon-192.png","icon-512.png"])
   fs.copyFileSync(path.join(root, f), path.join(dist, f));
+if (fs.existsSync(path.join(root,"assets")))
+  fs.cpSync(path.join(root,"assets"), path.join(dist,"assets"), {recursive:true}); // v5.9 sprite 圖
 
 // Service Worker：版本戳 = 版號 + bundle 內容雜湊，改版自動換快取
 const hash = crypto.createHash("sha256").update(bundle).digest("hex").slice(0, 8);
