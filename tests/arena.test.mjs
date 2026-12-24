@@ -42,7 +42,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const charOf = u => __state.characters[u];
 
 test("v3.0 ranks, Elo delta, repeat/NPC decay, winner by hp%", () => {
-  assert.equal(VERSION, "8.45");
+  assert.equal(VERSION, "8.46");
   assert.deepEqual(ARENA_RANKS.map(r => r.name),
     ["青銅","白銀","黃金","白金","鑽石","蒼穹王者"]);
   assert.equal(arenaRankOf(0).name, "青銅");
