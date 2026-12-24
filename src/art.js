@@ -938,10 +938,14 @@ function isoScenery(z,mode){
       list.push({x:480,y:110,kind:"lanternpost",s:1.3}); }
   }else{
     // 村莊建築群（安全區周邊）＋各區地標
-    list.push({x:900,y:1040,kind:"house",s:1.15},{x:1250,y:1050,kind:"house",s:1},
-      {x:1240,y:1210,kind:"tower",s:1},{x:880,y:1200,kind:"oak",s:1.05},
-      {x:1070,y:980,kind:"lamp",s:1.1},{x:1070,y:1245,kind:"fountain",s:1.05},
-      {x:820,y:1120,kind:"stall",s:0.95},{x:1320,y:1120,kind:"gate",s:1.05},
+    // v7.9 村莊與 NPC 包：八棟專屬建築圍繞廣場
+    list.push({x:1070,y:925,kind:"guildhall",s:1.12},
+      {x:845,y:1025,kind:"shop",s:1.05},{x:1295,y:1025,kind:"smithy",s:1.05},
+      {x:825,y:1205,kind:"chapel",s:1},{x:1315,y:1205,kind:"alchemy",s:1.05},
+      {x:895,y:1275,kind:"inn",s:1.05},{x:1245,y:1275,kind:"stable",s:1},
+      {x:1070,y:1305,kind:"warehouse",s:1},
+      {x:1070,y:1245,kind:"fountain",s:1.05},{x:1070,y:1035,kind:"lamp",s:1.1},
+      {x:1320,y:1120,kind:"gate",s:1.05},
       {x:950,y:1320,kind:"fence",s:1},{x:1190,y:1320,kind:"signpost",s:0.95});
     if(key==="cloud")list.push({x:700,y:330,kind:"windmill",s:1.3},
       {x:1450,y:280,kind:"rainbow",s:1.2},{x:1330,y:1030,kind:"house",s:1});
@@ -977,12 +981,15 @@ function drawIsoScenery(ctx,item,cam,alpha=1,opts={}){
     crystal:"bg-crystal",pond:"bg-pond",bamboo:"bg-bamboo",flowerbed:"bg-flowerbed",
     cloudpuff:"bg-cloudpuff",coral:"bg-coral",lava:"bg-lava",banner:"bg-banner",
     chevaux:"bg-chevaux",flag:"bg-flag",windmill:"bg-windmill",
-    floatisland:"bg-floatisland",hotspring:"bg-hotspring"}; // v7.2 場景物件包
+    floatisland:"bg-floatisland",hotspring:"bg-hotspring",
+    shop:"bg-shop",smithy:"bg-smithy",guildhall:"bg-guildhall",inn:"bg-inn",
+    chapel:"bg-chapel",warehouse:"bg-warehouse",alchemy:"bg-alchemy",stable:"bg-stable"}; // v7.2 場景物件包＋v7.9 村莊建築
   const BG_HEIGHT={house:120,tree:112,oak:132,tower:148,gate:124,wall:88,pillar:108,
     fence:76,signpost:78,portal:126,lamp:86,lanternpost:86,willow:126,rock:66,
     crystal:84,pond:62,bamboo:108,flowerbed:62,cloudpuff:74,coral:76,lava:76,
     banner:96,chevaux:74,flag:88,windmill:144,floatisland:112,hotspring:76,
-    fountain:104,stall:104,stand:112};
+    fountain:104,stall:104,stand:112,shop:138,smithy:138,guildhall:154,inn:142,
+    chapel:150,warehouse:128,alchemy:138,stable:126};
   if(BG_SPRITE[kind]&&spriteReady(BG_SPRITE[kind])){
     ctx.save(); ctx.globalAlpha=alpha;
     if(kind==="portal")drawSoftEllipse(ctx,p.x,p.y-58*s,58*s,66*s,
@@ -1287,6 +1294,9 @@ if(typeof Image!=="undefined"&&typeof location!=="undefined"){
     "pet-cat","pet-cat1","pet-cat2","pet-dog","pet-dog1","pet-dog2",
     "pet-bird","pet-bird1","pet-bird2","pet-slime","pet-slime1","pet-slime2",
     "pet-fox","pet-fox1","pet-fox2","pet-cloudsheep","pet-cloudsheep1","pet-cloudsheep2",
+    "bg-shop","bg-smithy","bg-guildhall","bg-inn","bg-chapel","bg-warehouse",
+    "bg-alchemy","bg-stable","npc-merchant","npc-blacksmith","npc-elder","npc-guard",
+    "npc-priestess","npc-alchemist","npc-innkeeper","npc-guide",
     "gear-wings-white","gear-wings-gold","gear-wings-dark","gear-cape-red",
     "gear-cape-violet","gear-halo","gear-aura-rune","gear-aura-rainbow",
     "mon-bat","mon-spider","mon-crab","mon-golem","mon-sheep","mon-fairy","mon-boar","mon-octopus",
@@ -1372,6 +1382,36 @@ function drawSkillFx(ctx,fx,project,now=Date.now(),quality="high"){
   ctx.restore(); return true;
 }
 
+/* v7.9 村莊與 NPC 包：八位村民站在各自建築前，緩慢走動 */
+const VILLAGE_NPCS=[
+  {kind:"merchant",name:"商人・小梅",icon:"🪙",x:845,y:1105,range:26,phase:0.3},
+  {kind:"blacksmith",name:"鐵匠・阿鐵",icon:"🔨",x:1295,y:1105,range:14,phase:1.7},
+  {kind:"elder",name:"村長・蒼嵐",icon:"❗",x:1070,y:1005,range:18,phase:2.9},
+  {kind:"guard",name:"守衛・凱恩",icon:"🛡️",x:1285,y:1155,range:34,phase:4.1},
+  {kind:"priestess",name:"祭司・莉亞",icon:"✨",x:825,y:1285,range:16,phase:5.3},
+  {kind:"alchemist",name:"鍊金師・紫苑",icon:"🧪",x:1315,y:1285,range:20,phase:0.9},
+  {kind:"innkeeper",name:"旅店老闆・阿福",icon:"🍺",x:895,y:1345,range:22,phase:2.2},
+  {kind:"guide",name:"嚮導・小拓",icon:"❓",x:1015,y:1185,range:42,phase:3.6}];
+function villageNpcPos(npc,now=Date.now()){
+  const t=now/1000;
+  return {x:npc.x+Math.sin(t*0.24+npc.phase)*npc.range,
+    y:npc.y+Math.cos(t*0.19+npc.phase)*npc.range*0.45,
+    moving:Math.cos(t*0.24+npc.phase)>0.25,
+    face:Math.cos(t*0.24+npc.phase)>=0?1:-1};
+}
+function drawVillageNpc(ctx,npc,sp,now=Date.now()){
+  const pos=villageNpcPos(npc,now);
+  ctx.save(); ctx.translate(sp.x,sp.y); ctx.scale(1.45,1.45); ctx.translate(-sp.x,-sp.y);
+  if(!(spriteReady("npc-"+npc.kind)&&drawSprite(ctx,"npc-"+npc.kind,sp.x,sp.y+4,80,pos.face<0,
+    {moving:pos.moving,phase:npc.phase,now})))
+    { ctx.font="34px serif"; ctx.textAlign="center"; ctx.fillText("🧑",sp.x,sp.y); }
+  ctx.restore();
+  ctx.font="bold 12px sans-serif"; ctx.textAlign="center";
+  ctx.fillStyle="#f4c95d"; ctx.strokeStyle="rgba(10,8,18,.92)"; ctx.lineWidth=3;
+  const label=`${npc.icon} ${npc.name}`;
+  ctx.strokeText(label,sp.x,sp.y-92); ctx.fillText(label,sp.x,sp.y-92); ctx.lineWidth=1;
+  return 1;
+}
 /* v7.8 裝備外觀包：稀有度光環、套裝披風、強化翅膀、巔峰光圈 */
 function drawGearAppearance(ctx,x,y,opts={},now=Date.now(),face=1){
   const q=normalizeQuality(opts.quality); if(q==="off")return 0;
@@ -2776,7 +2816,7 @@ return { drawMapLayer, drawIsoGround, drawGround, drawFestival, isoScenery, draw
     drawColorGrade, drawForeground, drawAmbientMotes,
     monKind, hashSeed, blinkAmount, critFloaterScale, drawWeaponTrail,
     drawLootPillar, drawDeathDissolve, drawBossEntrance, drawCombo,
-    SKILL_FX, skillFxDef, skillFxDuration, drawSkillFx, drawBossAura, drawFxSprite, drawGearAppearance,
+    SKILL_FX, skillFxDef, skillFxDuration, drawSkillFx, drawBossAura, drawFxSprite, drawGearAppearance, VILLAGE_NPCS, villageNpcPos, drawVillageNpc,
     DETAIL_CAPS, detailCap, getDetailStats };
 })();
 if (typeof module !== "undefined") module.exports = Art;

@@ -1,5 +1,5 @@
 "use strict";
-/* 蒼穹盟約 Aetheria Pact — 單機測試版 v7.8（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
+/* 蒼穹盟約 Aetheria Pact — 單機測試版 v7.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場 NPC 對手版＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；吉卜力水彩）
    多人架構保留在 server/ + online.html，本檔為零依賴單機版。 */
 const CLASSES = {
   knight:  {name:"騎士", hp:340, mp:80,  atk:16, def:12, range:56,  speed:2.7, color:"#f59e0b",
@@ -1603,9 +1603,13 @@ function draw(){
         petFollow.x+=(tx-petFollow.x)/dd*sp;petFollow.y+=(ty-petFollow.y)/dd*sp;}
       else { petFollow.moving=false; petFollow.speed=0; }
       ents.push({d:Iso.depth(petFollow.x,petFollow.y)-0.001,pet}); } }
+  if(!["arena","siege","onsen","dungeon"].includes(mode))
+    for(const npc of Art.VILLAGE_NPCS){ const np=Art.villageNpcPos(npc,now);
+      if(Iso.inView(P(np.x,np.y),170))ents.push({d:Iso.depth(np.x,np.y),npc,np}); }
   ents.push({d:myDepth,me:true});
   ents.sort((p,q)=>p.d-q.d);
   for(const e of ents){
+    if(e.npc){ Art.drawVillageNpc(ctx,e.npc,P(e.np.x,e.np.y),now); continue; }
     if(e.sc){ const sp=P(e.sc.x,e.sc.y);
       const occludes=e.d>myDepth&&Math.abs(sp.x-myP.x)<76&&sp.y>myP.y-120&&sp.y<myP.y+30;
       Art.drawIsoScenery(ctx,e.sc,cam,occludes?0.45:1,{quality:fxQ,skipShadow:true}); continue; }
@@ -2593,5 +2597,5 @@ $("btn-pass-claim").onclick=()=>{
 document.addEventListener("aetheria:drawer",()=>renderPanels());
 document.addEventListener("aetheria:rerender",()=>renderPanels());
 S=load(); syncAllies(); spawn(); renderPanels();
-log("👋 歡迎來到蒼穹盟約單機測試版 v7.8（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
+log("👋 歡迎來到蒼穹盟約單機測試版 v7.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜＋節慶活動・蒼穹跨年祭＋家園寵物＋生活系統，吉卜力水彩）。點右邊🏟️競技開始 1v1 段位戰！");
 requestAnimationFrame(loop);

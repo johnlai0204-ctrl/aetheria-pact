@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v7.8 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v7.9 全怪原創</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.8 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v7.9 全怪原創（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -185,7 +185,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v7.8（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v7.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -345,7 +345,7 @@ function cast(idx){
     if(c){skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2);
       spawnSkillFx(me?me.cls:"knight",idx,my||c,c);} }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="7.8";
+const CLIENT_VERSION="7.9";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -569,7 +569,7 @@ function onEvent(m){
 let barsSig="";
 function renderBars(){
   const p0=myPlayer(); if(!p0)return;
-  const p={...p0}; // v7.8 修復：同步瘦身欄位缺失時以 /api/me 資料補齊，不顯示 undefined
+  const p={...p0}; // v7.9 修復：同步瘦身欄位缺失時以 /api/me 資料補齊，不顯示 undefined
   if(me)for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed","title"])
     if(p[k]==null&&me[k]!=null)p[k]=me[k];
   for(const k of ["gold","diamond","seal","potions","mp","maxMp","exp","expNeed"])
@@ -693,7 +693,7 @@ function renderPanels(){
     const badge=$("quest-badge");
     if(badge){badge.hidden=!(questClaim+eventClaim);
       badge.textContent=questClaim+eventClaim||"";}
-    const mq=MAINQUESTS[me.mainIdx||0]; // v7.8 修復：追蹤器誤讀 mainQuest 導致永遠卡第一個主線
+    const mq=MAINQUESTS[me.mainIdx||0]; // v7.9 修復：追蹤器誤讀 mainQuest 導致永遠卡第一個主線
     const mainReady=mq&&mainProgress(mq)>=mq[2]?1:0;
     const today=new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
     const signinReady=me.signinDate!==today?1:0;
@@ -1559,8 +1559,12 @@ let _fpsFrames=0,_fpsAt=Date.now(),_autoCap="high"; // v3.5 自適應畫質：FP
           pp.x+=(tx-pp.x)/dd*sp;pp.y+=(ty-pp.y)/dd*sp;}
         else {pp.moving=false;pp.speed=0;}
         ents.push({d:Iso.depth(pp.x,pp.y)-0.001,pet:p.pet,pp,owner:p.name}); } }
+    if(scope.startsWith("zone:"))for(const npc of Art.VILLAGE_NPCS){
+      const np=Art.villageNpcPos(npc,now);
+      if(Iso.inView(P(np.x,np.y),170))ents.push({d:Iso.depth(np.x,np.y),npc,np});}
     ents.sort((a,b)=>a.d-b.d);
     for(const e of ents){
+      if(e.npc){Art.drawVillageNpc(ctx,e.npc,P(e.np.x,e.np.y),now);continue;}
       if(e.sc){const sp=P(e.sc.x,e.sc.y);
         const occludes=myP&&e.d>myDepth&&Math.abs(sp.x-myP.x)<76&&sp.y>myP.y-120&&sp.y<myP.y+30;
         Art.drawIsoScenery(ctx,e.sc,cam,occludes?0.45:1,{quality:fxQ,skipShadow:true});continue;}
