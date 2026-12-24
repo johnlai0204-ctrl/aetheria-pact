@@ -996,7 +996,9 @@ function isoScenery(z,mode){
         {x:1712,y:1480,kind:"guildhall",s:1.12},
         {x:1712,y:760,kind:"royal-throne",s:1.2},{x:1712,y:820,kind:"royal-king",s:1.15},
         {x:1500,y:800,kind:"royal-banner",s:1.1},{x:1924,y:800,kind:"royal-banner",s:1.1},
-        {x:1560,y:880,kind:"royal-guard",s:1},{x:1864,y:880,kind:"royal-guard",s:1}); } // v8.36 王座
+        {x:1560,y:880,kind:"royal-guard",s:1},{x:1864,y:880,kind:"royal-guard",s:1},
+        {x:1150,y:1350,kind:"night-food",s:1.1},{x:1400,y:1350,kind:"night-lantern",s:1.1},
+        {x:2024,y:1350,kind:"night-toy",s:1.1},{x:2274,y:1350,kind:"night-fortune",s:1.1}); } // v8.37 夜市攤位
   }
   const target=small?30:300; // v8.15 大地圖場景密度維持（視野內剔除保效能）
   let guard=0;
@@ -1029,6 +1031,7 @@ function drawIsoScenery(ctx,item,cam,alpha=1,opts={}){
     "city-castle":"city-castle","city-mall":"city-mall","city-trade":"city-trade","city-race":"city-race",
     "city-house":"city-house","city-portal":"city-portal","city-fountain":"city-fountain","city-stable":"city-stable",
     "royal-king":"royal-king","royal-throne":"royal-throne","royal-banner":"royal-banner","royal-guard":"royal-guard",
+    "night-food":"night-food","night-lantern":"night-lantern","night-toy":"night-toy","night-fortune":"night-fortune",
     chapel:"bg-chapel",warehouse:"bg-warehouse",alchemy:"bg-alchemy",stable:"bg-stable"}; // v7.2 場景物件包＋v7.9 村莊建築
   const BG_HEIGHT={house:120,tree:112,oak:132,tower:148,gate:124,wall:88,pillar:108,
     fence:76,signpost:78,portal:126,lamp:86,lanternpost:86,willow:126,rock:66,
@@ -1354,7 +1357,8 @@ const SPRITE_NAMES=new Set([
     "mon-treasure",...Array.from({length:10},(_,i)=>"mon-t"+String(i+1).padStart(2,"0")),
     "mount-horse","mount-dragon","mount-unicorn","mount-bird","mount-wolf","mount-lion","mount-phoenix","mount-slime",
     "city-castle","city-mall","city-trade","city-race","city-house","city-portal","city-fountain","city-stable",
-    "royal-king","royal-throne","royal-banner","royal-guard"]); // v8.36 王座包
+    "royal-king","royal-throne","royal-banner","royal-guard",
+    "night-food","night-lantern","night-toy","night-fortune"]); // v8.37 夜市
 const GROUND_NAMES=new Set(["ground-grass","ground-stone","ground-swamp","ground-sand"]);
 // v8.2 手機效能：sprite 懶載入，第一次用到才下載（原本 216 張全載入約 11MB）
 function ensureSprite(n){
@@ -1386,16 +1390,23 @@ function drawSprite(ctx,n,x,y,h,flip,anim={}){
   const sway=anim.moving?step*3.2:Math.sin(now/940+ph)*1.1;     // 髖部擺動/站立重心轉移
   const lean=anim.moving?0.05:0;                                // 走路身體微前傾
   const tilt=anim.static?0:step*0.06+(anim.moving?0:Math.sin(now/700+ph)*0.014);
-  const lunge=anim.atkAge!=null&&anim.atkAge<260?Math.sin(anim.atkAge/260*Math.PI)*16:0;
+  // v8.37 攻擊三段：蓄力後仰→揮出前衝→收招回彈
+  let lunge=0, atkTilt=0, atkSquash=1;
+  if(anim.atkAge!=null&&anim.atkAge<380){
+    const ap=anim.atkAge/380;
+    if(ap<0.25){ lunge=-6*Math.sin(ap/0.25*Math.PI/2); atkTilt=-0.08*(ap/0.25); atkSquash=1-0.05*(ap/0.25); }
+    else if(ap<0.55){ const q=(ap-0.25)/0.3; lunge=-6+26*Math.sin(q*Math.PI/2); atkTilt=0.14*q; atkSquash=1+0.04*q; }
+    else { const q=(ap-0.55)/0.45; lunge=20*(1-q)*(1-q); atkTilt=0.14*(1-q); }
+  }
   const bobY=anim.static?0:anim.moving?-lift*6.5+land*1.5:Math.sin(now/520+ph)*1.6;
   const dirTilt=(anim.dirY||0)*0.14, dirScale=1+(anim.dirY||0)*0.06;
   if(anim.moving&&land>0.82&&anim.quality!=="off"){ // 落腳揚塵
     ctx.save(); ctx.globalAlpha=0.28; ctx.fillStyle="#d8c9a8";
     ctx.beginPath(); ctx.ellipse(x-step*10,y+2,10+land*8,3.5,0,0,7); ctx.fill(); ctx.restore(); }
   ctx.save(); ctx.translate(x+sway+(flip?-lunge:lunge),y+bobY+(anim.dirY||0)*lunge*0.55);
-  ctx.rotate((flip?-tilt-lean:tilt+lean)+dirTilt);
+  ctx.rotate((flip?-tilt-lean-atkTilt:tilt+lean+atkTilt)+dirTilt);
   ctx.transform(1,0,anim.moving?step*0.035:0,1,0,0); // 上半身反向扭轉感
-  ctx.scale((flip?-1:1)*stretch*breathe*dirScale,squash/breathe*dirScale);
+  ctx.scale((flip?-1:1)*stretch*breathe*dirScale,squash*atkSquash/breathe*dirScale);
   if(anim.alpha!=null)ctx.globalAlpha=anim.alpha;
   if(anim.flash)ctx.filter=`brightness(${1+anim.flash*2.2}) saturate(${1-anim.flash*0.7})`;
   ctx.drawImage(img,-w/2,-h,w,h);
