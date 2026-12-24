@@ -86,6 +86,12 @@ const TRACKS={
     mel2:[19,null,21,24,null,21,null,19, 16,null,14,null,12,null,null,null], perc:0.08},      // F大調輕盈夢幻（雲端花園）
   onsen: {bpm:66, root:60, wave:"sine", chords:[0,5,9,7], bass:[0,7],
     mel:[12,null,null,9,null,null,7,null, 9,null,null,12,null,null,null,null], perc:0.04},  // C大調五聲慢板（星空溫泉鄉）
+  boss: {bpm:144,root:50, wave:"sawtooth", chords:[0,0,6,5], bass:[0,0,6,6],
+    mel:[12,null,12,18,null,12,17,null, 12,null,12,18,24,null,18,17],
+    mel2:[24,null,23,18,null,17,18,null, 12,12,null,18,17,null,12,null], perc:0.8}, // v8.9 世界BOSS專屬曲 D小調壓迫感
+  dungeon:{bpm:88,root:53, wave:"triangle", chords:[0,5,3,10], bass:[0,5],
+    mel:[12,null,null,15,null,12,null,null, 10,null,null,12,null,null,8,null],
+    mel2:[15,null,null,19,null,15,null,12, 10,null,12,null,null,null,null,null], perc:0.3}, // v8.9 副本專屬曲
   rift: {bpm:76, root:56, wave:"sine", chords:[0,8,3,10], bass:[0,8],
     mel:[12,null,null,19,null,null,15,null, 17,null,null,12,null,null,null,null],
     mel2:[20,null,null,19,null,15,null,null, 12,null,null,10,null,null,12,null], perc:0.06}, // G#小調空靈（星淵裂隙）
@@ -107,6 +113,7 @@ function noise(dest,t,dur,vol,freq,type="bandpass"){
   g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
   s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t+dur+0.05);
 }
+let intensity=0; // v8.9 戰鬥強度層：附近怪越多，鼓點與低音越密
 function scheduleStep(tr,s,t){
   const stepDur=60/tr.bpm/2; // 八分音符
   const chord=tr.chords[Math.floor(s/4)%4];
@@ -125,6 +132,9 @@ function scheduleStep(tr,s,t){
   if(m!=null) tone(bgmGain,mf(tr.root+chord+m-12),t,stepDur*1.9,tr.wave,tr.wave==="sawtooth"?0.045:0.09);
   if(tr.perc&&s%2===0) noise(bgmGain,t,0.05,tr.perc*0.05,s%4===0?180:6000,s%4===0?"lowpass":"highpass");
   if(tr.perc>0.4&&s%4===2) noise(bgmGain,t,0.09,0.05,1800); // 戰鬥曲軍鼓感
+  if(intensity>0.35&&s%2===1) noise(bgmGain,t,0.04,0.03+intensity*0.04,7000,"highpass"); // v8.9 戰鬥踩鑔
+  if(intensity>0.7&&s%4===2){ noise(bgmGain,t,0.1,0.07,1500); // v8.9 激戰軍鼓
+    tone(bgmGain,mf(tr.root-24+chord),t,stepDur*1.2,"triangle",0.16); }
 }
 function startScheduler(){
   if(schedTimer)return;
@@ -195,6 +205,18 @@ const SFX={
   skill(cls,idx){
     if(!gate("skill",90))return; const t=T();
     const base={knight:392,ranger:659,warlock:440,monarch:523}[cls]||440;
+    // v8.9 每招專屬音色
+    if(cls==="warlock"&&idx===0){ noise(sfxGain,t,0.28,0.12,700,"lowpass"); // 火球呼嘯
+      tone(sfxGain,220,t,0.28,"sawtooth",0.06,90); return; }
+    if(cls==="ranger"&&idx===1){ for(let i=0;i<5;i++) // 箭雨多重破空
+      noise(sfxGain,t+i*0.05,0.1,0.07,4200); return; }
+    if(cls==="knight"&&idx===1){ noise(sfxGain,t,0.4,0.13,2600); // 旋風斬迴旋
+      tone(sfxGain,523,t,0.4,"triangle",0.06,784); return; }
+    if(cls==="monarch"&&idx===3){ [392,523,659,784,1046].forEach((f,i)=> // 天命降臨聖歌
+      tone(sfxGain,f,t+i*0.09,0.7,"triangle",0.11));
+      tone(sfxGain,65,t,0.8,"sine",0.26,38); return; }
+    if(idx===2&&cls==="knight"){ tone(sfxGain,196,t,0.35,"square",0.07,196); // 鐵壁金屬
+      noise(sfxGain,t,0.12,0.08,5200); return; }
     if(idx===3){ // 大招：低頻衝擊 + 上揚
       tone(sfxGain,70,t,0.5,"sine",0.30,38); noise(sfxGain,t,0.4,0.16,500,"lowpass");
       [0,7,12].forEach((n,i)=>tone(sfxGain,mf(69+n),t+i*0.07,0.35,"triangle",0.10));
@@ -289,9 +311,12 @@ window.AetheriaAudio={
   unlock:ensureCtx,
   setWeather,
   setTrack,
+  setIntensity(v){ intensity=Math.max(0,Math.min(1,v||0)); }, // v8.9
   trackFor(zoneIdx,scope,worldBossActive,dungeonKind){
     if(scope==="dungeon"&&dungeonKind==="onsen")return "onsen";
-    if(scope==="siege"||scope==="dungeon"||worldBossActive)return "battle";
+    if(worldBossActive)return "boss"; // v8.9 世界BOSS專屬曲
+    if(scope==="dungeon")return "dungeon"; // v8.9 副本專屬曲
+    if(scope==="siege")return "battle";
     return ["plain","swamp","ruin","mine","cloud","rift"][zoneIdx]||"plain";
   },
   setBgm(on){ settings.bgm=!!on; saveSettings(); if(on)ensureCtx(); applyBgmGain(0.6); },
