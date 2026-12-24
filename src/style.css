@@ -914,3 +914,13 @@ canvas#game{border:1px solid rgba(201,162,39,.7);border-radius:14px;
 #announce-toast{background:linear-gradient(180deg,rgba(46,34,10,.94),rgba(24,16,6,.94));
   border:1px solid #c9a227;box-shadow:0 0 24px rgba(201,162,39,.45)}
 .invcell{background:linear-gradient(165deg,rgba(40,30,60,.9),rgba(18,13,30,.92))}
+
+/* v6.0 沉浸模式普攻/技能鈕＋技能圖示 */
+.skill-icon{width:34px;height:34px;object-fit:contain;display:block;margin:0 auto 2px;pointer-events:none}
+.fab-atk img{width:70%;height:70%;object-fit:contain;pointer-events:none}
+body.immersive .fab-atk{width:84px;height:84px;border:2.5px solid #ffd970;
+  background:radial-gradient(circle at 35% 28%,rgba(122,32,32,.9),rgba(40,12,12,.92));
+  box-shadow:0 0 18px rgba(255,217,112,.55)}
+body.immersive .skillbar{z-index:20}
+body.immersive .skillbar button{width:76px;height:76px}
+body.immersive .skill-icon{width:40px;height:40px}

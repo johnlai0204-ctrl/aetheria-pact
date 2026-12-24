@@ -12,9 +12,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>蒼穹盟約 — 多人版 v5.9 卡通新圖</title><link rel="stylesheet" href="src/style.css"></head>
+<title>蒼穹盟約 — 多人版 v6.0 沉浸戰鬥鈕</title><link rel="stylesheet" href="src/style.css"></head>
 <body data-tab="battle" class="online">
-<header><h1>⚔️ 蒼穹盟約 <small>多人版 v5.9 卡通新圖（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
+<header><h1>⚔️ 蒼穹盟約 <small>多人版 v6.0 沉浸戰鬥鈕（天氣晝夜＋光影氛圍包＋PvP 競技場＋分類按鈕抽屜）</small></h1><div class="hud" id="hud">未連線</div></header>
 <main>
 <section class="stage">
   <div class="loginbar" id="loginbar">
@@ -63,6 +63,7 @@
     <div id="arena-result" hidden></div>
     <div id="joy"><div id="joy-knob"></div></div>
     <div class="fab-col">
+      <button class="fab fab-atk" id="fab-atk" aria-label="普攻"><img src="assets/skill-atk.png" alt="普攻"></button>
       <button class="fab" id="fab-auto" aria-label="自動狩獵">🤖</button>
       <button class="fab" id="fab-potion" aria-label="藥水">🧪</button>
       <button class="fab" id="fab-teleport" aria-label="瞬移回城">🌀</button>
@@ -183,7 +184,7 @@
   <button data-tab="social">🩸<span>社交</span></button>
   <button data-tab="more">📢<span>更多</span></button>
 </nav>
-<footer>多人連線版 v5.9（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
+<footer>多人連線版 v6.0（角色與怪物精緻化＋天氣晝夜＋光影氛圍包＋PvP 競技場＋節慶活動＋選單 HUD＋生態 AI＋大世界＋家園寵物＋生活系統，吉卜力水彩）：伺服器權威，進度存在伺服器。單機版在 <a href="single.html">single.html</a>。</footer>
 <script src="src/weather.js"></script>
 <script src="src/art.js"></script>
 <script src="src/audio.js"></script>
@@ -320,6 +321,9 @@ function attack(){
   send({type:"attack",targetId:m.id}); }
 function cast(idx){
   heroSkillIdx=idx; heroSkillAt=Date.now();
+  { const my0=myPlayer(), sk=me&&SKILLS[me.cls]?SKILLS[me.cls][idx]:null;
+    const FX=[["#facc15",16],["#38bdf8",26],["#4ade80",20],["#f472b6",36]][idx]||["#fff",16];
+    if(my0&&sk){ floater(my0.x,my0.y-90,"✨"+sk[0],FX[0],20); burst(my0.x,my0.y-40,FX[0],FX[1]); } } // v6.0 技能專屬效果
   if(scope==="arena"){ const opp=arenaOpponent(); const my=myPlayer();
     heroAtkAt=Date.now(); AU.SFX.skill(me?me.cls:"knight",idx);
     if(my)skillLight(opp&&idx!==1?opp.x:my.x,opp&&idx!==1?opp.y:my.y,me?me.cls:"knight",idx);
@@ -334,7 +338,7 @@ function cast(idx){
   else { const my=myPlayer(); const c=m||my;
     if(c)skillLight(c.x,c.y,me?me.cls:"knight",idx,idx===2); }
   send({type:"skill",idx,targetId:m?m.id:""}); }
-const CLIENT_VERSION="5.9";
+const CLIENT_VERSION="6.0";
 // v3.5 前端錯誤回報：繪製錯誤/未捕捉例外回報伺服器，GM 後台看得到（同訊息 60 秒節流）
 const _errSent=new Map();
 function reportClientError(kind,message){
@@ -564,8 +568,12 @@ function renderSkillbar(){
   const cds=me&&me.skillCd?me.skillCd:[0,0,0,0];
   const bar=$("skillbar");
   if(skillbarCls!==cls){ skillbarCls=cls; // 只在換職業重建，冷卻只改文字
+    const ICON={衝鋒暈:"skill-atk",旋風斬:"skill-whirl",鐵壁:"skill-shield",審判之劍:"skill-holy",
+      穿透箭:"skill-arrow",箭雨:"skill-arrow",疾風步:"skill-whirl",狙擊:"skill-arrow",
+      火球術:"skill-fire",隕石術:"skill-meteor",魔力護盾:"skill-shield",末日審判:"skill-meteor",
+      王者之劍:"skill-holy",盟約祝福:"skill-crown",威嚴:"skill-crown",天命降臨:"skill-crown"};
     bar.innerHTML=SKILLS[cls].map((s,i)=>
-      `<button data-skill="${i}">✨ ${s[0]}<small>按鍵 ${i+1}｜CD ${s[1]}s</small><i class="cd"></i></button>`).join("");
+      `<button data-skill="${i}"><img class="skill-icon" src="assets/${ICON[s[0]]||"skill-atk"}.png" alt="">${s[0]}<small>按鍵 ${i+1}｜CD ${s[1]}s</small><i class="cd"></i></button>`).join("");
   }
   bar.querySelectorAll(".cd").forEach((cd,i)=>{
     const t=cds[i]>0?String(Math.ceil(cds[i])):"";
@@ -1255,7 +1263,7 @@ $("zone").onchange=e=>send({type:"zone",zone:+e.target.value});
 $("btn-atk").onclick=attack;
 $("btn-potion").onclick=()=>send({type:"potion"});
 $("btn-teleport").onclick=()=>send({type:"teleport"});
-$("fab-potion").onclick=()=>send({type:"potion"});
+$("fab-potion").onclick=()=>send({type:"potion"}); $("fab-atk").onclick=attack; // v6.0 沉浸普攻鈕
 $("fab-teleport").onclick=()=>send({type:"teleport"});
 $("fab-life").onclick=lifeAction;
 function toggleAuto(){auto=!auto;moveTarget=null;
