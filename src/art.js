@@ -334,10 +334,10 @@ const Iso = (() => {
   /* 鏡頭平滑跟隨＋邊界夾制；傳送/換圖距離過大時直接吸附，避免長距離滑動 */
   const cameraFor=(px,py,prev,opts)=>{
     if(opts&&opts.fit)return{fit:true,x:0,y:0};
-    const tx=Math.max(500,Math.min(W-500,px)), ty=Math.max(300,Math.min(H-300,py));
+    const tx=px, ty=py; // v8.17 鏡頭以主角為中心：舊夾制在地圖邊角會把主角推到畫面角落
     if(!prev||prev.fit||prev.cx==null||Math.hypot(tx-prev.cx,ty-prev.cy)>650)
       return{cx:tx,cy:ty,scale:SCALE};
-    return{cx:prev.cx+(tx-prev.cx)*0.09, cy:prev.cy+(ty-prev.cy)*0.09, scale:SCALE}; };
+    return{cx:prev.cx+(tx-prev.cx)*0.16, cy:prev.cy+(ty-prev.cy)*0.16, scale:SCALE}; };
   const inView=(p,margin=140)=>p.x>-margin&&p.x<960+margin&&p.y>-margin&&p.y<600+margin;
   /* 小地圖映射（160x100 平面俯視）：世界<->小地圖，點擊自動走路用 */
   const worldToMinimap=(x,y,small)=>({x:x/(small?SW:W)*160, y:y/(small?SH:H)*100});

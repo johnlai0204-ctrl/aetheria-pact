@@ -153,7 +153,7 @@
 
   var lastTargetSig = "";
   function setTarget(m){
-    if (!m){ if (!targetFrame.hidden){ targetFrame.hidden = true; lastTargetSig = ""; } return; }
+    if (!m || !m.name){ if (!targetFrame.hidden){ targetFrame.hidden = true; lastTargetSig = ""; } return; } // v8.17 遠距圓點無 name，不顯示 undefined
     var pct = Math.max(0, Math.min(100, m.max ? m.hp / m.max * 100 : 0));
     var sig = [m.name, m.level, m.temper, m.state, Math.ceil(m.hp), m.max].join("|");
     if (sig === lastTargetSig) return;

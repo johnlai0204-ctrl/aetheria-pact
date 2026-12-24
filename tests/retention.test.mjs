@@ -59,7 +59,7 @@ test("old save migration fills weekly/pass fields, progress preserved", async ()
   assert.deepEqual(c.weeklyClaimed, []); assert.deepEqual(c.passClaimed, []);
   assert.equal(me.data.retention.weekly.length, 5);
   assert.equal(me.data.retention.pass.tiers.length, 10);
-  assert.equal(me.data.version, "8.16");
+  assert.equal(me.data.version, "8.17");
 });
 
 test("weekly quests: claim once, anti-repeat, Monday reset clears progress", async () => {

@@ -36,13 +36,14 @@ test("camera projection roundtrip world->screen->world", () => {
   assert.deepEqual(Iso.project(480,300,{fit:true,x:0,y:0}), {x:480,y:282});
 });
 
-test("camera follow clamps to world and eases, teleports snap", () => {
-  let cam = Iso.cameraFor(1070, 1120, null);
-  for (let i = 0; i < 200; i++) cam = Iso.cameraFor(2100, 1300, cam);
-  assert.ok(cam.cx <= Iso.W-500 && cam.cy <= Iso.H-300);
-  assert.ok(cam.cx >= 500 && cam.cy >= 300);
+test("camera follow centers hero and eases, teleports snap", () => {
+  let cam = Iso.cameraFor(1712, 1792, null);
+  for (let i = 0; i < 200; i++) cam = Iso.cameraFor(3300, 2050, cam);
+  assert.ok(Math.abs(cam.cx-3300) < 1 && Math.abs(cam.cy-2050) < 1);
+  const corner = Iso.project(3300, 2050, cam);
+  assert.ok(Math.abs(corner.x-480) < 2 && Math.abs(corner.y-300) < 2);
   const snapped = Iso.cameraFor(200, 200, {cx:1600, cy:1000, scale:Iso.SCALE});
-  assert.equal(snapped.cx, 500); assert.equal(snapped.cy, 300);
+  assert.equal(snapped.cx, 200); assert.equal(snapped.cy, 200);
   assert.deepEqual(Iso.cameraFor(480,520,null,{fit:true}), {fit:true,x:0,y:0});
 });
 
