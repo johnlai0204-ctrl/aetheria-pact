@@ -1362,7 +1362,8 @@ const SPRITE_NAMES=new Set([
     "royal-king","royal-throne","royal-banner","royal-guard",
     "night-food","night-lantern","night-toy","night-fortune",
     "hero-assassin","hero-assassin-atk","hero-assassin-back","hero-assassin-side","portrait-assassin",
-    ...Array.from({length:10},(_,i)=>"mon-sea"+String(i+1).padStart(2,"0"))]); // v8.50 刺客深海
+    ...Array.from({length:10},(_,i)=>"mon-sea"+String(i+1).padStart(2,"0")),
+    ...["knight","ranger","warlock","monarch"].flatMap(c=>[1,2,3,4].map(i=>`hero-${c}-walk${i}`))]); // v8.61 走路幀
 const GROUND_NAMES=new Set(["ground-grass","ground-stone","ground-swamp","ground-sand"]);
 // v8.2 手機效能：sprite 懶載入，第一次用到才下載（原本 216 張全載入約 11MB）
 function ensureSprite(n){
@@ -1594,8 +1595,11 @@ function drawHero(ctx,x,y,cls,bob,face=1,opts={}){
   const atkAgeMs=opts.atkAt?(opts.now||Date.now())-opts.atkAt:null;
   const swinging=atkAgeMs!=null&&atkAgeMs<320&&spriteReady("hero-"+cls+"-atk");
   if(spriteReady("hero-"+cls)){ if(!opts.skipShadow)shadow(ctx,x,y+4,22,{quality:opts.quality,alpha:0.36});
-    const dirSpr=opts.dir&&opts.dir!=="front"&&spriteReady("hero-"+cls+"-"+opts.dir)
+    let dirSpr=opts.dir&&opts.dir!=="front"&&spriteReady("hero-"+cls+"-"+opts.dir)
       ?"hero-"+cls+"-"+opts.dir:"hero-"+cls;
+    if(opts.moving&&opts.dir!=="back"){ // v8.61 走路四幀循環
+      const wf="hero-"+cls+"-walk"+(1+Math.floor((opts.now||Date.now())/160)%4);
+      if(spriteReady(wf))dirSpr=wf; }
     /* v7.6 角色動作包：受擊後仰閃白、升級跳躍光環、死亡倒下、坐下休息、表情泡泡 */
     const nowA=opts.now||Date.now();
     const hurtAgeA=opts.hurtAt?nowA-opts.hurtAt:9999;
