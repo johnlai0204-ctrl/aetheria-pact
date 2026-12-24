@@ -13,8 +13,8 @@ const game = readFileSync(new URL("../src/game.js", import.meta.url), "utf8");
 const server = readFileSync(new URL("../server/server.mjs", import.meta.url), "utf8");
 
 test("v4.0 version everywhere and ui.js loaded before game logic", () => {
-  assert.match(server, /export const VERSION = "8\.75"/);
-  assert.match(index, /v8\.75/); assert.match(online, /v8\.75/);
+  assert.match(server, /export const VERSION = "8\.76"/);
+  assert.match(index, /v8\.76/); assert.match(online, /v8\.76/);
   assert.ok(index.indexOf("src/ui.js") < index.indexOf("src/game.js"));
   assert.ok(online.indexOf("src/ui.js") < online.indexOf("const $="));
   assert.match(server, /"\/src\/ui\.js":"src\/ui\.js"/); // 伺服器託管 ui.js

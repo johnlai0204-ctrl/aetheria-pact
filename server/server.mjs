@@ -1,4 +1,4 @@
-// 蒼穹盟約 — 多人版 v8.75（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
+// 蒼穹盟約 — 多人版 v8.76（56怪全原創圖；v6.7 走路四方向；v6.6 怪物攻擊動作；v6.5 主角揮刀方向；v6.4 細膩動畫＋56怪獨立圖；v6.3 整體介面統一；v6.2 地板美系風＋目標窗移位；v6.1 地圖貼圖＋全怪物新圖；v6.0 沉浸戰鬥鈕＋技能圖；v5.9 卡通新圖 sprite；v5.8 美式卡通厚塗；v5.7 暗黑寫實畫面；v5.6 暗黑奇幻介面；v5.5 幸運時刻；v5.4 跨年活動強化；v5.3 每日任務2.0；v5.2 裝備套裝；v5.1 紀錄分類；v5.0 寵物進化；v4.9 邀請推廣；v4.8 戰鬥打擊感；v4.7 GM 數據面板；v4.6 省電效能；v4.5 BGM 升級；v4.4 社交通知；v4.3 安全強化；v4.2 離線掛機；v4.1 賽季與榮譽；v4.0 無盡深淵；v3.10 介面優化；v3.9 星淵裂隙；v3.8 資料守護；v3.7 載入加速；v3.6 新手引導＋回流獎勵；v3.5 體驗二包；v3.4 喚醒畫面＋登入持久化；v3.3 角色與怪物精緻化純前端演出；天氣＋晝夜：種子天氣全服一致、玩法輕加成伺服器判定；光影氛圍包；PvP 競技場；選單抽屜＋效能優化；節慶活動系統＋蒼穹跨年祭；選單 HUD；生態 AI；大世界；家園寵物；生活系統；GM 後台、吉卜力水彩） 後端（伺服器權威；唯一依賴 pg，僅 PostgreSQL 存檔時用到）
 // 第七批：單機 v0.9 系統同步（地圖/裝備/技能/商人/任務/收藏/副本/世界BOSS/血盟攻城/組隊/交易所歷史）
 // 存檔: 有 DATABASE_URL 用 PostgreSQL（JSONB 單列），沒有用本機 JSON 檔（見 server/storage.mjs）
 // 啟動: node server/server.mjs   健康檢查: GET /health
@@ -22,7 +22,7 @@ export function corsOriginFor(origin){
   if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
   return null;                                     // 不在白名單：不回 CORS 標頭，瀏覽器會擋
 }
-export const VERSION = "8.75";
+export const VERSION = "8.76";
 
 export const CLASSES = {
   knight:{name:"騎士",hp:340,mp:80,atk:16,def:12,range:60,speed:165,color:"#f59e0b",
@@ -80,7 +80,7 @@ export const ZONES = [
     ["聖焰鳳凰",82,17600,268,21000,"🔥","coward"],["石像巨神",84,19500,278,23200,"🗿","passive"],
     ["聖杯精靈",85,20500,286,24800,"🏆","coward"],["審判天使",87,22400,300,27200,"👼","aggro"],
     ["祭壇聖獸",89,24600,314,30000,"🦁","aggro"],["蒼穹神使",90,27500,330,34000,"🌟","aggro"]]},
-  {id:"city",name:"蒼穹之城",lv:"非戰鬥區",rec:1,bg:"#3a4a6b",mons:[]}, // v8.75 主城
+  {id:"city",name:"蒼穹之城",lv:"非戰鬥區",rec:1,bg:"#3a4a6b",mons:[]}, // v8.76 主城
   {id:"sea",name:"深海遺跡",lv:"Lv90-105",rec:90,bg:"#0a2a3a",mons:[
     ["深海水母",90,30000,350,38000,"🪼","passive"],["珊瑚守衛",92,32500,362,42000,"🪸","passive"],
     ["巨鉗蟹將",93,34500,375,46000,"🦀","aggro",1],["海蛇妖",95,37000,390,51000,"🐍","passive"],
@@ -91,7 +91,7 @@ export const ZONES = [
 // ---------- 大世界（v2.6）：野外 2140x1340（約舊 960x600 的 5 倍面積）----------
 // 分區：南村莊安全區 / 中西部練功區 / 東部菁英區 / 北部 BOSS 區；副本/攻城維持 960x600。
 export const WORLD = { W:3424, H:2144, SW:960, SH:600,
-  SAFE:{x:1712,y:1792,r:320}, BOSS:{x:1712,y:384}, ACTIVATE_R:640 }; // v8.75 地圖擴大 1.6 倍（面積 2.56 倍，AI 啟用半徑不變保效能）
+  SAFE:{x:1712,y:1792,r:320}, BOSS:{x:1712,y:384}, ACTIVATE_R:640 }; // v8.76 地圖擴大 1.6 倍（面積 2.56 倍，AI 啟用半徑不變保效能）
 export const isSafeZone = (x,y) => Math.hypot(x-WORLD.SAFE.x,y-WORLD.SAFE.y) <= WORLD.SAFE.r;
 export function regionAt(x,y){
   if (isSafeZone(x,y)) return { id:"safe", name:"村莊安全區", icon:"🏠" };
@@ -222,7 +222,7 @@ export function stepMonsterAI(m, players, dt, opts={}){
   for (const [id,t] of m.threat){
     const p = byId(id);
     if (!p){ m.threat.delete(id); continue; }
-    const focus = t * (p.maxHp && p.hp < p.maxHp*0.35 ? 1.8 : 1); // v8.75 集火低血
+    const focus = t * (p.maxHp && p.hp < p.maxHp*0.35 ? 1.8 : 1); // v8.76 集火低血
     if (focus > bestThreat){ bestThreat = focus; target = p; }
   }
   if (!target && (temperOf(m) === "aggro" || !field)){
@@ -244,7 +244,7 @@ export function stepMonsterAI(m, players, dt, opts={}){
     }
     m.state = "chase"; m.targetId = target.id;
     const d = aiDist(m,target);
-    // v8.75 AI進階：殘血逃跑求援（非BOSS、20%血以下機率逃跑）
+    // v8.76 AI進階：殘血逃跑求援（非BOSS、20%血以下機率逃跑）
     if (field && !m.boss && m.hp < m.max*0.2 && Math.random() < dt*0.25){
       m.state = "flee"; m.fleeFrom = target.id; m.fleeUntil = now + 2200;
       m.calledAllies = true; return { attack:null }; }
@@ -555,7 +555,7 @@ export function petBonusPct(speciesId, lv, stage=0){
 export const EVENT_DEF = {
   id:"newyear2027", name:"蒼穹跨年祭", icon:"🎆", currency:"星火幣", currencyIcon:"✨",
   startAt:Date.UTC(2026,11,29,16,0,0), endAt:Date.UTC(2027,0,3,15,59,59),
-  graceDays:7, warmupDays:7, newYearAt:Date.UTC(2026,11,31,16,0,0), // v8.75 暖身期
+  graceDays:7, warmupDays:7, newYearAt:Date.UTC(2026,11,31,16,0,0), // v8.76 暖身期
   loginReward:{coins:20,gold:1000}, newYearGift:{coins:50,diamond:10},
 };
 export const EVENT_TASKS = [
@@ -570,7 +570,7 @@ export const EVENT_TASKS = [
   {id:"t-kill1000",scope:"total",kind:"kill",name:"活動期間累計狩獵 1000 隻（跨年衝刺）",need:1000,coins:200},
   {id:"t-dungeon10",scope:"total",kind:"dungeon",name:"活動期間副本通關 10 次（跨年衝刺）",need:10,coins:150},
 ];
-export const WARMUP_TASKS = [ // v8.75 跨年祭暖身每日任務（活動前 7 天）
+export const WARMUP_TASKS = [ // v8.76 跨年祭暖身每日任務（活動前 7 天）
   {id:"w-kill20",scope:"daily",kind:"kill",name:"暖身狩獵 20 隻怪物",need:20,coins:15},
   {id:"w-life3",scope:"daily",kind:"life",name:"暖身生活操作 3 次",need:3,coins:10},
   {id:"w-dungeon1",scope:"daily",kind:"dungeon",name:"暖身副本通關 1 次",need:1,coins:15},
@@ -772,7 +772,7 @@ function migrateItem(it, level=1){
 }
 function migrateChar(ch){
   if (!ch) return ch;
-  const legacyWorld = ch.worldVer !== 3; const scaleWorld = ch.worldVer === 2; // v8.75 地圖擴大座標等比放大 // 須在 defs 補預設前判定（v2.6 大世界 migration）
+  const legacyWorld = ch.worldVer !== 3; const scaleWorld = ch.worldVer === 2; // v8.76 地圖擴大座標等比放大 // 須在 defs 補預設前判定（v2.6 大世界 migration）
   const c = CLASSES[ch.cls] || CLASSES.knight;
   ch.cls = CLASSES[ch.cls] ? ch.cls : "knight";
   const defs = { level:1, exp:0, hp:c.hp, mp:c.mp, gold:500, diamond:0, seal:0, potions:10, scrolls:3,
@@ -929,10 +929,10 @@ function migrateChar(ch){
 }
 function migrateGuild(g){
   g.level ??= 1; g.contrib ??= 0; g.members ??= []; g.taxClaimedAt ??= 0;
-  g.questDate ??= ""; g.questKills ??= 0; // v8.75 公會每日任務
+  g.questDate ??= ""; g.questKills ??= 0; // v8.76 公會每日任務
   return g;
 }
-// v8.75 公會每日任務：全盟共同擊殺目標，達成後成員各領獎＋個人貢獻點
+// v8.76 公會每日任務：全盟共同擊殺目標，達成後成員各領獎＋個人貢獻點
 export const guildQuestTarget = g => 100 + g.level * 50;
 export function ensureGuildQuest(g){
   migrateGuild(g);
@@ -1017,7 +1017,7 @@ const affixSum = (ch,type) => Object.values(ch.equipped).filter(Boolean)
   .reduce((a,it) => a + (it.affix && it.affix.type===type ? it.affix.val : 0), 0);
 const gearBonus = (ch,slot) => { const it = ch.equipped[slot]; if (!it) return 0;
   const rar = RARITIES.find(r=>r[0]===it.rar) || RARITIES[0];
-  return rar[4] + (slot==="weapon" ? (ch.weaponPlus||0)*4 : slot==="armor" ? (ch.armorPlus||0)*3 : 0); }; // v8.75 防具強化
+  return rar[4] + (slot==="weapon" ? (ch.weaponPlus||0)*4 : slot==="armor" ? (ch.armorPlus||0)*3 : 0); }; // v8.76 防具強化
 const guildOf = ch => ch.guildId ? state.guilds[ch.guildId] : null;
 const guildBuff = ch => { const g = guildOf(ch); return g ? 1 + Math.min(0.15, g.level*0.02) : 1; };
 const collectionBuff = ch => 1 + Math.min(0.10, Object.keys(ch.cards||{}).length*0.005)
@@ -1039,9 +1039,9 @@ export function gearSetInfo(ch){
 }
 const setBonus = ch => gearSetInfo(ch).atkMul;
 export const gearFxOf = ch => { const g=gearSetInfo(ch);
-  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.75 裝備外觀
+  return { rift:g.riftCount, sameRar:g.sameRar, paragon:ch.paragon||0 }; }; // v8.76 裝備外觀
 export const paragonMul = ch => 1 + Math.min(100, ch.paragon||0) * 0.002;
-// v8.75 職業覺醒：Lv60 選路線（100,000 金＋20 裂隙碎片），攻擊/生命加成＋大招強化
+// v8.76 職業覺醒：Lv60 選路線（100,000 金＋20 裂隙碎片），攻擊/生命加成＋大招強化
 export const AWAKENINGS = {
   knight:[{id:"paladin",name:"聖騎士",icon:"🛡️",atk:1.08,hp:1.15,desc:"攻擊 +8%、生命 +15%"},
           {id:"darkknight",name:"暗黑騎士",icon:"🗡️",atk:1.18,hp:1.05,desc:"攻擊 +18%、生命 +5%"}],
@@ -1109,6 +1109,7 @@ export function monsterPayload(m, now, far = false, dynamicOnly = false){
 const pubChar = ch => ({ id:ch.id, name:ch.name, cls:ch.cls, level:ch.level, hp:Math.floor(ch.hp),
   maxHp:maxHp(ch), mp:Math.floor(ch.mp), maxMp:maxMp(ch), exp:ch.exp, expNeed:expNeed(ch.level),
   gold:ch.gold, diamond:ch.diamond, seal:ch.seal, potions:ch.potions, scrolls:ch.scrolls,
+  autoPotionPct:ch.autoPotionPct||0, pkMode:!!ch.pkMode,
   x:Math.round(ch.x), y:Math.round(ch.y), zone:ch.zone, weaponPlus:ch.weaponPlus, mount:ch.mount||null, riding:!!ch.riding,
   weaponRar:ch.equipped.weapon?.rar || null, costume:ch.costume||null, hair:ch.hair||null,
   transformed:!!(ch.transformUntil&&ch.transformUntil>Date.now()), guildId:ch.guildId,
@@ -1128,7 +1129,7 @@ function ensureDaily(ch){
   const t = todayStr();
   if (ch.dailyDate !== t){ ch.dailyDate = t; ch.dailyKills = 0; ch.dailyCommissions = 0; ch.dailyLife = 0; ch.dailyClaimed = []; }
 }
-// v8.75 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
+// v8.76 寶藏獵人：每日藏寶圖 3 張，挖寶獎勵隨等級成長
 function ensureTreasure(ch){
   if (typeof ch.treasureMaps !== "number") ch.treasureMaps = 0;
   if (typeof ch.treasureDigs !== "number") ch.treasureDigs = 0;
@@ -1224,7 +1225,7 @@ function eventPayload(ch, now = eventNow()){
     loginReady, loginReward:EVENT_DEF.loginReward,
     readyCount:tasks.filter(t=>t.ready).length + (loginReady ? 1 : 0), tasks,
     leaderboard:Object.values(state.characters).map(c=>({name:c.name,total:c.event?.totalEarned||0}))
-      .sort((a,b)=>b.total-a.total).slice(0,10), // v8.75 活動排行榜
+      .sort((a,b)=>b.total-a.total).slice(0,10), // v8.76 活動排行榜
     shop:EVENT_SHOP.map(item => ({ ...item,
       owned:!!item.unique && ch.event.exchanged.includes(item.id),
       affordable:ch.event.coins >= item.cost })) };
@@ -1785,7 +1786,7 @@ function arenaTick(now=Date.now()){
 
 function newMonster(t, zone, boss=false, region="training"){
   const pos = boss ? { ...WORLD.BOSS } : spawnPoint(region);
-  // v8.75 菁英變體 8% / 稀有怪 1.5%
+  // v8.76 菁英變體 8% / 稀有怪 1.5%
   const roll = boss ? 1 : Math.random();
   const elite = !boss && roll < 0.08, rare = !boss && roll >= 0.08 && roll < 0.095;
   const mul = rare ? 3 : elite ? 2 : 1;
@@ -1800,7 +1801,7 @@ function newMonster(t, zone, boss=false, region="training"){
 }
 function spawnZone(zi){
   const z = ZONES[zi], list = fieldMonsters[zi];
-  if (z.id === "city") return; // v8.75 主城非戰鬥區不刷怪
+  if (z.id === "city") return; // v8.76 主城非戰鬥區不刷怪
   // 分區補怪：練功區 14（弱/中怪，主動怪稀疏加權）、菁英區 7（強怪）、BOSS 區守衛 3
   for (const [region,area] of Object.entries(SPAWN_AREAS)){
     while (list.filter(m=>!m.boss && !m.worldBoss && m.region===region).length < area.n){
@@ -1814,7 +1815,7 @@ function spawnZone(zi){
       list.push(initMonsterAI(newMonster(pool[Math.floor(Math.random()*pool.length)], zi, false, region)));
     }
   }
-  const bossCdUntil = (globalThis.__bossCd ||= {})[zi] || 0; // v8.75 BOSS 重生冷卻 10 分鐘
+  const bossCdUntil = (globalThis.__bossCd ||= {})[zi] || 0; // v8.76 BOSS 重生冷卻 10 分鐘
   if (!list.some(m=>m.boss && !m.worldBoss) && Date.now() > bossCdUntil && Math.random() < 0.25){
     (globalThis.__bossCd ||= {})[zi] = Date.now() + 10*60*1000;
     list.push(initMonsterAI(newMonster(z.mons[z.mons.length-1], zi, true)));
@@ -2042,13 +2043,13 @@ function killMonster(client, m){
   }
   const mates = partyMembersOnline(client.username).filter(c => c !== client && scopeKey(c) === scopeKey(client));
   const lucky = Date.now() < (ch.luckyUntil||0); // v5.5 幸運時刻：60 秒金幣/經驗/掉落翻倍
-  const partyGoldMul = 1 + Math.min(0.3, mates.length * 0.1); // v8.75 組隊金幣加成
+  const partyGoldMul = 1 + Math.min(0.3, mates.length * 0.1); // v8.76 組隊金幣加成
   const gold = Math.floor(m.exp*(0.9+Math.random()*0.9) * petMul(ch,"gold") * (lucky?2:1) * partyGoldMul);
   ch.gold += gold; ledger(ch.id,"gold",gold,"kill:"+m.name);
   // 組隊經驗：擊殺者 +10%/同場隊員，其他同場隊員分享 30%
     const nightMul = scope.startsWith("zone:")
     ? Weather.bonusesAt(Date.now(), ZONES[+scope.slice(5)].id).expMul : 1; // v3.2 夜晚經驗 +10%
-  const eventMul = (Date.now()>=EVENT_DEF.startAt && Date.now()<=EVENT_DEF.endAt) ? 2 : 1; // v8.75 跨年祭雙倍經驗
+  const eventMul = (Date.now()>=EVENT_DEF.startAt && Date.now()<=EVENT_DEF.endAt) ? 2 : 1; // v8.76 跨年祭雙倍經驗
   gainExp(ch, Math.floor(m.exp*(1+mates.length*0.1)*nightMul*(lucky?2:1)*eventMul), client);
   for (const mate of mates) gainExp(mate.char, Math.floor(m.exp*0.3*nightMul), mate);
   const g = guildOf(ch);
@@ -2061,14 +2062,14 @@ function killMonster(client, m){
     const item = makeItem(ch.level,
       (inRift||inTemple) && m.boss ? RARITIES[Math.random()<0.4?4:3] : null, null,
       inTemple ? 0.8 : inRift ? 0.6 : scope==="zone:4" ? 0.35 : 0,
-      inTemple ? "神殿" : inRift ? "星淵" : ""); // v8.75 蒼穹神殿裝備
+      inTemple ? "神殿" : inRift ? "星淵" : ""); // v8.76 蒼穹神殿裝備
     ch.inv.push(item); lootRar = item.rar;
     lootText = `，掉落【${item.rarName}】${item.icon}${item.name}`;
   }
   if (m.boss && !m.worldBoss){ ch.diamond += 5; ch.seal += 3; ledger(ch.id,"diamond",5,"boss");
-    const sk = Math.random()<0.5 ? "weaponScroll" : "armorScroll"; // v8.75 BOSS 必掉強化卷
+    const sk = Math.random()<0.5 ? "weaponScroll" : "armorScroll"; // v8.76 BOSS 必掉強化卷
     ch[sk]=(ch[sk]||0)+1; shardText += ` 📜${sk==="weaponScroll"?"武器":"防具"}強化卷+1`; }
-  if (m.rare){ ch.diamond += 10; ch.weaponScroll=(ch.weaponScroll||0)+1; // v8.75 稀有怪必掉
+  if (m.rare){ ch.diamond += 10; ch.weaponScroll=(ch.weaponScroll||0)+1; // v8.76 稀有怪必掉
     shardText += " 🌈稀有怪獎勵：鑽石+10、武器卷+1"; }
   else if (m.elite){ ch.diamond += 2; shardText += " ✨菁英獎勵：鑽石+2"; }
   else if (!m.boss && Math.random() < 0.01){ const sk = Math.random()<0.5 ? "weaponScroll" : "armorScroll";
@@ -2139,12 +2140,12 @@ function dealDamage(client, m, mult, label, stun=false){
   m.participants?.add(client.username);
   const crit = Math.random() < 0.12 + affixSum(ch,"crit")/100
     + (petBonusOf(ch)?.kind==="crit" ? petBonusOf(ch).pct/100 : 0);
-  // v8.75 元素克制：職業元素克地圖元素 +30%
+  // v8.76 元素克制：職業元素克地圖元素 +30%
   const CLS_ELEM={knight:"光",ranger:"風",warlock:"暗",monarch:"光",assassin:"暗"};
   const ZONE_ELEM=["風","水","暗","火","光","暗","光","光","水"];
   const BEATS={光:"暗",暗:"光",火:"風",風:"水",水:"火"};
   const elemMul = BEATS[CLS_ELEM[ch.cls]]===ZONE_ELEM[ch.zone] ? 1.3 : 1;
-  const transMul = ch.transformUntil && ch.transformUntil>Date.now() ? 1.3 : 1; // v8.75 變身
+  const transMul = ch.transformUntil && ch.transformUntil>Date.now() ? 1.3 : 1; // v8.76 變身
   const dmg = Math.max(1, Math.floor(atkOf(ch)*mult*(0.85+Math.random()*0.3)*(crit?1.6:1)*elemMul*transMul));
   m.hp -= dmg; m.flashUntil = Date.now()+140;
   if (m.worldBoss){
@@ -2180,7 +2181,7 @@ function playerAttack(client, targetId){
   const m = monstersOf(client).find(x => x.id === targetId);
   if (!m) return;
   if (Math.hypot(m.x-ch.x, m.y-ch.y) > c.range + 40) return;
-  ch.atkCd = 0.65; // v8.75 連擊：攻速提升
+  ch.atkCd = 0.65; // v8.76 連擊：攻速提升
   const now = Date.now();
   ch.combo = (now - (ch.comboAt||0) < 1600) ? (ch.combo||0)+1 : 1;
   ch.comboAt = now;
@@ -2193,7 +2194,7 @@ function playerAttack(client, targetId){
 function castSkill(client, idx, targetId){
   if (scopeOf(client) === "arena") return arenaCast(client, idx);
   const ch = client.char, c = CLASSES[ch.cls];
-  ch.atkCd = 0; // v8.75 技能取消普攻後搖
+  ch.atkCd = 0; // v8.76 技能取消普攻後搖
   const sk = c.skills[idx]; if (!sk) return;
   const [name, kind, mult, cost, cd] = sk;
   if (ch.skillCd[idx] > 0) return eventTo(client,"skill",`⏳ ${name} 冷卻中 ${ch.skillCd[idx].toFixed(0)} 秒`);
@@ -2238,7 +2239,7 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
     const ch = client.char, c = CLASSES[ch.cls];
     ch.atkCd -= dt;
     ch.skillCd = ch.skillCd.map(v => v - dt);
-    // v8.75 自動技能：每 10 秒扣 1 鑽，鑽石不足自動關閉；有怪在範圍自動輪放技能
+    // v8.76 自動技能：每 10 秒扣 1 鑽，鑽石不足自動關閉；有怪在範圍自動輪放技能
     if (ch.autoSkill){
       if (!ch.autoSkillNextAt) ch.autoSkillNextAt = now + 10000;
       if (now >= ch.autoSkillNextAt){
@@ -2260,7 +2261,7 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
     if (n > 0){
       const weight = ch.inv.reduce((a,i)=>a+(i.weight||2),0), cap = 60+ch.level*4;
       const fighter = arenaM ? arenaFighterOf(client) : null;
-      const speed = (fighter ? fighter.speed : c.speed) * (ch.riding ? 1.6 : 1) // v8.75 坐騎移速+60%
+      const speed = (fighter ? fighter.speed : c.speed) * (ch.riding ? 1.6 : 1) // v8.76 坐騎移速+60%
         * (!fighter && weight>cap?0.45:1)
         * ((fighter ? fighter.buffKind==="speed"&&now<fighter.buffUntil
                      : ch.buffKind==="speed"&&now<ch.buffUntil) ? (fighter?1.3:1.4) : 1);
@@ -2343,8 +2344,8 @@ const tickTimer = setInterval(() => {  // 10 Hz tick
       if (!attack) continue;
       const nearest = attack.client, ch = nearest.char;
       let dmg = Math.max(1, Math.floor(m.atk*(0.8+Math.random()*0.4) - defOf(ch)*0.55));
-      if (m.boss && m.hp < m.max*0.3) dmg = Math.floor(dmg*1.5); // v8.75 BOSS狂暴
-      if (Date.now() < (ch.dodgeUntil||0)) dmg = 0; // v8.75 翻滾無敵幀
+      if (m.boss && m.hp < m.max*0.3) dmg = Math.floor(dmg*1.5); // v8.76 BOSS狂暴
+      if (Date.now() < (ch.dodgeUntil||0)) dmg = 0; // v8.76 翻滾無敵幀
       ch.hp -= dmg;
       sendTo(nearest, { type:"event", kind:"hurt", x:Math.round(ch.x), y:Math.round(ch.y), dmg,
         text:`💥 ${m.name} 攻擊你 -${dmg}` });
@@ -2857,7 +2858,7 @@ export function createServer(){
         newCh.potions = (newCh.potions||0) + 10;
         invCh.diamond = (invCh.diamond||0) + 30;
         invCh.inviteCount = (invCh.inviteCount||0) + 1;
-        const tier = {1:50,3:150,5:300,10:800}[invCh.inviteCount]; // v8.75 邀請階梯獎勵
+        const tier = {1:50,3:150,5:300,10:800}[invCh.inviteCount]; // v8.76 邀請階梯獎勵
         if (tier){ invCh.diamond += tier; invCh.gold += tier*100; }
         if (!newCh.friends.includes(invBy)) newCh.friends.push(invBy);
         if (!invCh.friends.includes(user) && invCh.friends.length < 50) invCh.friends.push(user);
@@ -2900,17 +2901,17 @@ export function createServer(){
         text:`🌟【全服公告】${ch.name} 覺醒為【${opt.name}】！${opt.desc}` });
       return ok({ text:`🌟 覺醒成功！成為【${opt.name}】，${opt.desc}，生命全回復` });
     }
-    if (url.pathname === "/api/pk/toggle" && req.method === "POST"){ // v8.75 PK紅名
+    if (url.pathname === "/api/pk/toggle" && req.method === "POST"){ // v8.76 PK紅名
       if (need()) return;
       ch.pkMode=!ch.pkMode; save();
       return ok({ text:ch.pkMode?"🔴 PK模式開啟：攻擊玩家將變紅名，死亡可能掉裝！":"🟢 PK模式關閉" });
     }
-    if (url.pathname === "/api/autohunt" && req.method === "POST"){ // v8.75 自動狩獵設定
+    if (url.pathname === "/api/autohunt" && req.method === "POST"){ // v8.76 自動狩獵設定
       if (need()) return;
       ch.autoPotionPct=body.pct||50; save();
       return ok({ text:`🤖 自動狩獵：血量低於 ${ch.autoPotionPct}% 自動喝藥水` });
     }
-    if (url.pathname === "/api/siege/claim" && req.method === "POST"){ // v8.75 攻城戰
+    if (url.pathname === "/api/siege/claim" && req.method === "POST"){ // v8.76 攻城戰
       if (need()) return;
       if (!ch.guildId) return json(res,400,{error:"需要加入公會才能攻城"});
       const today=new Date().toDateString();
@@ -2920,7 +2921,7 @@ export function createServer(){
       ch.gold+=gold; ch.diamond+=diamond; save();
       return ok({ text:`🏰 攻城戰勝利！城主稅收金幣 +${gold}、鑽石 +${diamond}` });
     }
-    if (url.pathname === "/api/card/draw" && req.method === "POST"){ // v8.75 變身卡/娃娃抽卡
+    if (url.pathname === "/api/card/draw" && req.method === "POST"){ // v8.76 變身卡/娃娃抽卡
       if (need()) return;
       if (ch.diamond<30) return json(res,400,{error:"鑽石不足（30鑽一抽）"});
       ch.diamond-=30;
@@ -2929,7 +2930,7 @@ export function createServer(){
       ch.cards=ch.cards||[]; ch.cards.push(card); save();
       return ok({ text:`🎴 抽到【${card}】！已收藏 ${ch.cards.length} 張` });
     }
-    if (url.pathname === "/api/transform" && req.method === "POST"){ // v8.75 變身系統
+    if (url.pathname === "/api/transform" && req.method === "POST"){ // v8.76 變身系統
       if (need()) return;
       if (ch.transformUntil && ch.transformUntil>Date.now())
         return json(res,400,{error:"變身中"});
@@ -2939,7 +2940,7 @@ export function createServer(){
       ch.transformUntil=Date.now()+30000; ch.transformCd=Date.now()+120000; save();
       return ok({ text:`✨ 變身【${form}】30 秒，攻擊 +30%！` });
     }
-    if (url.pathname === "/api/dungeon/ticket" && req.method === "POST"){ // v8.75 副本門票
+    if (url.pathname === "/api/dungeon/ticket" && req.method === "POST"){ // v8.76 副本門票
       if (need()) return;
       const today=new Date().toDateString();
       if (ch.dungeonTicketDay!==today){ ch.dungeonTicketDay=today; ch.dungeonTickets=3; }
@@ -2950,7 +2951,7 @@ export function createServer(){
       ch.dungeonTickets--; save();
       return ok({ text:`🎟️ 使用副本門票，今日剩 ${ch.dungeonTickets} 次` });
     }
-    if (url.pathname === "/api/dungeon/difficulty" && req.method === "POST"){ // v8.75 難度獎勵
+    if (url.pathname === "/api/dungeon/difficulty" && req.method === "POST"){ // v8.76 難度獎勵
       if (need()) return;
       const diff=body.diff||"normal";
       const mul={normal:1,hard:2,hell:4}[diff]||1;
@@ -2958,14 +2959,14 @@ export function createServer(){
       ch.gold+=gold; ch.diamond+=diamond; save();
       return ok({ text:`⚔️ 副本${diff==="hell"?"地獄":diff==="hard"?"困難":"普通"}通關獎勵：金幣 +${gold}、鑽石 +${diamond}` });
     }
-    if (url.pathname === "/api/newbie/claim" && req.method === "POST"){ // v8.75 新手禮包
+    if (url.pathname === "/api/newbie/claim" && req.method === "POST"){ // v8.76 新手禮包
       if (need()) return;
       if (ch.newbieClaimed) return json(res,400,{error:"新手禮包已領取"});
       ch.newbieClaimed=true;
       ch.gold+=10000; ch.diamond+=50; ch.potions=(ch.potions||0)+20; save();
       return ok({ text:"🎁 新手禮包：金幣 +10000、鑽石 +50、藥水 +20！跟著主線走，傳送門在地圖上下方。" });
     }
-    if (url.pathname === "/api/quest/claimall" && req.method === "POST"){ // v8.75 任務一鍵全領
+    if (url.pathname === "/api/quest/claimall" && req.method === "POST"){ // v8.76 任務一鍵全領
       if (need()) return;
       ensureDaily(ch); ensureWeekly(ch); ensurePass(ch);
       let n=0;
@@ -2979,7 +2980,7 @@ export function createServer(){
       if (!n) return json(res,400,{error:"目前沒有可領取的任務獎勵"});
       save(); return ok({ text:`📜 一鍵全領完成：${n} 項任務獎勵` });
     }
-    if (url.pathname === "/api/tower/claim" && req.method === "POST"){ // v8.75 每日挑戰塔
+    if (url.pathname === "/api/tower/claim" && req.method === "POST"){ // v8.76 每日挑戰塔
       if (need()) return;
       const today = new Date().toDateString();
       if (ch.towerDay === today) return json(res,400,{error:"今天已挑戰挑戰塔"});
@@ -2989,7 +2990,7 @@ export function createServer(){
       ch.gold += gold; ch.diamond += diamond; save();
       return ok({ text:`🗼 每日挑戰塔爬到 ${floor} 層：金幣 +${gold}、鑽石 +${diamond}` });
     }
-    if (url.pathname === "/api/guildwar/claim" && req.method === "POST"){ // v8.75 公會戰週獎勵
+    if (url.pathname === "/api/guildwar/claim" && req.method === "POST"){ // v8.76 公會戰週獎勵
       if (need()) return;
       const g = guildOf(ch);
       if (!g) return json(res,400,{error:"先加入公會"});
@@ -3000,7 +3001,7 @@ export function createServer(){
       ch.gold += gold; ch.diamond += diamond; save();
       return ok({ text:`⚔️ 公會戰週獎勵【${g.name} Lv.${g.level}】：金幣 +${gold}、鑽石 +${diamond}` });
     }
-    if (url.pathname === "/api/arena/season" && req.method === "POST"){ // v8.75 競技場賽季獎勵
+    if (url.pathname === "/api/arena/season" && req.method === "POST"){ // v8.76 競技場賽季獎勵
       if (need()) return;
       const rating = ch.pvp?.rating || 1000;
       const week = Math.floor(Date.now()/(7*86400000));
@@ -3010,7 +3011,7 @@ export function createServer(){
       ch.diamond += diamond; save();
       return ok({ text:`🏟️ 競技場賽季獎勵（積分 ${rating}）：鑽石 +${diamond}` });
     }
-    if (url.pathname === "/api/pet/train" && req.method === "POST"){ // v8.75 寵物訓練師
+    if (url.pathname === "/api/pet/train" && req.method === "POST"){ // v8.76 寵物訓練師
       if (need()) return;
       if (ch.zone !== 7) return json(res,400,{error:"寵物訓練師在蒼穹之城"});
       const p = activePetOf(ch);
@@ -3019,7 +3020,7 @@ export function createServer(){
       ch.gold -= 500; p.lv = (p.lv||1)+1; save();
       return ok({ text:`🐾 訓練師特訓完成：${p.name} Lv.${p.lv}（進化請到寵物頁）` });
     }
-    if (url.pathname === "/api/retention/claim" && req.method === "POST"){ // v8.75 留人每日鏈
+    if (url.pathname === "/api/retention/claim" && req.method === "POST"){ // v8.76 留人每日鏈
       if (need()) return;
       const today = new Date().toDateString();
       if (ch.retentionDay === today) return json(res,400,{error:"今天已領留人獎勵，明天再來"});
@@ -3033,7 +3034,7 @@ export function createServer(){
       save();
       return ok({ text:`🎯 連續登入第 ${ch.retentionStreak} 天：金幣 +${gold}、鑽石 +${diamond}${day===7?"、武器卷+1、防具卷+1":""}` });
     }
-    if (url.pathname === "/api/shout" && req.method === "POST"){ // v8.75 世界喊話
+    if (url.pathname === "/api/shout" && req.method === "POST"){ // v8.76 世界喊話
       if (need()) return;
       const text = String(body.text||"").slice(0,80).trim();
       if (!text) return json(res,400,{error:"喊話內容不能空"});
@@ -3139,7 +3140,7 @@ export function createServer(){
     }
     if (url.pathname === "/api/enhance" && req.method === "POST"){
       if (need()) return;
-      const slot = body.slot === "armor" ? "armor" : "weapon"; // v8.75 強化卷軸
+      const slot = body.slot === "armor" ? "armor" : "weapon"; // v8.76 強化卷軸
       if (!ch.equipped[slot]) return json(res, 400, { error:slot==="armor"?"先穿上防具再強化":"先穿上武器再強化" });
       const plusKey = slot==="armor" ? "armorPlus" : "weaponPlus";
       const scrollKey = slot==="armor" ? "armorScroll" : "weaponScroll";
@@ -3206,7 +3207,7 @@ export function createServer(){
       const gold = total*5; ch.gold += gold; ledger(ch.id,"gold",gold,"dismantle"); save();
       return ok({ gained:y, text:`♻️ 分解【${item.rarName}】${item.name}，得 ${parts.join("、")}（+${gold} 金）` });
     }
-    if (url.pathname === "/api/dismantle/batch" && req.method === "POST"){ // v8.75 整批分解
+    if (url.pathname === "/api/dismantle/batch" && req.method === "POST"){ // v8.76 整批分解
       if (need()) return;
       const rars=Array.isArray(body.rars)?body.rars:[];
       if (!rars.length) return json(res,400,{error:"請勾選要分解的稀有度"});
@@ -3265,7 +3266,7 @@ export function createServer(){
       return ok({ bought, text:`🎨 外觀色票：【${pal.name}】${bought?`（-${pal.cost} 金解鎖）`:""}` });
     }
     // ----- 商人 -----
-    if (url.pathname === "/api/treasure/claim" && req.method === "POST"){ // v8.75 隱藏寶箱
+    if (url.pathname === "/api/treasure/claim" && req.method === "POST"){ // v8.76 隱藏寶箱
       if (need()) return;
       const spots = {0:[320,320],1:[3100,320],2:[320,1900],3:[3100,1900],4:[1712,300],5:[320,1050],6:[3100,1050],8:[1712,1920]};
       const sp = spots[ch.zone];
@@ -3279,7 +3280,7 @@ export function createServer(){
       ch.gold += gold; ch.diamond += 5; save();
       return ok({ text:`🗺️ 隱藏寶箱開啟：金幣 +${gold}、鑽石 +5` });
     }
-    if (url.pathname === "/api/welcome/claim" && req.method === "POST"){ // v8.75 新手7日/回流禮
+    if (url.pathname === "/api/welcome/claim" && req.method === "POST"){ // v8.76 新手7日/回流禮
       if (need()) return;
       const today = new Date().toDateString();
       if (ch.welcomeDay === today) return json(res,400,{error:"今天已領新手/回流禮"});
@@ -3291,7 +3292,7 @@ export function createServer(){
       ledger(ch.id,"gold",gold,"welcome"); save();
       return ok({ text:`🎁 第 ${day} 天禮包：金幣 +${gold}、鑽石 +${diamond}、藥水 +3、回城卷 +1` });
     }
-    if (url.pathname === "/api/audience" && req.method === "POST"){ // v8.75 每日覲見國王
+    if (url.pathname === "/api/audience" && req.method === "POST"){ // v8.76 每日覲見國王
       if (need()) return;
       if (Math.hypot(ch.x-1712, ch.y-760) > 420)
         return json(res,400,{error:"請到蒼穹城堡前覲見國王"});
@@ -3303,7 +3304,7 @@ export function createServer(){
       ledger(ch.id,"gold",gold,"audience"); save();
       return ok({ text:`👑 國王賜福：金幣 +${gold}、鑽石 +${diamond}` });
     }
-    if (url.pathname === "/api/race/bet" && req.method === "POST"){ // v8.75 賽狗下注
+    if (url.pathname === "/api/race/bet" && req.method === "POST"){ // v8.76 賽狗下注
       if (need()) return;
       const bet = Math.floor(+body.bet||0), pick = Math.max(0,Math.min(3,+body.pick||0));
       if (bet<10||bet>10000) return json(res,400,{error:"下注 10~10000 金"});
@@ -3320,7 +3321,7 @@ export function createServer(){
     }
     if (url.pathname === "/api/shop" && req.method === "POST"){
       if (need()) return;
-      // v8.75 購買找 NPC：必須在村莊商人・小梅附近
+      // v8.76 購買找 NPC：必須在村莊商人・小梅附近
       if (Math.hypot(ch.x-1352, ch.y-1640) > 320)
         return json(res,400,{error:"請到村莊找商人・小梅購買（大地圖 🏪 標記）"});
       const kind = body.kind;
@@ -3330,16 +3331,16 @@ export function createServer(){
         ch.gold-=20; ch.scrolls++; }
       else if (kind === "heal"){ if (ch.gold<50) return json(res,400,{error:"金幣不足"});
         ch.gold-=50; ch.hp=maxHp(ch); ch.mp=maxMp(ch); }
-      else if (kind === "blessScroll" || kind === "protectScroll"){ // v8.75 鑽石商店
+      else if (kind === "blessScroll" || kind === "protectScroll"){ // v8.76 鑽石商店
         const price = kind==="blessScroll" ? 20 : 30;
         if ((ch.diamond||0)<price) return json(res,400,{error:"鑽石不足"});
         ch.diamond-=price; ch[kind]=(ch[kind]||0)+1; save();
         return ok({ text:`💎 購買${kind==="blessScroll"?"祝福卷":"保護卷"} x1` }); }
-      else if (kind.startsWith("hair:")){ // v8.75 髮型髮色
+      else if (kind.startsWith("hair:")){ // v8.76 髮型髮色
         if (ch.gold<3000) return json(res,400,{error:"金幣不足"});
         ch.gold-=3000; ch.hair=kind.slice(5); save();
         return ok({ text:`💇 換髮型髮色【${ch.hair}】` }); }
-      else if (kind.startsWith("costume:")){ // v8.75 時裝
+      else if (kind.startsWith("costume:")){ // v8.76 時裝
         const COSTUMES={santa:["聖誕裝",20000],knight:["騎士禮服",30000],mage:["星空法袍",40000],royal:["王室華服",80000]};
         const cst=COSTUMES[kind.slice(8)]; if(!cst) return json(res,400,{error:"未知時裝"});
         if (ch.gold<cst[1]) return json(res,400,{error:"金幣不足"});
@@ -3349,7 +3350,7 @@ export function createServer(){
         if (ch.gold<50) return json(res,400,{error:"金幣不足"});
         ch.gold-=50; ch.cityScrolls=(ch.cityScrolls||0)+1; save();
         return ok({ text:"🏰 購買回城卷 x1（傳回蒼穹之城）" }); }
-      else if (kind.startsWith("mount:")){ // v8.75 馬廄買坐騎（商人代售）
+      else if (kind.startsWith("mount:")){ // v8.76 馬廄買坐騎（商人代售）
         const MOUNTS={horse:["戰馬",8000],wolf:["巨狼",15000],lion:["金獅",25000],unicorn:["獨角獸",40000],
           bird:["機關鳥",60000],phoenix:["鳳凰",90000],dragon:["紅龍",150000],slime:["史萊姆坐騎",3000]};
         const m=MOUNTS[kind.slice(6)]; if(!m) return json(res,400,{error:"未知坐騎"});
@@ -3678,7 +3679,7 @@ export function createServer(){
       const listing = state.market[idx];
       if (listing.sellerId === ch.id) return json(res, 400, { error:"不能買自己的商品" });
       if (ch.gold < listing.price) return json(res, 400, { error:"金幣不足" });
-      const tax = Math.floor(listing.price * 0.08); // v8.75 交易所稅 8% 金幣回收
+      const tax = Math.floor(listing.price * 0.08); // v8.76 交易所稅 8% 金幣回收
       ch.gold -= listing.price; ledger(ch.id, "gold", -listing.price, "market:buy");
       (listing.item.kind ? ch.lifeInv : ch.inv).push(listing.item);
       const seller = Object.values(state.characters).find(c => c.id === listing.sellerId);
@@ -4568,7 +4569,7 @@ export function createServer(){
       let msg; try { msg = JSON.parse(text); } catch { return; }
       if (msg.type === "move")
         client.move = { dx:Math.max(-1,Math.min(1,+msg.dx||0)), dy:Math.max(-1,Math.min(1,+msg.dy||0)) };
-      else if (msg.type === "dodge"){ // v8.75 閃避翻滾
+      else if (msg.type === "dodge"){ // v8.76 閃避翻滾
         const now = Date.now();
         if (now < (ch.dodgeCdUntil||0)) eventTo(client,"dodge","🤸 翻滾冷卻中");
         else { ch.dodgeCdUntil = now + 2500; ch.dodgeUntil = now + 450;
@@ -4578,14 +4579,14 @@ export function createServer(){
           ch.x = Math.max(24, Math.min((small?WORLD.SW:WORLD.W)-24, ch.x + dx*170));
           ch.y = Math.max(24, Math.min((small?WORLD.SH:WORLD.H)-24, ch.y + dy*170));
           eventTo(client,"dodge","🤸 翻滾閃避！"); save(); } }
-      else if (msg.type === "autoskill"){ // v8.75 自動技能開關
+      else if (msg.type === "autoskill"){ // v8.76 自動技能開關
         if (!ch.autoSkill && (ch.diamond||0) < 1)
           eventTo(client,"skill","💎 鑽石不足，無法開啟自動技能（每 10 秒扣 1 鑽）");
         else { ch.autoSkill = !ch.autoSkill;
           ch.autoSkillNextAt = Date.now() + 10000;
           eventTo(client,"skill",ch.autoSkill?"✨ 自動技能開啟（每 10 秒扣 1 鑽）":"✨ 自動技能關閉");
           save(); } }
-      else if (msg.type === "mount"){ // v8.75 上下坐騎
+      else if (msg.type === "mount"){ // v8.76 上下坐騎
         if (!ch.mount) eventTo(client,"mount","🐴 還沒有坐騎，去村莊馬廄購買");
         else { ch.riding = !ch.riding; eventTo(client,"mount",ch.riding?"🐴 騎上坐騎，移速 +60%":"🐴 下馬"); save(); } }
       else if (msg.type === "attack") playerAttack(client, String(msg.targetId||""));
@@ -4611,7 +4612,7 @@ export function createServer(){
           eventTo(client,"potion",`🧪 使用藥水，剩 ${ch.potions} 瓶`); save();
         }
       }
-      else if (msg.type === "cityscroll"){ // v8.75 回城卷
+      else if (msg.type === "cityscroll"){ // v8.76 回城卷
         if (scopeOf(client) === "arena") eventTo(client,"arena","🏟️ 競技場中禁用回城卷");
         else if (scopeOf(client).startsWith("zone:") && (ch.cityScrolls||0) > 0){
           ch.cityScrolls--; ch.zone = 7; ch.x = WORLD.SAFE.x; ch.y = WORLD.SAFE.y;
